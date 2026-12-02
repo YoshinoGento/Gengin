@@ -1,10 +1,16 @@
 #include "farm/system/FarmDevelopmentSystem.h"
+#include "farm/system/FarmProgressLessons.h"
+#include "farm/system/FarmDiseaseLessons.h"
+#include "farm/system/FarmPestSystem.h"
+#include "farm/system/FarmPondBank.h"
+#include "farm/system/FarmIrrigationLesson.h"
 #include "farm/system/FarmDocumentSystem.h"
 #include "farm/system/FarmIrrigationSystem.h"
 #include "farm/render/FarmMeshLayout.h"
 #include "3d/LineDrawer.h"
 #include "io/JsonFile.h"
 #include <chrono>
+#include <atomic>
 #include <filesystem>
 #include <iostream>
 #include <limits>
@@ -128,6 +134,121 @@ void Expansion() {
     irrigation.Rebuild(grid);
     Check(irrigation.UpdateWater(grid,.25f,1) && grid.GetTile(29)->moisture>0, "new row not irrigated");
 }
+void LessonProgress() {
+    using L=farm::FarmProgressLessons; using N=L::Note; using C=farm::CropType;
+    for (float speed:{1.f,2.f,4.f}) {
+        farm::FarmGrid g; Check(g.Initialize(5,4),"baseline grid");
+        FarmDateSystem date; date.Initialize(); Check(date.RestoreSnapshot({10,59,speed}),"day before unlock");
+        FarmStagePolicy policy{true}; FarmStageAccessSystem access; access.Bind(date,policy);
+        FarmEconomySystem e; e.Initialize(); e.BindStageAccess(access); Money(e,4000);
+        farm::FarmSowingLesson use; L l;
+        const auto tick=[&]{use.Bind(g.GetGeneration()); l.Observe(L::Inspect(g,e,date.GetDay()),use);};
+        tick(); Check(l.Next()==N::None && !l.CropHint(C::Tomato,use),"no old news");
+        auto failed=e.BuySeed(C::Tomato); use.Bought(failed); Check(!use.Used(C::Tomato),"locked purchase not skill");
+        date.Update(1.f); Sales(e,500); tick();
+        Check(l.Next(true)==N::None && l.Next()==N::Tomato && l.CropHint(C::Tomato,use),"hold then resume with actual unlock");
+        l.Dismiss(N::Tomato,g.GetGeneration()+1); Check(l.Next()==N::Tomato,"stale dismiss");
+        use.Bought(e.BuySeed(C::Tomato)); tick();
+        Check(!l.CropHint(C::Tomato,use) && use.NeedsBagHint(C::Tomato) && l.Next()==N::Expansion,"purchase before reading, not sowing");
+        Money(e,0); tick(); Check(l.Next()==N::Rank,"expired expansion not offered");
+        Money(e,4000); tick(); l.Dismiss(N::Expansion,g.GetGeneration()); tick();
+        Check(l.Next()==N::None && D::Inspect(g,e).canExpand,"dismiss not an expansion");
+        Money(e,0); tick(); Money(e,4000); tick(); Check(l.Next()==N::None,"no duplicate");
+        l.PlacedRepellent(); Check(!l.OfferRepellentHelp(),"successful installation remembered separately from presence");
+        Check(Expand(g,e),"actual expansion"); use.AfterExpansion(g.GetGeneration());
+        l.Expanded(L::Inspect(g,e,date.GetDay())); tick();
+        Check(use.Used(C::Tomato) && !l.OfferRepellentHelp() && g.GetHeight()==5,"only actual expansion carries experience");
+        date.Update(10*date.GetDayLengthSeconds()/speed); tick(); Check(l.Next()==N::Pumpkin,"next stage");
+        l.Dismiss(N::Pumpkin,g.GetGeneration()); tick(); Check(l.Next()==N::None && l.CropHint(C::Pumpkin,use),"dismiss not mastery");
+        Check(g.Initialize(5,4),"farm switch"); tick();
+        Check(l.Next()==N::None && l.OfferRepellentHelp() && !use.Used(C::Tomato) && l.CropHint(C::Tomato,use),"load advanced farm with unknown history");
+        Check(date.RestoreSnapshot({1,0,speed}),"rewind"); tick();
+        date.Update(20*date.GetDayLengthSeconds()/speed); tick(); Check(l.Next()==N::BothCrops,"coalesced day jump");
+        l.Dismiss(N::BothCrops,g.GetGeneration()); tick(); Check(l.Next()==N::Expansion,"other eligible news survives crop dismissal");
+        l.Dismiss(N::Expansion,g.GetGeneration()); tick(); Check(l.Next()==N::None,"no replay after skip");
+        policy.enabled=false; tick(); Check(!l.CropHint(C::Pumpkin,use) && l.Next()==N::None,"unrestricted mode");
+    }
+    std::cout<<"PASS: phase4 actual unlocks at 1x/2x/4x, coalescing, purchase before read, recheck, skip, expansion and load\n";
+}
+
+void ConsecutiveExpansionNews() {
+    using Lessons=farm::FarmProgressLessons;
+    using Note=Lessons::Note;
+    farm::FarmGrid grid; Check(grid.Initialize(5,4),"chain farm");
+    FarmDateSystem date; date.Initialize(); Check(date.RestoreSnapshot({21,0,1}),"chain date");
+    FarmStagePolicy policy{true}; FarmStageAccessSystem access; access.Bind(date,policy);
+    FarmEconomySystem economy; economy.Initialize(); economy.BindStageAccess(access);
+    Sales(economy,1500); Money(economy,4000);
+    Lessons lessons; farm::FarmSowingLesson use;
+    const auto facts=[&]{return Lessons::Inspect(grid,economy,date.GetDay());};
+    use.Bind(grid.GetGeneration()); lessons.Observe(facts(),use);
+    Check(lessons.Next()==Note::None,"existing save must start quietly");
+    lessons.ReadDevelopment();
+    const auto firstGeneration=grid.GetGeneration();
+    Check(Expand(grid,economy) && D::Inspect(grid,economy).canExpand,"second paid row should now be affordable");
+    use.AfterExpansion(grid.GetGeneration()); lessons.Expanded(facts()); lessons.Observe(facts(),use);
+    lessons.Dismiss(Note::Expansion,firstGeneration);
+    Check(lessons.Next(true)==Note::None && lessons.Next()==Note::Expansion,"new paid row missed after confirmed expansion");
+    farm::FarmDiseaseLessons health;
+    auto pest=*grid.GetTile(0); pest.state=farm::FarmTileState::Planted; pest.crop=farm::CropType::Carrot;
+    pest.pests.warningDay=21; Check(grid.SetTile(0,pest),"install simultaneous incident");
+    auto next=[&]{ return lessons.Next(health.Inspect(grid).BlocksNews(true)); };
+    Check(next()==Note::None,"pest hides current offer");
+    Check(FarmPestSystem::Cure(grid,0,21) && next()==Note::Expansion,"still valid expansion resumes");
+    Check(grid.SetTile(0,pest),"second incident");
+    Money(economy,100); lessons.Observe(facts(),use);
+    Check(next()==Note::None && FarmPestSystem::Cure(grid,0,21) && next()==Note::None,"quote expired while suppressed");
+    Money(economy,3400); lessons.Observe(facts(),use); Check(lessons.Next()==Note::Expansion,"valid offer returns");
+    lessons.ReadDevelopment(); lessons.Observe(facts(),use); Check(lessons.Next()==Note::None,"no duplicate for same row");
+    Check(Expand(grid,economy),"second purchase");
+    use.AfterExpansion(grid.GetGeneration()); lessons.Expanded(facts()); lessons.Observe(facts(),use);
+    Check(grid.GetHeight()==6 && economy.GetMoney()==1600 && lessons.Next()==Note::None,"maximum area has no offer");
+}
+
+// Measure observers alone; neither water simulation nor drawing is in this interval.
+void LessonCost() {
+    farm::FarmGrid g; Check(g.Initialize(5,6),"benchmark field"); FarmEconomySystem e; e.Initialize();
+    farm::FarmIrrigationSystem water; water.Initialize();
+    farm::FarmTile t{}; t.state=farm::FarmTileState::Planted; t.crop=farm::CropType::Carrot;
+    Check(g.SetTile(0,t),"benchmark bed"); farm::FarmIrrigationLesson irrigation; irrigation.Watch(g,water,0);
+    farm::FarmProgressLessons progress; farm::FarmSowingLesson use; use.Bind(g.GetGeneration());
+    constexpr int samples=100000; int sink=0;
+    for (int pass=0;pass<4;++pass) for(int mode=0;mode<2;++mode) {
+        const auto start=std::chrono::steady_clock::now();
+        for(int i=0;i<samples;++i) {
+            std::atomic_signal_fence(std::memory_order_seq_cst);
+            if (mode) { progress.Observe(progress.Inspect(g,e,1),use); sink+=static_cast<int>(progress.Next()); }
+            else { irrigation.Observe(g,water); sink+=irrigation.Learned(g); }
+        }
+        const double ns=std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-start).count()/samples;
+        if(pass) std::cout<<"observer_ns_per_call "<<(mode?"progress":"irrigation_no_new_step")<<" "<<ns<<"\n";
+    }
+    Check(sink==0,"benchmark unexpectedly taught a lesson");
+    // Leave one disconnected spur under observation. The simulation advances outside the timed interval.
+    t={}; t.feature=farm::FarmTileFeature::Canal; Check(g.SetTile(6,t),"disconnected spur");
+    water.Rebuild(g); irrigation.Watch(g,water,6);
+    using Clock=std::chrono::steady_clock;
+    constexpr int frames=4000;
+    for (int speed:{1,2,4}) for (int pass=0;pass<4;++pass) {
+        double canalNs=0,newsNs=0;
+        for(int i=0;i<frames;++i) {
+            const auto before=water.MeasurementRevision();
+            water.UpdateWater(g,1.f/60,static_cast<float>(speed));
+            Check(water.MeasurementRevision()!=before,"live step required");
+            allocationsUntilFailure=0;
+            const auto a=Clock::now();
+            irrigation.Observe(g,water);
+            const auto b=Clock::now();
+            progress.Observe(progress.Inspect(g,e,1),use);
+            const auto c=Clock::now();
+            allocationsUntilFailure=-1;
+            canalNs+=std::chrono::duration<double,std::nano>(b-a).count();
+            newsNs+=std::chrono::duration<double,std::nano>(c-b).count();
+            Check(!irrigation.Learned(g) && progress.Next()==farm::FarmProgressLessons::Note::None,"empty event generated");
+        }
+        if(pass) std::cout<<"live_observer_ns "<<speed<<"x "<<canalNs/frames<<" "<<newsNs/frames<<"\n";
+    }
+}
 void PurchaseGuards() {
     farm::FarmGrid grid; Check(grid.Initialize(5,4), "guard grid");
     FarmEconomySystem economy; economy.Initialize(); Sales(economy,1500); Money(economy,6000);
@@ -229,7 +350,7 @@ void Save() {
     FarmDocumentSystem reopened;
     Check(reopened.Initialize(root.string(),fresh,freshEconomy,selection) && fresh.GetHeight()==6 &&
         freshEconomy.GetLifetimeSales()==1500, "startup expanded save");
-    Check(docs.Reset(grid,economy,selection) && grid.GetHeight()==4 && grid.GetSelectedIndex()==0 &&
+    Check(docs.Reset(grid,economy,selection) && grid.GetHeight()==4 && farm::pond::IsBank(grid,grid.GetSelectedIndex()) &&
         economy.GetLifetimeSales()==0, "reset did not reset rank/area");
 }
 void MeshBounds() {
@@ -264,7 +385,7 @@ void MeshBounds() {
 }
 }
 int main() try {
-    Economy(); Expansion(); PurchaseGuards(); Save(); MeshBounds();
+    Economy(); Expansion(); PurchaseGuards(); Save(); MeshBounds(); LessonProgress(); ConsecutiveExpansionNews(); LessonCost();
     std::cout << "farm_development_test: PASS\n";
     return 0;
 } catch(const std::exception& e) { std::cerr << "farm_development_test: " << e.what() << '\n'; return 1; }

@@ -1,0 +1,42 @@
+farm_development_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropSelectionSystem.cpp
+FarmCropQualitySystem.cpp
+FarmVisualSystem.cpp
+FarmIrrigationSystem.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+FarmDocumentSystem: Invalid or missing cumulative sale revenue.
+FarmDocumentSystem: Invalid or missing cumulative sale revenue.
+FarmDocumentSystem: Invalid or missing cumulative sale revenue.
+FarmDocumentSystem: Invalid or missing cumulative sale revenue.
+FarmDocumentSystem: Invalid or missing cumulative sale revenue.
+FarmDocumentSystem: Invalid or missing cumulative sale revenue.
+FarmDocumentSystem: Farm grid metadata is outside the supported range.
+FarmDocumentSystem: Selected Farm tile is outside the grid.
+FarmDocumentSystem: Farm grid metadata is outside the supported range.
+FarmDocumentSystem: Farm grid metadata is outside the supported range.
+FarmDocumentSystem: Unsupported Farm document metadata.
+30-cell mesh maximum in tested patterns: 660/960
+PASS: phase4 actual unlocks at 1x/2x/4x, coalescing, purchase before read, recheck, skip, expansion and load
+observer_ns_per_call irrigation_no_new_step 1.468
+observer_ns_per_call progress 15.73
+observer_ns_per_call irrigation_no_new_step 1.518
+observer_ns_per_call progress 15.573
+observer_ns_per_call irrigation_no_new_step 1.468
+observer_ns_per_call progress 14.883
+live_observer_ns 1x 33.3 30.85
+live_observer_ns 1x 33.525 30.3
+live_observer_ns 1x 32.925 29.725
+live_observer_ns 2x 34.075 29.675
+live_observer_ns 2x 33.325 30.05
+live_observer_ns 2x 33.5 29.125
+live_observer_ns 4x 32.525 29.4
+live_observer_ns 4x 32.425 32.575
+live_observer_ns 4x 32.875 30.25
+farm_development_test: PASS

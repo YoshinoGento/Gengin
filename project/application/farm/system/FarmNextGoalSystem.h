@@ -7,7 +7,7 @@
 enum class FarmNextGoalKind {
     None, PestWarning, PestActive, Submit, ProtectAndReserve, Reserve, Reserved,
     SelectSoil, Till, Plant, ChooseCrop, BuySeed, SellForSeeds, NeedFunds,
-    CheckWater, Water, StopIrrigation, ReduceWater, Grow, ResumeGrowth, Harvest, InventoryFull,
+    CheckWater, Water, StopIrrigation, ReduceWater, Grow, ResumeGrowth, Harvest, InventoryFull, StoredHarvest,
 };
 
 enum class FarmGoalSeedAccess { Owned, ChooseCrop, Affordable, CanSell, Insufficient };
@@ -26,6 +26,7 @@ struct FarmNextGoalFacts {
     FarmWaterAdvice field = FarmWaterAdvice::Unknown;
     FarmGoalSeedAccess seeds = FarmGoalSeedAccess::Insufficient;
     bool harvestInventoryFull = false;
+    bool showStore = false;
     bool paused = false;
 };
 
@@ -43,6 +44,7 @@ struct FarmNextGoalContext {
     bool pestsEnabled = false;
     bool contestSeason = false;
     bool paused = false;
+    bool canOpenStore = false, justHarvested = false;
 };
 
 // Read-only priorities. Advice never authorizes or performs a farm action.
@@ -66,8 +68,13 @@ public:
             facts.contest = InspectContest(economy, context.day);
         facts.field = InspectField(grid.GetSelectedTile(), context.waterAdvice);
         facts.paused = context.paused;
-        if (facts.field == FarmWaterAdvice::Plant)
+        if (facts.field == FarmWaterAdvice::Plant) {
             facts.seeds = InspectSeeds(economy, context.selectedCrop);
+            // Do not replace sowing advice after shopping, or send a player to sell their only protected crop.
+            facts.showStore = context.canOpenStore && economy.GetTotalCropCount()>0 && (context.justHarvested ||
+                (economy.GetLifetimeSales()==0 && facts.seeds!=FarmGoalSeedAccess::Owned &&
+                 facts.seeds!=FarmGoalSeedAccess::ChooseCrop && economy.PreviewSale().Succeeded()));
+        }
         facts.harvestInventoryFull = economy.GetHarvestRecordCount() >= FarmEconomySystem::kMaxHarvestRecords;
         return facts;
     }
@@ -88,6 +95,7 @@ public:
         switch (facts.field) {
         case FarmWaterAdvice::Till: return {Kind::Till};
         case FarmWaterAdvice::Plant:
+            if (facts.showStore) return {Kind::StoredHarvest};
             switch (facts.seeds) {
             case FarmGoalSeedAccess::Owned: return {Kind::Plant};
             case FarmGoalSeedAccess::ChooseCrop: return {Kind::ChooseCrop};
@@ -145,14 +153,13 @@ public:
         bool canProtect = false;
         for (std::size_t i = 0; i < economy.GetHarvestRecordCount(); ++i) {
             const auto* record = economy.GetHarvestRecord(i);
-            if (!record || record->harvestedDay < entry.firstHarvestDay || record->harvestedDay > day) continue;
-            if (record->saleProtected) {
-                if (FarmEconomySystem::CanReserveForContest(*record)) return {Status::Reserve, entry.contestDay};
-            } else {
-                auto protectedCandidate = *record;
-                protectedCandidate.saleProtected = true;
-                canProtect |= FarmEconomySystem::CanReserveForContest(protectedCandidate);
-            }
+            if (!record) continue;
+            auto candidate=*record;
+            candidate.saleProtected=true;
+            const auto period=FarmContestEntrySystem::Evaluate(day,&candidate);
+            if (period.contestDay!=entry.contestDay || period.issue!=FarmContestEntryIssue::Eligible) continue;
+            if (record->saleProtected) return {Status::Reserve, entry.contestDay};
+            canProtect=true;
         }
         return canProtect ? FarmGoalContest{Status::ProtectAndReserve, entry.contestDay} : FarmGoalContest{};
     }

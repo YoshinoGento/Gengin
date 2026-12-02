@@ -5,6 +5,7 @@
 #include "farm/system/FarmCropSizeSystem.h"
 
 #include <array>
+#include <optional>
 
 struct FarmCropQualityResult {
 	farm::CropType crop = farm::CropType::None;
@@ -31,11 +32,18 @@ struct FarmQualityAdvice {
 	FarmQualityFocus focus = FarmQualityFocus::None;
 	int lowestPercent = -1;
 	bool partial = false;
+	FarmQualityFocus strongest = FarmQualityFocus::Unknown;
+	int highestPercent = -1;
 };
 
 class FarmCropQualitySystem final {
 public:
 	void Initialize(const farm::FarmRules& rules = {}) noexcept;
+	[[nodiscard]] std::optional<int> IdealHeightFor(farm::CropType crop) const noexcept {
+		const int slot=farm::ToCropSlot(crop);
+		if (slot<0 || static_cast<std::size_t>(slot)>=idealHeight_.size()) return {};
+		return idealHeight_[slot];
+	}
 	[[nodiscard]] float MaximumHarvestSize(farm::CropType crop) const noexcept { return sizeSystem_.MaximumFor(crop); }
 	[[nodiscard]] FarmCropQualityResult Evaluate(
 		const farm::FarmTile& tile) const noexcept;

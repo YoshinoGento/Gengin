@@ -313,6 +313,25 @@ int main() {
         ratingAfterLoad.nextRating==ratingBeforeSave.nextRating &&
         ratingAfterLoad.pointsToNextRating==ratingBeforeSave.pointsToNextRating);
     assert(!FarmContestSubmissionSystem::Submit(economy,10,harvestId,economy.GetInventoryGeneration()));
+    {
+        const auto q=economy.GetContestResults()[0].harvest.quality;
+        assert(economy.AddHarvest(q,1,10));
+        const int carried=economy.GetHarvestRecord(0)->id;
+        assert(economy.SetHarvestProtection(carried,true,economy.GetInventoryGeneration()));
+        assert(economy.SetContestReservation(carried,true,economy.GetInventoryGeneration()));
+        assert(documents.Save(grid,economy,selection));
+        nlohmann::json after; assert(JsonFile::Load(path,after));
+        assert(documents.Load(id,grid,economy,selection) && economy.GetContestReservation()->afterSubmission);
+        auto older=after; older["schemaVersion"]=27; older["economy"]["harvestRecords"][0].erase("afterSubmission");
+        assert(JsonFile::Save(path,older) && documents.Load(id,grid,economy,selection));
+        assert(!economy.GetContestReservation()->afterSubmission &&
+            FarmContestEntrySystem::Evaluate(20,economy.GetContestReservation()).issue==FarmContestEntryIssue::OutsidePeriod);
+        assert(JsonFile::Save(path,after) && documents.Load(id,grid,economy,selection));
+        assert(date.RestoreSnapshot({20,0,1}) && FarmContestSubmissionSystem::Submit(economy,20,carried,economy.GetInventoryGeneration()));
+        assert(documents.Save(grid,economy,selection) && documents.Load(id,grid,economy,selection));
+        assert(economy.GetContestResults()[1].harvest.afterSubmission && economy.GetContestResults()[1].harvest.id==carried);
+        assert(JsonFile::Save(path,submitted) && documents.Load(id,grid,economy,selection));
+    }
     for (int mode=0; mode<11; ++mode) {
         auto bad=submitted;
         auto& entries=bad["economy"]["contestResults"];

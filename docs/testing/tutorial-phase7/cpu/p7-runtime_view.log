@@ -1,0 +1,12 @@
+farm_runtime_view_test.cpp
+FarmCropQualitySystem.cpp
+コードを生成中...
+Atlas contract: valid / changed / truncated / extra / empty / missing / I/O error PASS
+PASS: 320 menu layouts, modal shell, audio view, keyboard navigation
+PASS: menu shell composed with 5 existing child views
+PASS: hotbar 4 tools/3 crops, zero seeds, selection, navigation, exact bounds, capacity
+PASS: conditional selected/goal panels, freed HUD regions, selected-tool caption consumption
+PASS: hidden hotbar frees crop-popup bottom area; rebuilding restores controls and caption
+PASS: composed HUD controls and panel non-overlap across visibility/enabled states
+PASS: follow camera farm/player safe bounds, 162 poses, invalid input retains pose
+PASS: hit boundaries, disabled actions, navigation, capacity, atlas bounds

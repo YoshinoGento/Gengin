@@ -62,6 +62,17 @@ void FieldEffects() {
     Check(effects.Frame(grid,visual).beds[0].puff==0,"new disease after full recovery must emit");
     farm::FarmGrid::Snapshot saved; grid.CaptureSnapshot(saved);
     Check(grid.RestoreSnapshot(saved) && effects.Frame(grid,visual).beds[0].puff<0,"restore must not replay active puff");
+    crop.mold={}; crop.mold.protectedSeconds=12.f;
+    for(int i=0;i<grid.GetTileCount();++i) Check(grid.SetTile(i,crop),"protected board");
+    Check(!effects.Frame(grid,visual,false).count,"no shields when bottle put away");
+    frame=effects.Frame(grid,visual,true);
+    Check(frame.count==30 && frame.beds[29].shield && build()==30*fx::kShieldVertices,"all protected beds fit existing batch");
+    Check(fx::Build(std::span(vertices).first(fx::kShieldVertices-1),frame,{1,0,0},{0,1,0})==0,"no partial shield");
+    crop.mold.protectedSeconds=0.f;
+    Check(grid.SetTile(0,crop),"expiry"); crop.mold={State::kOnsetSeconds,.85f,true,false};
+    Check(grid.SetTile(1,crop),"diseased neighbour"); frame=effects.Frame(grid,visual,true);
+    Check(frame.count==29 && !frame.beds[0].shield && frame.beds[0].index==1 && frame.beds[1].shield,
+          "expiry is silent and disease visuals are independent");
 }
 
 void Timing(float speed) {
@@ -204,6 +215,21 @@ void Prevention() {
     FarmSeedShopSystem shop; shop.Open(before.crop);
     Check(shop.Select(shop.kFungicideProduct) && shop.ChangeQuantity(1) && shop.BeginConfirmation(eco) &&
         shop.Confirm(eco).Succeeded() && eco.GetMoney()==startingMoney-2*eco.kFungicidePrice,"purchase through shop");
+    farmui::View targetMode{};
+    farmui::BuildFungicideTargetView(targetMode,S::Status::Ready,eco.GetFungicideCount(),false,true);
+    const auto& spray=farmui::HUDLayout::fungicide;
+    const Vector2 sprayCenter{spray.x+spray.width*.5f,spray.y+spray.height*.5f};
+    Check(spray.x>farmui::HUDLayout::SeedSlot(2).x+farmui::HUDLayout::SeedSlot(2).width &&
+        targetMode.Hit(sprayCenter).action==farmui::Action::AimFungicide && targetMode.items[0].icon==farmui::HUDIcon::Fungicide &&
+        targetMode.Hit({60,425}).action==farmui::Action::None && targetMode.items[0].value=="2" &&
+        eco.GetFungicideCount()==2 && grid.GetTile(i)->mold==before.mold,"view is a selector, not a dose");
+    targetMode={};
+    farmui::BuildFungicideTargetView(targetMode,S::Status::Sick,eco.GetFungicideCount(),true,true);
+    Check(targetMode.count==2 && targetMode.items[1].label==farmui::Label::FungicideSick && targetMode.items[0].selected &&
+        targetMode.Hit(sprayCenter).action==farmui::Action::AimFungicide,"bottle exits targeting, warning never sprays");
+    targetMode={};
+    farmui::BuildFungicideTargetView(targetMode,S::Status::NoStock,0,false,true);
+    Check(targetMode.count==0,"no targeting without stock");
     const auto target=[&] {
         farmui::View v; auto t=grid.GetTile(i);
         farmui::BuildFungicideView(v,S::Inspect(t,eco),eco.GetFungicideCount(),t->mold.protectedSeconds,i,true);
@@ -213,6 +239,16 @@ void Prevention() {
     Check(S::Apply(grid,i,eco) && eco.GetFungicideCount()==1 && !S::Apply(grid,i,eco) &&
         target().action==farmui::Action::None && eco.GetFungicideCount()==1,"apply exactly once");
     const auto protectedTile=*grid.GetTile(i);
+    targetMode={};
+    targetMode.simpleField=true;
+    farmui::BuildFungicideTargetView(targetMode,S::Status::Protected,1,false,true,protectedTile.mold.protectedSeconds);
+    Check(targetMode.count==2 && targetMode.items[0].value=="1" &&
+        targetMode.items[1].label==farmui::Label::FungicideActive && targetMode.items[1].value=="20",
+        "ordinary field shows protection and remaining stock");
+    targetMode={};
+    farmui::BuildFungicideTargetView(targetMode,S::Status::Protected,0,false,true,11.2f);
+    Check(!targetMode.fungicideSlot && targetMode.count==1 && targetMode.items[0].value=="12" &&
+          targetMode.items[0].request.action==farmui::Action::None,"last dose remains inspectable without an active tool");
     Check(protectedTile.moisture==before.moisture && protectedTile.growth==before.growth &&
         protectedTile.mold.protectedSeconds==State::kProtectionSeconds && grid.GetTile(neighbor)->mold.protectedSeconds==0,
         "only chosen plant protected; not watering or advancing growth");

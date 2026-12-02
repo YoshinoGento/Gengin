@@ -1,0 +1,26 @@
+farm_recovery_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropSelectionSystem.cpp
+FarmCropQualitySystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmIrrigationSystem.cpp
+FarmIrrigationPreviewSystem.cpp
+CommandHistory.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+FarmDocumentSystem: Invalid or missing recovery day.
+FarmDocumentSystem: Invalid or missing recovery day.
+FarmDocumentSystem: Recovery day is after the saved farm date.
+FarmDocumentSystem: Invalid or missing recovery day.
+FarmDocumentSystem: Invalid or missing recovery day.
+FarmDocumentSystem: Invalid or missing recovery day.
+FarmDocumentSystem: Invalid or missing recovery day.
+FarmDocumentSystem: Unsupported Farm document metadata.
+FarmDocumentSystem: Recovery day is after the saved farm date; save rejected.
+farm_recovery_test: PASS

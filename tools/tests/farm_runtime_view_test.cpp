@@ -125,16 +125,16 @@ void TestIconAtlasIndices() {
         HUDIcon::Menu, HUDIcon::Shop, HUDIcon::SeedCarrot, HUDIcon::SeedTomato,
         HUDIcon::SeedPumpkin, HUDIcon::Rank, HUDIcon::Canal, HUDIcon::Source,
         HUDIcon::Back, HUDIcon::Check, HUDIcon::Undo, HUDIcon::Redo,
-        HUDIcon::Plus, HUDIcon::Minus, HUDIcon::Close, HUDIcon::Inventory};
-    static_assert(icons.size() == 32 && View::kCapacity == 40);
+        HUDIcon::Plus, HUDIcon::Minus, HUDIcon::Close, HUDIcon::Inventory, HUDIcon::Fungicide};
+    static_assert(icons.size() == 33 && View::kCapacity == 40);
     assert(kHUDIconSize == 64);
     for (std::size_t i = 0; i < icons.size(); ++i) {
         assert(static_cast<int>(icons[i]) == static_cast<int>(i) && IsValidIcon(icons[i]));
         const auto uv = IconUV(icons[i]);
         assert(uv.x == static_cast<float>(i%8)*64 && uv.y == static_cast<float>(i/8)*64);
-        assert(uv.x+64 <= 512 && uv.y+64 <= 256);
+        assert(uv.x+64 <= 512 && uv.y+64 <= 448);
     }
-    for (int invalid : {-2,-1,32,33,(std::numeric_limits<int>::max)()}) {
+    for (int invalid : {-2,-1,33,34,(std::numeric_limits<int>::max)()}) {
         const auto icon = static_cast<HUDIcon>(invalid);
         assert(!IsValidIcon(icon));
         assert(IconUV(icon).x == 0 && IconUV(icon).y == 0);
@@ -410,7 +410,7 @@ void TestComposedHUD() {
         const auto frame = farm::kFarmOverviewFrame;
         const Rect safe{frame.left*1280,frame.top*720,(frame.right-frame.left)*1280,(frame.bottom-frame.top)*720};
         if (view.shortGoal) {
-            assert(view.Covers(Center(HUDLayout::shortGoal)) && view.Hit(Center(HUDLayout::shortGoal)).action == Action::None);
+            assert(view.Covers(Center(HUDLayout::shortGoal)) && view.Hit(Center(HUDLayout::shortGoal)).action == Action::HarvestInventory);
             for (const auto panel : panels) {
                 assert(Separated(HUDLayout::shortGoal,panel));
                 assert(Separated(HUDLayout::shortGoalDetail,panel));
@@ -435,6 +435,12 @@ void TestComposedHUD() {
 }
 
 void TestCaptionLayout() {
+    for (auto kind : {FarmNextGoalKind::Reserve,FarmNextGoalKind::Reserved,FarmNextGoalKind::Submit}) {
+        View field;
+        BuildFarmNextGoalView(field,{kind,-1,10},false);
+        auto link=field.Hit(Center(HUDLayout::shortGoal));
+        assert(link.action==Action::ContestPreview && link.argument==1);
+    }
     View view;
     FarmHUDViewData state;
     BuildHotbarView(view,state,true);
@@ -468,7 +474,40 @@ void TestCaptionLayout() {
 }
 }
 
+#include "farm/ui/FarmWeatherView.h"
 int main() {
+    for (auto phase : {FarmWeatherSystem::Phase::Clear, FarmWeatherSystem::Phase::Rain,
+                       FarmWeatherSystem::Phase::ForecastRain}) {
+        farmui::View v{};
+        v.feedback=true;
+        farmui::BuildWeatherView(v,{phase});
+        assert(v.count==0);
+        v.feedback=false;
+        farmui::BuildWeatherView(v,{phase});
+        assert(v.count==1);
+    }
+    {
+        using N=farm::FarmProgressLessons::Note;
+        for (int page=0;page<kMenuPageCount;++page) for (N n:{N::None,N::Rank,N::Expansion,N::Tomato,N::Pumpkin,N::BothCrops}) {
+            MenuOverviewState s{}; s.page=page; s.news=n; s.generation=79;
+            View v{}; BuildMenuShell(v,page,false,false,false,Label::Ready); BuildMenuOverview(v,s);
+            AssertItemsDoNotOverlap(v);
+            const auto hit=v.Hit({1018,149});
+            const bool visible=page<2 && n!=N::None;
+            assert((hit.action==Action::DismissFarmNews)==visible);
+            if (visible) assert(hit.argument==static_cast<int>(n) && hit.farmGeneration==s.generation);
+            assert(v.Hit(Center(MenuLayout::resume)).action==Action::Close);
+            for (std::size_t i=0;i<v.count;++i) AssertReadable(v.items[i]);
+        }
+    }
+    {
+        View menu; BuildMenuShell(menu,8,false,false,false,Label::ContestChanged);
+        const auto& status=menu.items[menu.count-1];
+        assert(status.label==Label::ContestChanged && status.rect.y>=MenuLayout::resume.y+MenuLayout::resume.height);
+        // The menu bottom is 712; even the whole status atlas row must clear the wooden rail.
+        assert(status.rect.y+status.rect.height<=698 && status.rect.height>=kLabels[static_cast<std::size_t>(status.label)].height);
+        AssertItemsDoNotOverlap(menu);
+    }
     {
         using namespace fieldsign;
         static_assert(Button(60,60,true,true).y==kSlotSelected.y);
@@ -553,6 +592,14 @@ int main() {
     }
     {
         using P = farm::FarmCanalLessonSystem::Phase;
+        using H = farm::home::Step;
+        for (H home:{H::Source,H::Bank,H::Canal,H::Till,H::Ready,H::BuySeed,H::Sow}) {
+            View v{}; BuildHomeHint(v,{home,6,farm::CropType::Tomato});
+            assert(v.count==3 && !v.hotbarVisible && !v.Covers({640,360}));
+            assert(v.Hit({750,49}).action==Action::HomeApply && v.Hit({1160,49}).action==Action::HomeLeave);
+            if (home==H::BuySeed) assert(v.items[0].label==Label::GoalBuy && v.items[1].label==Label::HomeShop);
+            if (home==H::Sow) assert(v.items[1].label==Label::HomeSowTomato);
+        }
         for (P p : {P::Choose,P::Preview,P::Flowing,P::Reached}) for (bool first : {true,false})
         for (bool valid : {true,false}) {
             View v{};
@@ -565,10 +612,49 @@ int main() {
                 assert(v.Hit({450,650}).action == Action::LessonUndo);
             }
         }
+        for (auto device : {GuideDevice::Mouse,GuideDevice::Keys,GuideDevice::Pad}) {
+            farm::FarmCanalLessonSystem::Frame f{P::Preview,false,false,false,.08f,.08f};
+            f.extension=true;
+            View preview{}; BuildCanalLessonView(preview,f,device);
+            assert(preview.items[2].label==Label::CanalExtendHint && preview.Hit({120,650}).action==Action::LessonConnect);
+            f.phase=P::Reached; f.observingIntake=true;
+            for (int stage=0;stage<3;++stage) {
+                f.intakeOpen=stage!=0; f.received=stage==2 ? .01f : 0.f;
+                View gate{}; BuildCanalLessonView(gate,f,device);
+                assert(gate.items[2].label==(stage==0 ? Label::CanalClosedSoil : stage==1 ? Label::CanalOpenWaiting : Label::CanalResumed));
+                assert(gate.Hit({450,650}).action==Action::LessonIntake && gate.Hit({950,650}).action==Action::LessonExit);
+                AssertItemsDoNotOverlap(gate);
+                for (std::size_t i=0;i<gate.count;++i) AssertReadable(gate.items[i]);
+            }
+        }
         FarmHUDViewData day{}; day.day = 1; day.contestSeason = true;
+        using W = farm::FarmCanalLessonSystem::FieldStep;
+        for (auto device : {GuideDevice::Mouse,GuideDevice::Keys,GuideDevice::Pad})
+        for (auto work : {W::Till,W::Sow,W::Water,W::Pick,W::Done}) {
+            View v{}; BuildCanalLessonView(v,{P::Reached,true,false,false,.08f,.12f,work,FarmTool::Hoe},device);
+            const auto expected=device==GuideDevice::Mouse ? Label::PracticeInputs :
+                device==GuideDevice::Keys ? Label::PracticeKeys : Label::PracticePad;
+            if (work!=W::Done) assert(v.items[2].label==expected);
+            View wrong{}; BuildCanalLessonView(wrong,{P::Reached,true,true,false,.08f,.12f,work,FarmTool::Hoe},device);
+            assert(wrong.items[1].label==v.items[1].label);
+            if (work!=W::Done) assert(wrong.items[0].label==Label::PracticeMiss);
+            AssertItemsDoNotOverlap(v);
+            for (std::size_t i=0;i<v.count;++i) AssertReadable(v.items[i]);
+            assert(!v.Covers({640,360}) && v.Covers({20,516}));
+            assert(v.Hit({960,650}).action==Action::LessonExit);
+            for (int i=0;i<4;++i) {
+                auto r=v.Hit({110.f+205*i,652});
+                assert(work==W::Done ? r.action==Action::None : r.action==Action::LessonEquip && r.argument==i);
+            }
+        }
         for (bool offer : {true,false}) {
             View v{}; BuildPlayFlowView(v,FarmPlayFlow::Phase::Briefing,day,true,true,offer);
-            assert(v.items[3].label == (offer ? Label::LessonBegin : Label::TrialBegin));
+            int scope=0;
+            for(std::size_t i=0;i<v.count;++i) scope+=v.items[i].label==Label::PracticeDeviceScope;
+            assert(scope==static_cast<int>(offer));
+            assert(v.Hit({100,650}).action == (offer ? Action::LessonStart : Action::FlowContinue));
+            assert(v.Hit({900,650}).action == (offer ? Action::FlowContinue : Action::None));
+            AssertItemsDoNotOverlap(v);
         }
     }
     {
@@ -604,6 +690,55 @@ int main() {
         View prompt{};
         BuildFarmNextGoalView(prompt,{FarmNextGoalKind::BuySeed},false,true);
         assert(prompt.count==1 && prompt.items[0].label==Label::MainBuy);
+        View stored{};
+        BuildFarmNextGoalView(stored,{FarmNextGoalKind::StoredHarvest},false,true);
+        assert(stored.count==1 && stored.Hit({730,49}).action==Action::HarvestInventory);
+        View::BedMark dial{};
+        {
+            View v{};
+            v.fieldWheelHint=WheelHint::Tools;
+            const Vector2 p{540,400};
+            auto before=PlaceFieldWheelHint(v,p,160);
+            assert(before.width>0);
+            auto& focus=v.bedMarks[v.bedMarkCount++];
+            focus.focusMeter=true;
+            focus.rect={before.x+5,before.y+2,25,25};
+            const auto after=PlaceFieldWheelHint(v,p,160);
+            assert(after.width>0 && (before.x!=after.x || before.y!=after.y));
+            assert(!v.Covers({focus.rect.x+10,focus.rect.y+10}));
+            BuildPestView(v,4,false,true);
+            BuildFungicideView(v,FarmFungicideSystem::Status::Sick,1,0.f,4,true);
+            assert(v.count==2 && v.items[0].label==Label::PestWarning && v.items[1].label==Label::FungicideSick);
+            const auto& pest=v.items[0].rect;
+            assert(v.Hit({pest.x+8,pest.y+8}).action==Action::PestFocus);
+            assert(v.Covers({32,414}) && v.Hit({32,414}).action==Action::None); // Prevention cannot cure.
+            assert(v.bedMarkCount==1 && !v.Covers({focus.rect.x+10,focus.rect.y+10}));
+        }
+        for(int percent=0;percent<=100;++percent) {
+            dial.moisture=percent/100.f; assert(dial.Percent()==percent);
+            for(bool red:{false,true}) {
+                const auto uv=MoistureDialUV(dial.Percent(),red);
+                assert(uv.x>=0 && uv.x+uv.width<=kAtlasWidth && uv.y>=kAsciiY);
+            }
+        }
+        dial.moisture=std::numeric_limits<float>::quiet_NaN(); assert(dial.Percent()==0);
+        dial.moisture=-1; assert(dial.Percent()==0); dial.moisture=2; assert(dial.Percent()==100);
+        for (const auto kind : {FarmNextGoalKind::CheckWater,FarmNextGoalKind::Water,FarmNextGoalKind::Grow,
+                                FarmNextGoalKind::Harvest,FarmNextGoalKind::StopIrrigation}) {
+            View bed{};
+            bed.bedMarks[bed.bedMarkCount++] = {{560,420,25,25},HUDIcon::WaterDrop};
+            BuildFarmNextGoalView(bed,{kind},false,true,Label::BedCanal);
+            assert(bed.count==1 && !bed.Covers({570,430}) && bed.Hit({570,430}).action==Action::None);
+            assert(bed.items[0].label==(kind==FarmNextGoalKind::Harvest ? Label::MainHarvest :
+                kind==FarmNextGoalKind::StopIrrigation ? Label::GoalStopIrrigation : Label::BedCanal));
+        }
+        for (auto kind : {FarmNextGoalKind::Harvest,FarmNextGoalKind::InventoryFull}) {
+            View bed{};
+            if (kind==FarmNextGoalKind::Harvest) bed.bedMarks[bed.bedMarkCount++]={{560,420,25,25},HUDIcon::HarvestBasket};
+            BuildFarmNextGoalView(bed,{kind},false,true,Label::BedRipe);
+            assert(bed.count==1 && bed.items[0].label==(kind==FarmNextGoalKind::Harvest ? Label::BedRipe : Label::GoalFull));
+            assert(!bed.Covers({570,430}) && bed.Hit({570,430}).action==Action::None);
+        }
     }
     {
         std::ifstream atlas("project/Resources/ui/farm_runtime_menu.png", std::ios::binary);

@@ -1,0 +1,18 @@
+farm_contest_outcome_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropSelectionSystem.cpp
+FarmCropQualitySystem.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+PASS: 3 missed deadlines, 100 refreshes per phase, one ceremony/audio start each, reset and submitted final
+FarmDocumentSystem: Only a completed contest season can be archived for retry.
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Could not create or access the Farm save directory.
+FarmDocumentSystem: Could not create the save directory.
+PASS: 128 outcome combinations, 120 skip positions, view layout/input gates, deadlines, ordered reveal/cues, archive isolation/failure/reload
+QA fixtures: generated/codex_checks\contest_outcome_51945287462100

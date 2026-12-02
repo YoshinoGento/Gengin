@@ -215,6 +215,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="application\farm\system\FarmWalkSystem.h" />
     <ClInclude Include="application\farm\system\FarmHoePull.h" />
     <ClInclude Include="application\farm\system\FarmPondBank.h" />
+    <ClInclude Include="application\farm\system\FarmHomeIntake.h" />
     <ClInclude Include="application\farm\render\FarmPondLayout.h" />
     <ClInclude Include="application\farm\core\FarmCanalSite.h" />
     <ClInclude Include="application\farm\render\FarmFarmerModel.h" />
@@ -643,6 +644,11 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="application\farm\ui\FarmPlayFlowView.h" />
     <ClInclude Include="application\farm\ui\FarmCanalLessonView.h" />
     <ClInclude Include="application\farm\system\FarmCanalLessonSystem.h" />
+    <ClInclude Include="application\farm\system\FarmBedMeter.h" />
+    <ClInclude Include="application\farm\system\FarmSowingLesson.h" />
+    <ClInclude Include="application\farm\system\FarmIrrigationLesson.h" />
+    <ClInclude Include="application\farm\system\FarmProgressLessons.h" />
+    <ClInclude Include="application\farm\system\FarmDiseaseLessons.h" />
     <ClInclude Include="application\farm\system\FarmIrrigationForecast.h" />
     <ClInclude Include="application\farm\ui\FarmFieldActionView.h" />
     <ClInclude Include="application\farm\ui\FarmCameraView.h" />

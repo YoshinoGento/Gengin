@@ -43,6 +43,13 @@ void Validate(const farmui::SaleViewState& state) {
     }
     const auto expected=state.editable && state.quote.Available() ? Action::SaleReview : Action::None;
     if (!state.confirming) Check(view.Hit({700,510}).action==expected,"disabled review gate");
+    const auto hold=view.Hit({830,456});
+    if (!state.confirming && state.desk.stage!=FarmContestSubmissionSystem::EntryStage::None)
+        Check(hold.action==Action::ContestPreview && hold.argument==1,"a held crop opens the desk without submitting");
+    else if (state.editable && !state.confirming && state.hold.id>0 && !state.hold.held)
+        Check(hold.action==Action::ProtectHarvest && hold.argument==state.hold.id && hold.inventoryGeneration==state.quote.generation,
+            "hold sends exact record and inventory identity");
+    else Check(hold.action==Action::None,"cannot protect another while confirming or already held");
     Check(view.Hit({1100,510}).action==Action::None,"half-open right edge");
 }
 }
@@ -50,6 +57,59 @@ int main() {
     using Crop=farm::CropType;
     FarmEconomySystem economy; economy.Initialize();
     FarmSaleReviewSystem review;
+    {
+        FarmEconomySystem store; store.Initialize();
+        const auto q=Quality(Crop::Carrot);
+        Check(store.AddHarvest(q,1,1) && store.AddHarvest(q,1,2),"two individual harvests");
+        const auto candidate=review.InspectHold(store,2);
+        Check(candidate.id>0 && !candidate.held && store.GetProtectedCropCount()==0,"suggestion read only");
+        Check(review.InspectHold(store,11).id==0,"old harvests cannot be suggested for next period");
+        Check(review.Select(Crop::Tomato) && review.InspectHold(store,2).id==0,"respect current sale filter");
+        review.Reset();
+        Check(store.SetHarvestProtection(candidate.id,true,store.GetInventoryGeneration()),"hold one");
+        Check(review.InspectHold(store,2).held && review.Current(store).protectedCount==1 && review.Current(store).count==1,
+            "idempotent hold updates quote without selling");
+        Check(review.Begin(store),"quote with hold"); review.Cancel();
+        Check(store.GetTotalCropCount()==2 && store.GetContestReservation()==nullptr,"hold does not sell or reserve");
+        Check(review.Begin(store) && review.Confirm(store).soldCount==1 && store.GetTotalCropCount()==1,"exactly one left");
+        Check(review.InspectHold(store,2).held && !review.Begin(store),"held item cannot be sold by repeat confirm");
+        using System=FarmContestSubmissionSystem;
+        using Stage=System::EntryStage;
+        const auto held=System::InspectDesk(store,9);
+        Check(held.stage==Stage::Held && held.entry.daysRemaining==1 && held.recordId==candidate.id,
+            "hold is not nomination or submission; show target day");
+        Check(System::InspectDesk(store,11).stage==Stage::None && System::InspectDesk(store,31).stage==Stage::None,
+            "expired holds cannot be nominated");
+        farmui::SaleViewState sale;
+        sale.editable=true; sale.desk=held; Validate(sale);
+        farmui::View entry;
+        farmui::BuildContestEntryView(entry,held.entry,System::Evaluate(store,9),{},held.stage,
+            {farmui::Action::ReserveContestHarvest,held.recordId,store.GetInventoryGeneration()});
+        Check(entry.Hit({365,530}).action==farmui::Action::ReserveContestHarvest && store.GetContestReservation()==nullptr,
+            "opening the desk is read-only");
+        Check(store.SetContestReservation(held.recordId,true,store.GetInventoryGeneration()),"explicit nomination");
+        Check(System::InspectDesk(store,9).stage==Stage::Nominated && !System::Submit(store,9,held.recordId,store.GetInventoryGeneration()),
+            "nominating early does not submit");
+        Check(System::Evaluate(store,10)==FarmContestSubmissionStatus::Ready && store.GetTotalCropCount()==1,
+            "eligible on event day; waiting or cancelling keeps inventory");
+        const auto gen=store.GetInventoryGeneration();
+        Check(!System::Submit(store,10,held.recordId,gen-1) && System::Submit(store,10,held.recordId,gen),
+            "only current explicit submission succeeds");
+        Check(store.GetTotalCropCount()==0 && !System::Submit(store,10,held.recordId,store.GetInventoryGeneration()),
+            "consume exactly one, never twice");
+        FarmEconomySystem loaded; loaded.Initialize();
+        Check(loaded.RestoreSnapshot(store.CaptureSnapshot()),"restore receipt");
+        const auto filed=System::InspectDesk(loaded,10);
+        Check(filed.stage==Stage::Submitted && filed.entry.crop==Crop::Carrot && filed.entry.harvestedDay>0,
+            "receipt identifies submitted harvest, even without reservation");
+        const auto following=System::InspectDesk(loaded,11);
+        Check(following.stage==Stage::None && following.previousFiledDay==10 && following.entry.contestDay==20,
+            "old receipt remains accessible but never marks next event submitted");
+        farmui::View history;
+        sale.desk=following; farmui::BuildSaleView(history,sale);
+        Check(history.Hit({830,456}).action==farmui::Action::ContestResults,"return to real recorded results");
+        review.Reset();
+    }
     Check(!review.Begin(economy) && !review.Confirm(economy).Succeeded(),"empty and double confirm rejected");
     Check(!review.Select(static_cast<Crop>(999)),"invalid crop rejected");
     Check(economy.AddHarvest(Quality(Crop::Carrot),2,8),"carrots");
@@ -91,7 +151,8 @@ int main() {
             state.confirming=confirming; state.editable=editable;
             state.quote={selected==0?Crop::None:farm::PlayableCrop(selected-1),count,count,count,0,5};
             state.owned.fill(count); state.notice=static_cast<FarmSaleReviewSystem::Notice>(notice);
-            Validate(state); ++combinations;
+            for (const auto hold : {FarmSaleReviewSystem::ContestHold{},FarmSaleReviewSystem::ContestHold{8,false},
+                FarmSaleReviewSystem::ContestHold{8,true}}) { state.hold=hold; Validate(state); ++combinations; }
         }
     std::cout<<"PASS: sale atomicity/cancel/double/stale/reload/protection/reservation/overflow; "<<combinations<<" menu layouts\n";
 }

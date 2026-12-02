@@ -34,6 +34,28 @@ int main() {
     assert(farm::PlayableCrop(-1)==CropType::None && farm::PlayableCrop(3)==CropType::None);
     FarmGrowthSystem growth; growth.Initialize();
     FarmCropQualitySystem quality; quality.Initialize();
+    {
+        using Bed=FarmToolActionSystem::SeedBed;
+        constexpr auto crop=CropType::Carrot;
+        farm::FarmRules rules;
+        rules.carrotIdealHeight=2; // Advice must follow the same authored value as judging.
+        FarmToolActionSystem tools; tools.Initialize(rules);
+        FarmEconomySystem stock; stock.Initialize(rules);
+        farm::FarmGrid plots; assert(plots.Initialize(1,1));
+        const auto inspect=[&]{return tools.InspectSeedBed(plots,0,crop,stock);};
+        assert(!tools.IdealSeedHeight(CropType::None) && tools.IdealSeedHeight(crop)==2);
+        assert(tools.InspectSeedBed(plots,-1,crop,stock)==Bed::Unavailable && inspect()==Bed::OtherHeight);
+        auto tile=*plots.GetTile(0); tile.heightLevel=2;
+        tile.feature=farm::FarmTileFeature::Canal;
+        assert(plots.SetTile(0,tile) && inspect()==Bed::Unavailable);
+        tile.feature=farm::FarmTileFeature::None;
+        assert(plots.SetTile(0,tile) && inspect()==Bed::TillFirst);
+        assert(tools.ApplyTool(plots,FarmTool::Hoe,crop,stock) && inspect()==Bed::NeedSeed);
+        assert(stock.BuySeed(crop).Succeeded() && inspect()==Bed::Ready && stock.GetSeedCount(crop)==1);
+        assert(tools.ApplyTool(plots,FarmTool::Seed,crop,stock) && inspect()==Bed::Unavailable);
+        assert(tools.EvaluateHarvestQuality(*plots.GetTile(0)).terrainFit==1.f);
+        assert(tools.Undo() && inspect()==Bed::Ready);
+    }
     std::array<float,3> durations{};
     for(int i=0;i<3;++i) {
         const auto crop=crops[i];

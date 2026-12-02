@@ -38,6 +38,16 @@ public:
         return &fields_[i];
     }
     Counts Summary() const noexcept { return counts_; }
+    // Choose a witness at confirmation only. A prediction nominates a crop; it never proves delivery.
+    int NewlyConnectedCrop(const FarmGrid& board) const noexcept {
+        if (!counts_.stronger || fields_.size()!=static_cast<std::size_t>(board.GetTileCount())) return -1;
+        for (int i=0;i<board.GetTileCount();++i) {
+            if (fields_[i].before!=0 || fields_[i].after<=0) continue;
+            const auto* t=board.GetTile(i);
+            if (t && t->state==FarmTileState::Planted && t->moisture<1.f) return i;
+        }
+        return -1;
+    }
 private:
     static int Strength(const FarmGrid& grid, const FarmIrrigationSystem& water, int i) noexcept {
         const auto* t = grid.GetTile(i);

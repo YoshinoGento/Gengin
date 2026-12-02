@@ -68,7 +68,7 @@ inline void BuildContestOutcomeView(View& view, const FarmContestOutcomeSystem::
             std::to_string(frame.season.missed)+" / "+std::to_string(frame.season.totalPoints));
         view.Add(Label::OutcomeRankNote, {80,516,1120,32});
     } else view.Add(Label::OutcomeNoRank, {80,476,1120,32});
-    view.Add(missed ? Label::OutcomeSubmitHint : Label::OutcomeReviewHint, {80,556,1120,32});
+    view.Add(missed ? Label::OutcomeNoScore : Label::OutcomeReviewHint, {80,556,1120,32});
     for (std::size_t i = firstSummaryItem; i < view.count; ++i) view.items[i].opacity = frame.summaryReveal;
     if (controlsReady) {
         view.Add(Label::SeasonReview, {80,600,350,52}, {Action::FlowContinue});
@@ -81,11 +81,11 @@ inline void BuildContestOutcomeView(View& view, const FarmContestOutcomeSystem::
 
 [[nodiscard]] inline bool BuildContestScreenView(View& view, FarmContestOutcomeSystem::Notice notice,
     const FarmContestOutcomeSystem& outcome, const FarmContestPresentationSystem& presentation,
-    const FarmEconomySystem::ContestResults& results, int dueDay, bool retryFailed) {
+    const FarmEconomySystem::ContestResults& results, int dueDay, bool retryFailed,Label fieldCondition=Label::Ready) {
     using Notice = FarmContestOutcomeSystem::Notice;
     if (presentation.Active()) BuildContestDetailView(view, presentation.GetFrame());
     else if (notice == Notice::Missed) BuildContestMissedView(view, outcome.GetFrame());
-    else if (notice == Notice::DueToday) BuildContestDayNoticeView(view, dueDay);
+    else if (notice == Notice::DueToday) BuildContestDayNoticeView(view, dueDay,fieldCondition);
     else if (notice == Notice::Season || notice == Notice::RetryConfirmation) {
         BuildContestOutcomeView(view, outcome.GetFrame(), results, notice == Notice::RetryConfirmation, retryFailed);
     } else return false;

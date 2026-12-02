@@ -1,0 +1,32 @@
+farm_record_book_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropSelectionSystem.cpp
+FarmCropQualitySystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+CommandHistory.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+FarmDocumentSystem: Invalid or missing crop records.
+FarmDocumentSystem: Invalid or missing crop records.
+FarmDocumentSystem: Invalid or missing crop records.
+FarmDocumentSystem: Invalid or missing crop records.
+FarmDocumentSystem: Invalid crop record fields.
+FarmDocumentSystem: Invalid crop record fields.
+FarmDocumentSystem: Crop record values are inconsistent.
+FarmDocumentSystem: Invalid crop record fields.
+FarmDocumentSystem: Invalid crop record fields.
+FarmDocumentSystem: Invalid crop record fields.
+FarmDocumentSystem: Crop record size is outside the supported range.
+FarmDocumentSystem: Crop record size is outside the supported range.
+FarmDocumentSystem: Crop record size is outside the supported range.
+FarmDocumentSystem: Crop record values are inconsistent.
+FarmDocumentSystem: Unsupported Farm document metadata.
+FarmDocumentSystem: Crop record size is outside the supported range.
+FarmDocumentSystem: Crop record size is outside the supported range.
+farm_record_book_test: PASS

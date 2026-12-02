@@ -27,21 +27,24 @@ enum class Action {
     ShopSelect, ShopQuantity, ShopReview, ShopConfirm, ShopCancel, ShopClose,
     HarvestDisplay, HarvestDisplaySelect, HarvestDisplayPage, StartSkip, StageGuide,
     ContestDetail, ContestDetailClose, ContestReveal, ContestMissedContinue, ContestOutcome, SeasonRetry, ContestOutcomeReveal,
-    ContestTab, ContestExplanation,
+    ContestTab, ContestExplanation, ContestSizeTarget,
     ExhibitionOpen, ExhibitionSelect, ExhibitionWatch, ExhibitionHome, ExhibitionExit,
     MenuDetails, AudioSettings, ShopProduct,
     HarvestDetails, SaleSelect, SaleReview, SaleConfirm, SaleCancel,
     PestFocus, PestCure, TimeAdvance, TimeCancel, TimeFocus, Development, ExpandFarm, CropBook,
     Repellent, RepellentSelect, RepellentPlace, RepellentRemove, Recovery, RecoveryClaim,
     ExperiencePage, ExperienceSelect, ExperienceBegin, ExperienceConfirm, ExperienceCancel, ApplyFungicide,
-    LessonPreview, LessonConnect, LessonUndo, LessonAgain, LessonExit, GapDig, GapSkip, FieldDetails,
-    OpenControlGuide, GuideTab, GuideClose, WalkToggle
+    LessonPreview, LessonConnect, LessonUndo, LessonAgain, LessonIntake, LessonExit, GapDig, GapSkip, FieldDetails,
+    HomeApply, HomeLeave, DismissFarmNews, MoldFocus, MoldStop,
+    OpenControlGuide, GuideTab, GuideClose, WalkToggle, LessonStart, LessonField, LessonEquip,
+    WaterDemoOpen, WaterDemoBack, AimFungicide
 };
 struct Request {
     Action action = Action::None;
     int argument = 0;
     std::uint64_t inventoryGeneration = 0;
     std::uint64_t farmGeneration = 0;
+    std::uint64_t healthRevision = 0;
 };
 struct Item {
     Label label = Label::Menu;
@@ -57,6 +60,7 @@ struct Item {
     HUDIcon icon = HUDIcon::None;
     float opacity = 1;
     bool leadingIcon = false;
+    bool lessonOutline = false;
 };
 [[nodiscard]] inline Rect IconCaptionRect(Label label) noexcept {
     const auto index = static_cast<std::size_t>(label);
@@ -100,11 +104,30 @@ struct SpeechBubble {
 enum class WheelHint { Hidden, Tools, Seeds };
 struct WheelItem { Label label; HUDIcon icon; };
 struct View {
+    // Decorations are not hit targets; the field remains clickable underneath.
+    struct BedMark {
+        Rect rect{}; HUDIcon icon = HUDIcon::None;
+        float moisture = 0.f; bool excess = false;
+        bool seedHeight = false;
+        int tileIndex = -1;
+        bool focusMeter = false;
+        int growthStep = -1; // -1: no growth measurement; 0..kGrowthSteps: measured.
+        bool harvestable = false;
+        static constexpr float kMaxPadding = 12.f;
+        [[nodiscard]] int Percent() const noexcept {
+            return std::isfinite(moisture) ? static_cast<int>(std::clamp(moisture,0.f,1.f)*100.f+.5f) : 0;
+        }
+    };
+    static constexpr std::size_t kMaxBedMarks=3;
+    std::array<BedMark, kMaxBedMarks> bedMarks{};
+    std::size_t bedMarkCount = 0;
     static constexpr std::size_t kCapacity = 40;
     std::array<Item, kCapacity> items{};
     std::size_t count = 0;
     bool modal = false;
     bool controlGuide = false;
+    bool demoAvailable = false;
+    int demoFrame = -1;
     bool menuShell = false;
     bool audioSettings = false;
     title::AudioSettingsFrame audioFrame{};
@@ -125,6 +148,7 @@ struct View {
     bool compactHUD = false;
     bool simpleField = false;
     bool hotbarVisible = false;
+    bool fungicideSlot = false;
     WheelHint fieldWheelHint = WheelHint::Hidden;
     std::optional<WheelItem> wheelItem;
     bool hotbarAtFieldEdge = false;
@@ -152,6 +176,7 @@ struct View {
     inline static constexpr Rect kObservationTop{16, 16, 1248, 52};
     inline static constexpr Rect kObservationBottom{16, 408, 1248, 280};
     inline static constexpr Rect kTerrainTop{16, 16, 1248, 96};
+    inline static constexpr Rect kBriefingTop{0,0,1280,96}, kBriefingBottom{0,496,1280,224};
     inline static constexpr Rect kTerrainBottom{16, 520, 1248, 184};
     inline static constexpr auto kFarmHudPanels = HUDLayout::panels;
     std::array<std::string, 2> recordNames{};
@@ -168,29 +193,43 @@ struct View {
     void Value(Label label, float y, std::string value) {
         if (count < items.size()) items[count++] = {label, {176, y, 900, 38}, {}, true, false, std::move(value)};
     }
-    void Metric(Label label, Rect rect, float offset, std::string value) {
+    void Metric(Label label, Rect rect, float offset, std::string value, Request request = {}) {
         if (count >= items.size()) return;
-        items[count++] = {label, rect, {}, true, false, std::move(value), false, offset};
+        items[count++] = {label, rect, request, true, false, std::move(value), false, offset};
     }
     template<class Predicate>
     [[nodiscard]] bool AnyHUDRegion(Predicate hit) const noexcept {
         if (compactHUD && (hit(HUDLayout::status) || (!simpleField && hit(HUDLayout::economy)) ||
-            (hotbarVisible && hit(HUDLayout::tools)) || (selectedTile && hit(HUDLayout::selected)) ||
+            (hotbarVisible && hit(HUDLayout::ToolTray(fungicideSlot))) || (selectedTile && hit(HUDLayout::selected)) ||
             (goalVisible && hit(HUDLayout::goal)))) return true;
-        if (modal || (observation && (hit(kObservationTop) || hit(kObservationBottom))) ||
+        if (modal || (briefing && (hit(kBriefingTop) || hit(kBriefingBottom))) ||
+            (observation && (hit(kObservationTop) || hit(kObservationBottom))) ||
             (terrain && (hit(kTerrainTop) || hit(kTerrainBottom))) ||
             (fieldActions && hit(kFieldActionsPanel)) || (waterGuidance && hit(kWaterGuidancePanel)) ||
             (feedback && hit(kFeedbackPanel))) return true;
         // Disabled controls and labels still own their screen area.
         for (std::size_t i = 0; i < count && i < items.size(); ++i)
             if (hit(items[i].rect) ||
-                (compactHUD && ((items[i].selected && items[i].request.action == Action::Tool) ||
+                (compactHUD && ((items[i].selected && (items[i].request.action == Action::Tool || items[i].request.action == Action::AimFungicide)) ||
                     (items[i].focused && (items[i].request.action == Action::Tool || items[i].request.action == Action::Crop))) &&
                     IsValidIcon(items[i].icon) && hit(IconCaptionRect(items[i])))) return true;
         return false;
     }
     [[nodiscard]] bool Covers(Vector2 point) const noexcept {
         return AnyHUDRegion([point](Rect r) { return r.Contains(point); });
+    }
+    bool ShowsWaterRouteHint() const noexcept {
+        for (std::size_t i=0; i<count && i<items.size(); ++i)
+            if (items[i].label==Label::PracticalWaterGoal || items[i].label==Label::PracticalWaterEntry) return true;
+        return false;
+    }
+    void Outline(Action action) noexcept {
+        for (std::size_t i=count < items.size() ? count : items.size(); i>0; --i) {
+            auto& item=items[i-1];
+            if (!item.enabled || item.request.action!=action) continue;
+            item.lessonOutline=true;
+            return;
+        }
     }
     [[nodiscard]] Request Hit(Vector2 point) const noexcept {
         for (std::size_t i = count < items.size() ? count : items.size(); i > 0; --i) {
@@ -221,6 +260,8 @@ public:
     bool Initialize(SpriteCommon* common);
     InitializationTask InitializeIncrementally(SpriteCommon* common);
     void PrepareNames(const View& view);
+    bool PrepareWaterDemo();
+    bool HasWaterDemo() const noexcept { return demoReady_; }
     void Draw(const View& view, Vector2 pointer);
 private:
     void Panel(Rect rect, Vector4 color, fieldsign::Region surface = fieldsign::kFill);
@@ -232,17 +273,22 @@ private:
     void ValueText(const std::string& value, Vector2 position, float right,
         Vector4 color = {1.0f, 0.87f, 0.50f, 1}, float scale = 1.0f);
     void IconQuad(HUDIcon icon, Rect rect, Vector4 color);
+    void DrawBedMark(const View::BedMark& mark);
     void DrawRadar(const QualityRadar& radar);
     void DrawFieldWheelHint(const View& view, Vector2 pointer);
     std::array<Sprite, 84> panels_{};
-    std::array<Sprite, View::kCapacity> labels_{};
+    // Two atlas layers per bed; the caption and two wheel rows may share the frame.
+    std::array<Sprite, View::kCapacity + 2 * View::kMaxBedMarks + 3> labels_{};
     std::array<Sprite, 160> digits_{};
     std::array<Sprite, 56> radarLines_{};
-    std::array<Sprite, View::kCapacity> icons_{};
+    std::array<Sprite, View::kCapacity + View::kMaxBedMarks + 2> icons_{};
     std::array<Sprite, 4> seedPackets_{};
     // Distinct per displayed slot: do not rewrite a submitted Sprite constant buffer.
     std::array<Sprite, 8> harvestFigures_{};
     Sprite names_;
+    Sprite demoSprite_;
+    SpriteCommon* demoCommon_ = nullptr; // Same scene/device owner as the other sprites.
+    bool demoChecked_ = false, demoReady_ = false;
     std::array<std::string, 2> cachedNames_{};
     bool namesReady_ = false;
     std::size_t panelCount_ = 0, labelCount_ = 0, digitCount_ = 0, iconCount_ = 0;

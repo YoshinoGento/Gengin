@@ -1,6 +1,12 @@
 #pragma once
+#include "farm/system/FarmHomeIntake.h"
+#include "farm/system/FarmSowingLesson.h"
+#include "farm/system/FarmIrrigationLesson.h"
+#include "farm/system/FarmProgressLessons.h"
+#include "farm/system/FarmDiseaseLessons.h"
 #include "farm/system/FarmPondBank.h"
 #include "farm/ui/FarmRuntimeUI.h"
+#include "farm/system/FarmWaterDemo.h"
 #include "farm/ui/FarmControlGuideView.h"
 #include "farm/system/FarmGrowthComparisonSystem.h"
 #include "farm/system/FarmPlayFlow.h"
@@ -23,6 +29,7 @@
 #include <optional>
 
 struct FarmRuntimeContext;
+struct FarmInputResult;
 namespace farmui { struct TerrainViewState; }
 class Input;
 
@@ -53,6 +60,7 @@ public:
     farm::CarrotGrip CarrotGripPose() const noexcept { return fps_.active ? carrotPull_.Pose(fps_.yaw) : farm::CarrotGrip{}; }
     void Draw() { if (fps_.active) fpsHUD_.Draw(fpsFrame_); else ui_.Draw(view_, pointer_); }
     void PauseForPestWarning() noexcept { paused_ = true; }
+    farm::FarmDiseaseLessons& DiseaseLessons() noexcept { return diseaseLessons_; }
     void PauseForWeatherChange() noexcept { paused_ = true; }
     void PauseOnComparisonEnd(bool ended) noexcept { if (ended && observation_) paused_ = true; }
     bool BlocksTimeAdvance() const noexcept { return exhibition_.Active() || shop_.IsOpen() || HasBlockingContestNotice() || open_ || terrain_ || observation_ || (ready_ && flow_.BlocksSimulation()); }
@@ -67,10 +75,14 @@ public:
     bool RequestsTitle() const noexcept { return flow_.RequestsTitle(); }
     bool PresentsFarmResult() const noexcept { return ready_ &&
         (flow_.GetPhase() == FarmPlayFlow::Phase::Result || flow_.GetPhase() == FarmPlayFlow::Phase::Review); }
-    bool HidesFarmHUD() const noexcept { return exhibition_.Active() || shop_.IsOpen() || HasBlockingContestNotice() || open_ || observation_ || terrain_ || (ready_ && flow_.BlocksSimulation()); }
+    bool HidesFarmHUD() const noexcept { return HasBlockingHomeHint() || exhibition_.Active() || shop_.IsOpen() || HasBlockingContestNotice() || open_ || observation_ || terrain_ || (ready_ && flow_.BlocksSimulation()); }
     bool PresentsIntroduction() const noexcept { return ready_ &&
         (flow_.GetPhase() == FarmPlayFlow::Phase::Briefing || flow_.GetPhase() == FarmPlayFlow::Phase::Starting); }
     bool ShowsSeedShop() const noexcept { return view_.seedShop; }
+    bool ShowsSprayProtection(const farm::FarmGrid& grid) const noexcept {
+        return fungicideTargetGeneration_!=0 && fungicideTargetGeneration_==grid.GetGeneration() &&
+            view_.hotbarVisible && view_.fungicideSlot && !view_.modal && !HidesFarmHUD();
+    }
     bool SimpleField() const noexcept { return view_.simpleField; }
     bool ShowsLiveGap() const noexcept { return entryGap_.value_or(-1)>=0 && view_.briefing && !open_; }
     bool ShowsIrrigationForecast() const noexcept { return view_.irrigationForecast; }
@@ -83,6 +95,8 @@ public:
     void UpdateFieldWheelHint(const FarmRuntimeContext& context, const Input& input, int hoveredTile);
     [[nodiscard]] bool AllowsFieldHover(const FarmRuntimeContext& context) const;
     void ObserveProgress(const FarmRuntimeContext& context);
+    void ObserveFieldInput(const farm::FarmGrid&,const farm::FarmIrrigationSystem&,FarmTool,const FarmInputResult&);
+    void ObserveSeedPurchase(const FarmPurchaseResult& purchase) { sowing_.Bought(purchase); }
     void Refresh(const FarmRuntimeContext& context) { BuildView(context); }
     void RequestSeasonRetry(const FarmRuntimeContext& context) {
         if (!ready_) return;
@@ -95,22 +109,46 @@ private:
     [[nodiscard]] farm::FieldWheelRoute WheelRoute(const FarmRuntimeContext& context) const;
     [[nodiscard]] int CurrentWheelSlot(const FarmRuntimeContext& context, farm::FieldWheelRoute route) const;
     void InspectForecast(const FarmRuntimeContext& context, farmui::TerrainViewState& state);
+    void AppendFocusBedMeter(const FarmRuntimeContext&);
+    std::optional<farmui::Label> BuildBedWaterHints(const FarmRuntimeContext&, bool reviewWater);
+    bool BuildSeedHeightHint(const FarmRuntimeContext&, farm::CropType crop);
     struct ForecastPick {
         std::uint64_t revision{};
         Vector3 origin{}, direction{};
         int index = -1;
         bool valid = false;
     } forecastPick_;
+    farm::home::Hint homeHint_{};
+    bool UsesWaterRouteHint() const noexcept {
+        return farm::home::IsWaterStep(homeHint_.step) && lessonDevice_ != farmui::GuideDevice::Pad;
+    }
+    bool HasBlockingHomeHint() const noexcept { return homeHint_.tile >= 0 && !terrain_ && !UsesWaterRouteHint(); }
+    bool terrainLesson_ = false, terrainLessonCommitted_ = false;
+    float waterRouteHintSeconds_ = 0.f;
+    farm::FieldWheelNotice::Clock::time_point waterReceiptEnd_{};
+    std::uint64_t fungicideTargetGeneration_ = 0;
+    bool UpdateFungicideTarget(const FarmRuntimeContext&, const Input&, farmui::Action hit, bool click, bool insideViewport);
+    farm::FarmSowingLesson sowing_;
+    farm::FarmIrrigationLesson canalLearning_;
+    farm::FarmProgressLessons progressLessons_;
+    farm::FarmDiseaseLessons diseaseLessons_;
+    void RefreshHomeHint(const FarmRuntimeContext&);
+    void GuideSeedForBed(const FarmRuntimeContext&,int tile,std::uint64_t generation);
+    bool UpdateHomeHint(const FarmRuntimeContext&, const Input&, bool click);
     bool OffersCanalLesson(const FarmRuntimeContext& context) const;
     bool UpdateLiveGap(const FarmRuntimeContext&, const Input&, bool click);
     std::optional<int> entryGap_;
     bool gapMissed_ = false, fieldDetails_ = false;
     std::optional<farmui::GuideDevice> controlGuide_;
+    std::optional<farm::WaterDemo> waterDemo_;
     bool guideFromMenu_ = false;
     bool UpdateControlGuide(const FarmRuntimeContext&, const Input&, bool insideViewport);
     farm::FieldWheelNotice::Clock::time_point gapNoticeEnd_{};
-    bool UpdateCanalLesson(const FarmRuntimeContext& context, const Input& input, bool click, farmui::Action action);
+    void ObserveLessonDevice(const Input& input, bool insideViewport);
+    bool UpdateCanalLesson(const FarmRuntimeContext& context, const Input& input, bool insideViewport,
+        bool click, farmui::Action action, farm::FieldToolWheel previousWheel);
     std::optional<farm::FarmCanalLessonSystem> lesson_;
+    farmui::GuideDevice lessonDevice_{farmui::GuideDevice::Mouse};
     static constexpr int kExperiencePage = 19;
     bool HandleExperienceRequest(const FarmRuntimeContext& context, farmui::Request request);
     void BuildExperienceMenu();

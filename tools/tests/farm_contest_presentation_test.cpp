@@ -65,14 +65,16 @@ void Pages(FarmContestPresentationSystem& p) {
         if (page==0) Check(!Has(view,farmui::Label::ContestWeightShort) &&
             !Has(view,farmui::Label::ContestExplanation) && !Has(view,farmui::Label::ContestHintWater) &&
             !Has(view,farmui::Label::PestAdvice) && !Has(view,farmui::CropLabel(before.quality.crop)) &&
-            view.count<=9,"specimen-first summary without screen-space crop name");
-        if (page==1 && before.qualityAdvice.focus==FarmQualityFocus::Water) {
+            view.count<=12+static_cast<std::size_t>(Has(view,farmui::Label::ReadContestPaper)),
+            "printed hotspot adds no new result panel");
+        if (page==1 && before.qualityAdvice.focus==FarmQualityFocus::Water && before.quality.pestPenalty==0) {
             bool found=false;
             for (std::size_t i=0;i<view.count;++i) if(view.items[i].label==farmui::Label::ContestReviewWater) {
                 found=true;
                 Check(view.items[i].value==std::to_string(before.qualityAdvice.lowestPercent)+"%","hint evidence matches stored analysis");
             }
-            Check(found && Has(view,farmui::Label::ContestHintWater),"measured focus and actionable hint together");
+            const auto hint=before.staged && !before.passed ? farmui::Label::ResultNextWater : farmui::Label::ContestHintWater;
+            Check(found && Has(view,hint),"measured focus and actionable hint together");
         }
         if (page==1) {
             Check(!view.radar.numberedAxes && Has(view,farmui::Label::ContestAxisWater),"direct axis labels");
@@ -86,8 +88,11 @@ void Pages(FarmContestPresentationSystem& p) {
             }
             Check(view.radar.known[3]==before.quality.nutrientKnown,"unknown nutrition not invented");
         }
-        if (page==2) Check(Has(view,farmui::Label::ContestExampleCondition)==before.referenceAvailable,
-            "reference condition remains visible");
+        if (page==2) {
+            const bool goal=before.sizeAdvice==FarmContestSizeAdvice::MoreSize;
+            Check(Has(view,farmui::Label::ContestExampleCondition)==(before.referenceAvailable && !goal) &&
+                Has(view,farmui::Label::SizeSameContest)==goal,"show the actual reference scoring condition");
+        }
         Check(view.Hit({1050,676}).action==(page==0 ? farmui::Action::ContestDetailClose : farmui::Action::ContestTab),
             "analysis footer returns to summary");
         for (int tab=0;tab<3;++tab) {
@@ -574,7 +579,328 @@ void CheerRules() {
     std::cout<<"PASS: "<<selections<<" conditional cheer selections,16 reachable pairs,96 bubble layouts and lifecycle\n";
 }
 
+void WaterHistory() {
+    using namespace farmui;
+    using Presentation=FarmContestPresentationSystem;
+    auto carrot=Record(farm::CropType::Carrot,72,1.f,1);
+    carrot.quality.waterBalance=.409f;
+    auto records=Results(carrot,0);
+    carrot.harvestedDay=19; carrot.id=2; carrot.quality.waterBalance=1.f;
+    records[1]=Results(carrot,1)[1];
+    auto model=[&](int index) { return FarmContestComparisonSystem::Build(index,30,records,true,2.f); };
+    Check(!model(0).previousReview,"first result never compares to a future submission");
+    auto second=model(1);
+    Check(second.previousReview && second.previousReview->previousDay==10 &&
+        second.previousReview->previousPercent==41 && second.previousReview->currentPercent==100 &&
+        second.previousReview->Change()==59,"compare displayed rounded percentages, not total scores");
+    Presentation p; p.Begin(second,false,true);
+    View reveal; BuildContestDetailView(reveal,p.GetFrame());
+    Check(!Has(reveal,Label::WaterReviewCurrent),"history hidden until current result revealed");
+    p.Reveal();
+    for (auto page:{Presentation::Page::Result,Presentation::Page::Quality}) {
+        Check(p.SelectPage(static_cast<int>(page)),"review page opens after reveal");
+        View v; BuildContestDetailView(v,p.GetFrame()); Layout(v);
+        bool past=false,now=false;
+        for (std::size_t i=0;i<v.count;++i) {
+            const auto& item=v.items[i];
+            if (item.label==Label::WaterReviewDay10) past=item.value=="41%";
+            if (item.label==Label::WaterReviewCurrent) now=item.value=="100% (+59pt)";
+        }
+        Check(past && now,"both pages show identical dated comparisons in the footer");
+    }
+    carrot.harvestedDay=29; carrot.id=3; carrot.quality.waterBalance=.4051f;
+    records[2]=Results(carrot,2)[2];
+    auto last=model(2).previousReview;
+    Check(last && last->previousDay==20 && last->Change()==-59,
+        "declines compare to latest matching crop");
+    records[1].harvest.quality.crop=farm::CropType::Tomato;
+    last=model(2).previousReview;
+    Check(!model(1).previousReview && last && last->previousDay==10 &&
+        last->Change()==0,"unlike crops do not compare; equal display values stay neutral");
+    records[1]={};
+    last=model(2).previousReview;
+    Check(last && last->previousDay==10,"missed event is not a zero");
+    records[0].harvest.quality.waterBalance=std::numeric_limits<float>::quiet_NaN();
+    Check(!model(2).previousReview,"missing prior water score is not a zero");
+}
+
+void HeightHistory() {
+    using namespace farmui;
+    using P=FarmContestPresentationSystem;
+    auto crop=Record(farm::CropType::Carrot,78,1.f,9);
+    crop.quality.waterBalance=.9f; crop.quality.terrainFit=.501f;
+    auto rows=Results(crop,0);
+    crop.id=2; crop.harvestedDay=19; crop.quality.waterBalance=.52f; crop.quality.terrainFit=1;
+    const auto model=[&] { rows[1]=Results(crop,1)[1]; return FarmContestComparisonSystem::Build(1,20,rows,true,2.f); };
+    auto data=model();
+    Check(data.previousReview && data.previousReview->focus==FarmQualityFocus::Terrain &&
+        data.previousReview->previousDay==10 && data.previousReview->Change()==50 &&
+        data.qualityAdvice.focus==FarmQualityFocus::Water,"height review follows previous crop, not current weakness");
+    P p; p.Begin(data,false); View reveal; BuildContestDetailView(reveal,p.GetFrame());
+    Check(!Has(reveal,Label::HeightReviewCurrent),"height comparison waits for reveal");
+    p.Reveal();
+    for (auto page:{P::Page::Result,P::Page::Quality}) {
+        Check(p.SelectPage(static_cast<int>(page)),"height history page opens after reveal");
+        View v; BuildContestDetailView(v,p.GetFrame()); Layout(v);
+        bool prior=false, now=false;
+        for (std::size_t i=0;i<v.count;++i) {
+            const auto& item=v.items[i];
+            if (item.label==Label::HeightReviewDay10) prior=item.value=="50%";
+            if (item.label==Label::HeightReviewCurrent) now=item.value=="100% (+50pt)";
+        }
+        Check(prior && now && !Has(v,Label::WaterReviewCurrent),"height replaces rather than stacks on water history");
+    }
+    crop.quality.terrainFit=.499f; Check(model().previousReview->Change()==0,"no change after rounding");
+    crop.quality.terrainFit=.25f; Check(model().previousReview->Change()==-25,"decline");
+    rows[0].harvest.quality.pestPenalty=1;
+    Check(model().previousReview->focus==FarmQualityFocus::Water,"pest advice is not height advice");
+    rows[0].harvest.quality.crop=farm::CropType::Tomato;
+    Check(!model().previousReview,"no cross-crop height history");
+    crop.quality.waterBalance=.9f; crop.quality.terrainFit=.5f;
+    rows[1]=Results(crop,1)[1];
+    crop.id=3; crop.harvestedDay=29; crop.quality.terrainFit=1;
+    rows[2]=Results(crop,2)[2];
+    const auto final=FarmContestComparisonSystem::Build(2,30,rows,true,2.f);
+    Check(final.previousReview && final.previousReview->previousDay==20 &&
+        final.previousReview->Change()==50,"final contest compares to day 20");
+    View v;
+    contestdetail::ReviewHistoryRow(v,*final.previousReview);
+    Check(Has(v,Label::HeightReviewDay20),"label uses the actual previous date");
+}
+
+void ReviewPaper() {
+    using namespace farmui;
+    using P=FarmContestPresentationSystem;
+    auto carrot=Record(farm::CropType::Carrot,76,1.f,19);
+    auto data=FarmContestComparisonSystem::Build(1,20,Results(carrot,1),true,2.f);
+    Check(data.valid && !data.passed,"failed submission fixture");
+    data.previousReview=FarmContestReviewComparison{FarmQualityFocus::Terrain,10,50,100};
+    P p; p.Begin(data,false,true);
+    const auto display=[&] { View v; BuildContestDetailView(v,p.GetFrame()); return v; };
+    constexpr Vector2 ink{658,556};
+    Check(display().Hit(ink).action==Action::None,"cannot open paper during reveal");
+    p.Reveal();
+    const auto ceremony=display();
+    const auto hit=ceremony.Hit(ink);
+    Check(hit.action==Action::ContestTab && hit.argument==static_cast<int>(P::Page::Quality),"actual printed sheet opens quality");
+    Check(ceremony.Hit({658,493}).action==Action::None,"verdict board is not review paper");
+    bool reachable=false; int selected=-1;
+    for (std::size_t i=0;i<ceremony.count;++i) {
+        selected=ceremony.NextActionable(selected,1);
+        if (selected>=0 && ceremony.items[selected].label==Label::ReadContestPaper) reachable=true;
+    }
+    Check(reachable && p.SelectPage(hit.argument),"paper is keyboard reachable");
+    const auto critique=display(); Layout(critique);
+    Check(Has(critique,Label::PaperShortfall) && Has(critique,Label::PaperKeepHeight) &&
+        Has(critique,Label::ResultNextWater) && !Has(critique,Label::ReadContestPaper),"read improvement, gap and care without a second hotspot");
+    bool exact=false;
+    for (std::size_t i=0;i<critique.count;++i)
+        if (critique.items[i].label==Label::PaperShortfall) exact=critique.items[i].value==std::to_string(data.target-data.total)+" pt";
+    Check(exact && p.Back() && display().Hit(ink).action==Action::ContestTab,"actual deficit; back restores clickable paper");
+    data.passed=true; p.Begin(data,true);
+    Check(display().Hit(ink).action==Action::None,"ribbon is not a paper");
+    p.BeginUnsubmitted(20); p.Reveal();
+    Check(display().Hit(ink).action==Action::None,"no paper for missed submission");
+}
+
+void WeightGoal() {
+    using namespace farmui;
+    using P=FarmContestPresentationSystem;
+    auto carrot=Record(farm::CropType::Carrot,76,1.11f,19);
+    carrot.quality.waterBalance=.52f; carrot.quality.nutrientBalance=.78f;
+    const auto model=[&] {return FarmContestComparisonSystem::Build(1,20,Results(carrot,1),true,2.f);};
+    const auto data=model();
+    Check(data.grams==166 && data.referenceGrams==236 && data.additionalGrams==70 &&
+        data.sizeCare==FarmQualityFocus::Water,"submitted weight and same-quality target share one condition");
+    P p; p.Begin(data,true);
+    Check(p.SelectPage(static_cast<int>(P::Page::Quality)),"open critique");
+    View review; BuildContestDetailView(review,p.GetFrame()); Layout(review);
+    const auto value=[](const View& v,Label label,const char* s) {
+        for(std::size_t i=0;i<v.count;++i) if(v.items[i].label==label && v.items[i].value==s) return true;
+        return false;
+    };
+    Check(value(review,Label::SizeActualGrams,"166 g") && value(review,Label::SizeTargetGrams,"236 g") &&
+        value(review,Label::SizeCompareGoal,"+70 g"),"both weights visible without leaving critique");
+    const auto hit=review.Hit({939,546});
+    Check(hit.action==Action::ContestTab && hit.argument==static_cast<int>(P::Page::Size) &&
+        p.SelectPage(hit.argument),"weight comparison shortcut opens size tab");
+    View v; BuildContestDetailView(v,p.GetFrame()); Layout(v);
+    Check(value(v,Label::ContestWeightShort,"166 g") && value(v,Label::ContestWeightShort,"236 g") &&
+        Has(v,Label::SizeWaterCare) && !Has(v,Label::ContestExampleCondition),"same weights in side-by-side comparison with size-specific care");
+    carrot.quality.waterBalance=.9f;
+    Check(model().sizeCare==FarmQualityFocus::Nutrients,"nutrients can limit size even when watering is good");
+    carrot.quality.waterBalance=.78f;
+    Check(model().sizeCare==FarmQualityFocus::Balanced,"equal axes do not imply a single limiting factor");
+    carrot.quality.nutrientKnown=false;
+    Check(model().sizeCare==FarmQualityFocus::Unknown,"legacy missing nutrient history is not treated as a deficit");
+}
+
+void HarvestAgainstGoal() {
+    using namespace farmui;
+    const auto first=Record(farm::CropType::Carrot,76,1.11f,19);
+    const auto results=Results(first,1);
+    auto next=first; next.id=2; next.harvestedDay=21;
+    const auto compare=[&](bool sameDay=false) {
+        return FarmContestComparisonSystem::CompareHarvest(&next,results,true,2.f,21,sameDay);
+    };
+    for (const int grams : {145,166,210,235,236,245}) {
+        next.quality.harvestSize={(grams+.25f)/150.f,true};
+        const auto w=compare();
+        Check(w && w->previous==166 && w->current==grams && w->target==236 &&
+            w->Change()==grams-166 && w->Remaining()==(std::max)(0,236-grams),"compare actual integer weights");
+        View field,detail;
+        BuildHarvestWeightNotice(field,*w);
+        Check(field.Hit({785,34}).action==Action::Quality && field.Hit({785,34}).argument==1,"open last harvest from field");
+        BuildQualityView(detail,next.quality,FarmCropQualitySystem::Analyze(next.quality),0,true,w);
+        Check(Has(detail,Label::PreviousWeight) && Has(detail,Label::SizeActualGrams) &&
+            Has(detail,Label::HarvestDelta) && Has(detail,Label::HarvestGoal) &&
+            Has(detail,grams<236 ? Label::HarvestGramsLeft : Label::HarvestGoalMet),"detail includes signed change and goal outcome");
+    }
+    next.harvestedDay=20;
+    Check(!compare() && compare(true),"same day requires evidence of ordering");
+    next.harvestedDay=19; Check(!compare(),"do not use a future review");
+    next.harvestedDay=21; next.quality.crop=farm::CropType::Tomato; Check(!compare(),"other species");
+    next.quality.crop=farm::CropType::Carrot; next.id=1; Check(!compare(),"not the submitted specimen");
+    next.id=2; next.quality.harvestSize={}; Check(!compare(),"unknown weight stays unknown");
+    Check(!FarmContestComparisonSystem::CompareHarvest(nullptr,results,true,2.f,21),"empty storage");
+    FarmEconomySystem economy;
+    auto snap=economy.CaptureSnapshot();
+    snap.contestResults=results;
+    snap.nextHarvestRecordId=first.id+1;
+    Check(economy.RestoreSnapshot(snap) && economy.AddHarvest(first.quality,1,20) &&
+        economy.LastHarvestFollowedSameDayContest() && economy.GetLastStoredHarvest(),
+        "a harvest after submission on the same day knows its ordering");
+    Check(economy.RestoreSnapshot(economy.CaptureSnapshot()) && economy.LastHarvestFollowedSameDayContest(),
+        "new saves preserve confirmed within-day ordering");
+    Check(economy.AddHarvest(first.quality,1,21) && !economy.LastHarvestFollowedSameDayContest() &&
+        economy.RemoveHarvest(first.quality,1) && !economy.GetLastStoredHarvest(),
+        "undo never relabels earlier stock as the new harvest");
+}
+
+void SelectWeightForContest() {
+    const auto first=Record(farm::CropType::Carrot,76,1.11f,19);
+    FarmEconomySystem economy;
+    auto snapshot=economy.CaptureSnapshot();
+    snapshot.contestResults=Results(first,1);
+    snapshot.nextHarvestRecordId=first.id+1;
+    Check(economy.RestoreSnapshot(snapshot),"start after day 20 entry");
+    const auto lighter=Record(farm::CropType::Carrot,86,1.401f,20);
+    const auto large=Record(farm::CropType::Carrot,92,1.579f,20);
+    Check(economy.AddHarvest(lighter.quality,1,20) && economy.AddHarvest(large.quality,1,20),"store two distinct carrots");
+    const int other=economy.GetHarvestRecord(0)->id, chosen=economy.GetHarvestRecord(1)->id;
+    const auto oldGeneration=economy.GetInventoryGeneration();
+    Check(economy.SetHarvestProtection(chosen,true,oldGeneration),"hold only the 236 g carrot");
+    Check(!FarmContestEntrySystem::CanNominate(20,first,economy.GetContestResults()),"already filed period cannot accept another entry");
+    Check(FarmContestSubmissionSystem::InspectDesk(economy,20).recordId==chosen,"show next hold rather than old receipt");
+    Check(economy.SetContestReservation(chosen,true,economy.GetInventoryGeneration()),"nominate held specimen");
+    Check(economy.RestoreSnapshot(economy.CaptureSnapshot()) && economy.GetInventoryGeneration()!=oldGeneration,
+        "restoring inventory invalidates confirmations from the old inventory");
+    Check(!FarmContestSubmissionSystem::Submit(economy,20,chosen,economy.GetInventoryGeneration()) &&
+        !FarmContestSubmissionSystem::Submit(economy,30,chosen,oldGeneration) &&
+        !FarmContestSubmissionSystem::Submit(economy,30,other,economy.GetInventoryGeneration()),"reject wrong day, stale confirmation or other carrot");
+    Check(FarmContestSubmissionSystem::Submit(economy,30,chosen,economy.GetInventoryGeneration()),"submit carried specimen on its due day");
+    Check(economy.GetHarvestRecordCount()==1 && economy.GetHarvestRecord(0)->id==other &&
+        economy.GetContestResults()[2].harvest.id==chosen,"consume only the selected specimen");
+    const auto result=FarmContestComparisonSystem::Build(2,30,economy.GetContestResults(),true,2.f);
+    Check(result.valid && result.previousSize && result.previousSize->grams==166 && result.previousSize->points==16 &&
+        result.grams==236 && result.sizePoints==29 && result.total==84 && result.target==85 && !result.passed,
+        "weight goal met but final contest missed by one point");
+    FarmContestPresentationSystem p; p.Begin(result,true);
+    using Page=FarmContestPresentationSystem::Page;
+    Check(result.metWeightGoal && result.metWeightGoal->grams==236 && result.metWeightGoal->previousLine==75 &&
+        result.qualityGoal==93 && result.qualityPoints==55 && result.additionalGrams==5,"met last goal, not the new line");
+    Check(p.SelectPage(static_cast<int>(Page::Quality)),"open retry critique");
+    farmui::View paper; farmui::BuildContestDetailView(paper,p.GetFrame()); Layout(paper);
+    Check(Has(paper,farmui::Label::PaperPriorGoalMet) && Has(paper,farmui::Label::PaperRetryChoice) &&
+        Has(paper,farmui::Label::PaperQualityRoute) && paper.Hit({950,504}).action==farmui::Action::ContestSizeTarget,
+        "one critique, two alternative routes and weight comparison");
+    const auto score=[&](int q, float size) {
+        auto specimen=economy.GetContestResults()[2].harvest;
+        specimen.quality.score=q; specimen.quality.harvestSize.multiplier=size;
+        return FarmContestJudgeSystem::Evaluate(&specimen,kFarmContestSubmissionRulesV1).totalPoints;
+    };
+    Check(score(92,240.f/150)==84 && score(92,241.f/150)==85 &&
+        score(92,result.quality.harvestSize.multiplier)==84 && score(93,result.quality.harvestSize.multiplier)==85,
+        "independent thresholds use the real judge and original specimen size");
+    auto history=economy.GetContestResults(); history[1]={};
+    Check(!FarmContestComparisonSystem::Build(2,30,history,true,2.f).metWeightGoal,"no inherited goal for a missed event");
+    history=economy.GetContestResults();
+    auto shortCarrot=lighter; shortCarrot.id=chosen; shortCarrot.harvestedDay=29;
+    history[2]=Results(shortCarrot,2)[2];
+    Check(!FarmContestComparisonSystem::Build(2,30,history,true,2.f).metWeightGoal,"210 g did not meet 236 g goal");
+    for (int required=0; required<=60; ++required) {
+        const auto q=FarmContestJudgeSystem::MinimumQualityForPoints(required,kFarmContestSubmissionRulesV1);
+        Check(q && score(*q,.5f)>=required && (!*q || score(*q-1,.5f)<required),"quality target is minimal");
+    }
+    Check(!FarmContestJudgeSystem::MinimumQualityForPoints(61,kFarmContestSubmissionRulesV1),"quality alone cannot exceed the cap");
+    Check(p.SelectPage(static_cast<int>(Page::Size)) && p.GetFrame().ShowsPreviousSize(),"size tab compares real specimens");
+    farmui::View view; farmui::BuildContestDetailView(view,p.GetFrame()); Layout(view);
+    Check(Has(view,farmui::Label::SizePointChange) && p.SelectPage(static_cast<int>(Page::Size),true) &&
+        !p.GetFrame().ShowsPreviousSize() && result.referenceGrams==241,"next target is distinct from previous result");
+}
+
 int main() {
+    SelectWeightForContest();
+    HarvestAgainstGoal();
+    WeightGoal();
+    ReviewPaper();
+    HeightHistory();
+    WaterHistory();
+    {
+        using namespace farmui;
+        using Focus=FarmQualityFocus;
+        auto row=Record(farm::CropType::Carrot,76,1.12f,1);
+        row.quality.waterBalance=.409f;
+        const auto fromWater=Results(row,0);
+        const auto follow=[](int day,bool can,const FarmEconomySystem::ContestResults& results) {
+            return FarmContestComparisonSystem::ReviewOnField(day,can ? FarmTool::Water : FarmTool::Hoe,
+                farm::CropType::Carrot,results).focus==Focus::Water;
+        };
+        Check(follow(10,false,fromWater) && follow(11,true,fromWater) && !follow(11,false,fromWater),
+            "return day and later watering-can inspections share the review");
+        Check(!follow(9,true,fromWater) && !follow(20,true,fromWater) && !follow(30,true,fromWater) &&
+            !follow(10,true,{}),"no early, missed or final review");
+        auto second=Results(row,1);
+        Check(follow(20,false,second) && follow(29,true,second),"second contest has its own field follow-up");
+        second[1].harvest.quality.pestPenalty=2;
+        Check(!follow(20,false,second),"prioritize the same pest advice as the results screen");
+        second[1].harvest.quality.pestPenalty=0;
+        second[1].harvest.quality.maturity=.1f;
+        Check(!follow(20,true,second),"do not infer thirst from a different review");
+        auto terrain=Results(Record(farm::CropType::Carrot,76,1.12f,19),1);
+        terrain[1].harvest.quality.terrainFit=.2f;
+        const auto height=[&](int day,FarmTool tool,farm::CropType seed) {
+            return FarmContestComparisonSystem::ReviewOnField(day,tool,seed,terrain);
+        };
+        using Crop=farm::CropType;
+        Check(height(20,FarmTool::Harvest,Crop::Tomato).focus==Focus::Terrain &&
+            height(20,FarmTool::Harvest,Crop::Tomato).crop==Crop::Carrot,"return from judging identifies the submitted crop");
+        Check(height(21,FarmTool::Seed,Crop::Carrot).focus==Focus::Terrain &&
+            height(21,FarmTool::Hoe,Crop::Carrot).focus==Focus::None &&
+            height(20,FarmTool::Seed,Crop::Tomato).focus==Focus::None &&
+            height(30,FarmTool::Seed,Crop::Carrot).focus==Focus::None,"seed review respects crop, tool and next deadline");
+        terrain[1].harvest.quality.pestPenalty=1;
+        Check(height(20,FarmTool::Seed,Crop::Carrot).focus==Focus::None,"pest verdict suppresses height advice");
+        auto model=FarmContestComparisonSystem::Build(0,10,Results(row,0),true,2);
+        Check(model.qualityAdvice.strongest==Focus::Maturity && model.qualityAdvice.highestPercent==100 &&
+            model.qualityAdvice.focus==Focus::Water && model.qualityAdvice.lowestPercent==41,"stored high and low match rounded radar");
+        FarmContestPresentationSystem live;
+        live.Begin(model,false,true);
+        View reveal; BuildContestDetailView(reveal,live.GetFrame());
+        Check(!Has(reveal,Label::ResultNextWater),"do not give away judgement during reveal");
+        live.Reveal();
+        View summary; BuildContestDetailView(summary,live.GetFrame());
+        Check(Has(summary,Label::ResultStrengthMaturity) && Has(summary,Label::ContestReviewWater) &&
+            Has(summary,Label::ResultNextWater) && Has(summary,Label::Resume),"fresh result explains the next trip to the farm");
+        auto q=row.quality;
+        q.maturity=.3f; q.terrainFit=.15f; q.waterBalance=.9f; q.nutrientKnown=false;
+        Check(FarmCropQualitySystem::Analyze(q).strongest==Focus::Water,"unknown nutrition never rated as a strength");
+        q.waterBalance=std::numeric_limits<float>::quiet_NaN();
+        Check(FarmCropQualitySystem::Analyze(q).strongest==Focus::Maturity,"non-finite evidence skipped");
+        live.Begin(model,true,true); Check(!live.GetFrame().returnToFarm,"history returns to results");
+        model.day=30; live.Begin(model,false,true); Check(!live.GetFrame().returnToFarm,"final day keeps season destination");
+        live.BeginUnsubmitted(10); Check(!live.GetFrame().returnToFarm,"missed notices keep original exit handling");
+    }
     CheerRules();
     FinalClearFlow();
     WorldNameplate();
@@ -608,7 +934,9 @@ int main() {
                     Check(FarmContestJudgeSystem::Evaluate(&candidate).totalPoints<model.target,"previous gram does not pass");
                 }
                 if (model.sizeAdvice==FarmContestSizeAdvice::MoreSize)
-                    Check(needed>model.grams && model.additionalGrams==needed-model.grams,"conditional gram advice");
+                    Check(needed>model.grams && model.additionalGrams==needed-model.grams &&
+                        model.referenceGrams==needed && model.referenceSize==static_cast<float>(needed)/FarmContestComparisonSystem::BaseGrams(crop),
+                        "actual delta, displayed reference and model scale use the same passing gram");
                 if (!needed && !model.passed) Check(model.sizeAdvice==FarmContestSizeAdvice::ImproveQuality,"quality-only advice");
                 FarmContestPresentationSystem presentation;
                 presentation.Begin(model,false);

@@ -1,0 +1,6 @@
+gpu=NVIDIA GeForce RTX 4060 Laptop GPU width=1280 height=720 gbv=1
+cycle=0 active_srv=10 released_srv=2 textures=9 texture_bytes=94781464 adapter_process_local_bytes=151060480
+cycle=1 active_srv=10 released_srv=2 textures=9 texture_bytes=94781464 adapter_process_local_bytes=151060480
+cycle=2 active_srv=10 released_srv=2 textures=9 texture_bytes=94781464 adapter_process_local_bytes=151060480
+warnings=0 errors=0 discarded=0
+PASS

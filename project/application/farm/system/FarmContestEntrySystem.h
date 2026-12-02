@@ -1,5 +1,6 @@
 #pragma once
 #include "farm/system/FarmEconomySystem.h"
+#include <algorithm>
 #include <array>
 
 enum class FarmContestEntryIssue {
@@ -15,6 +16,8 @@ struct FarmContestEntryResult {
     int daysRemaining = 0;
     int harvestedDay = 0;
     farm::CropType crop = farm::CropType::None;
+    FarmCropSizeResult size{};
+    bool carried = false;
     [[nodiscard]] bool HasContest() const noexcept { return contestDay > 0; }
 };
 
@@ -29,7 +32,8 @@ public:
         if (currentDay < 1) return result;
         int first = 1;
         for (int day : kContestDays) {
-            if (currentDay <= day) {
+            if (currentDay <= day && !(reservation && reservation->afterSubmission &&
+                reservation->harvestedDay==day && currentDay==day)) {
                 result.contestDay = day;
                 result.firstHarvestDay = first;
                 result.daysRemaining = day - currentDay;
@@ -43,11 +47,20 @@ public:
             result.issue = FarmContestEntryIssue::InvalidRecord; return result;
         }
         result.crop = reservation->quality.crop;
+        result.size = reservation->quality.harvestSize;
         result.harvestedDay = reservation->harvestedDay;
+        result.carried = reservation->afterSubmission && result.firstHarvestDay>1 &&
+            result.harvestedDay==result.firstHarvestDay-1;
         result.issue = result.harvestedDay == 0 ? FarmContestEntryIssue::UnknownHarvestDay
             : result.harvestedDay > currentDay ? FarmContestEntryIssue::FutureHarvestDay
-            : result.harvestedDay < result.firstHarvestDay || result.harvestedDay > result.contestDay
+            : (!result.carried && result.harvestedDay < result.firstHarvestDay) || result.harvestedDay > result.contestDay
                 ? FarmContestEntryIssue::OutsidePeriod : FarmContestEntryIssue::Eligible;
         return result;
+    }
+    [[nodiscard]] static bool CanNominate(int day, const FarmEconomySystem::HarvestRecord& record,
+        const FarmEconomySystem::ContestResults& results) noexcept {
+        const auto entry=Evaluate(day,&record);
+        return entry.issue==FarmContestEntryIssue::Eligible &&
+            std::none_of(results.begin(),results.end(),[&](const auto& filed){return filed.contestDay==entry.contestDay;});
     }
 };

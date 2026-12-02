@@ -378,6 +378,7 @@ nlohmann::json BuildJson(
 		const auto& record = economySnapshot.harvestRecords[i];
 		records.push_back({{"quantity", record.quantity}, {"quality", BuildQualityJson(record.quality)},
 			{"id", record.id}, {"saleProtected", record.saleProtected}, {"harvestedDay", record.harvestedDay}});
+		if (record.afterSubmission) records.back()["afterSubmission"] = true;
 	}
 
 	auto& submissions = document["economy"]["contestResults"] = nlohmann::json::array();
@@ -387,6 +388,7 @@ nlohmann::json BuildJson(
 			{"recordId", result.harvest.id}, {"harvestedDay", result.harvest.harvestedDay},
 			{"quality", BuildQualityJson(result.harvest.quality)},
 			{"qualityPoints", result.qualityPoints}, {"sizePoints", result.sizePoints}});
+		if (result.harvest.afterSubmission) submissions.back()["afterSubmission"] = true;
 	}
 	document["cropSelection"] = {
 		{ "crop", farm::ToString(cropSelectionSnapshot.selectedCrop) },
@@ -860,6 +862,7 @@ bool ParsePersistentState(
 				if (!json.is_object() || !json.contains("quantity") || !json["quantity"].is_number_integer() ||
 					!json.contains("quality")) { error = "Invalid harvest record fields."; return false; }
 				auto& record = economySnapshot.harvestRecords[economySnapshot.harvestRecordCount++];
+				if (schemaVersion>=28) record.afterSubmission=json.value("afterSubmission",false);
 				if (!ReadNonNegativeInt(json["quantity"], record.quantity)) {
 					error = "Harvest quantity is outside the supported range."; return false;
 				}
@@ -905,6 +908,7 @@ bool ParsePersistentState(
 					error = "Invalid contest result fields."; return false;
 				}
 				result.harvest.quantity = 1; result.harvest.saleProtected = true;
+				if (schemaVersion>=28) result.harvest.afterSubmission=json.value("afterSubmission",false);
 				auto& slot = economySnapshot.contestResults[result.contestDay / 10 - 1];
 				if (slot.contestDay != 0) { error = "Duplicate contest result."; return false; }
 				slot = result;

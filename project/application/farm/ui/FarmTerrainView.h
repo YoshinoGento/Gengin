@@ -14,6 +14,8 @@ struct TerrainViewState {
     Label status = Label::Terrain;
     std::string tileValues;
     std::size_t changeCount = 0;
+    int canalPercent=-1;
+    std::optional<Label> bedIntake;
     farm::FarmCanalPathIssue pathIssue = farm::FarmCanalPathIssue::None;
     int blockedTileIndex = -1;
     bool forecastAvailable = false, inspectedClosed = false;
@@ -41,7 +43,11 @@ inline void BuildTerrainView(View& view, const TerrainViewState& state) {
         intakeAvailable, state.canSetIrrigation && !state.irrigationEnabled);
     view.Add(Label::Resume, {950, 24, 298, 40}, {Action::TerrainExit});
     view.Metric(Label::Tile, {26, 68, 910, 36}, 510, state.tileValues);
-    view.Metric(Label::Changed, {950, 68, 298, 36}, 180, std::to_string(state.changeCount));
+    constexpr Rect detail{950,68,298,36};
+    if (!state.preview && state.canalPercent>=0)
+        view.Metric(Label::CanalStock,detail,165,std::to_string(state.canalPercent)+"%");
+    else if (!state.preview && state.bedIntake) view.Add(*state.bedIntake,detail);
+    else view.Metric(Label::Changed,detail,180,std::to_string(state.changeCount));
     if (state.forecastAvailable && state.preview && state.canConfirm) {
         view.irrigationForecast = true;
         view.Metric(Label::ForecastGain,{28,532,552,44},340,std::to_string(state.forecastCounts.stronger));
@@ -120,8 +126,8 @@ inline void BuildWaterGuidanceView(View& view, const FarmWaterGuidance& state, b
     default: break;
     }
     using M = farm::MoldPhase;
-    if (state.mold == M::Warning) advice = state.intakeClosed ? Label::MoldWait : Label::MoldWarning;
-    if (state.mold == M::Sick) advice = state.intakeClosed ? Label::MoldSickClosed : Label::MoldSick;
+    if (state.mold == M::Warning) advice = state.advice==FarmWaterAdvice::CloseIntake ? Label::MoldWarning : Label::MoldWait;
+    if (state.mold == M::Sick) advice = state.advice==FarmWaterAdvice::CloseIntake ? Label::MoldSick : Label::MoldSickClosed;
     if (state.mold == M::Recovering) advice = Label::MoldRecovery;
     view.Add(supply, {24, 460, 252, 38}, {Action::TerrainField}, canEdit);
     const auto adviceIndex = view.count;

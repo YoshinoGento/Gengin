@@ -6,6 +6,7 @@
 #include "farm/system/FarmContestSubmissionSystem.h"
 #include "farm/system/FarmContestSeasonSystem.h"
 #include "farm/system/FarmContestGoalSystem.h"
+#include "farm/system/FarmContestPresentationSystem.h"
 #include <cstdio>
 
 namespace farmui {
@@ -26,7 +27,7 @@ inline std::string CropSizeText(const FarmCropSizeResult& size) {
 }
 struct HarvestInventoryViewState {
     static constexpr int kRows = 2;
-    struct Row { FarmCropQualityResult quality{}; int quantity = 0; int id = 0; bool saleProtected = false; bool canReserve = false; int harvestedDay = 0; };
+    struct Row { FarmCropQualityResult quality{}; int quantity = 0; int id = 0; bool saleProtected = false; bool canReserve = false; int harvestedDay = 0; bool metGoal=false; };
     std::array<Row, kRows> rows{};
     int rowCount = 0;
     int page = 0, pages = 1, records = 0, capacity = 0, unknownCount = 0;
@@ -68,12 +69,13 @@ inline void BuildHarvestInventoryView(View& view, const HarvestInventoryViewStat
     view.Add(Label::HarvestColumns, {296,216,800,32});
     for (int i = 0; i < std::clamp(state.rowCount, 0, HarvestInventoryViewState::kRows); ++i) {
         const auto& row = state.rows[i];
-        std::snprintf(value, sizeof(value), "%d / %s / %d / %dG", row.quantity,
-            CropSizeText(row.quality.harvestSize).c_str(), row.quality.score, row.quality.salePrice);
+        const auto grams=FarmContestComparisonSystem::ToGrams(row.quality.crop,row.quality.harvestSize.multiplier);
+        const auto mass=row.quality.harvestSize.known && grams>0 ? std::to_string(grams)+"g" : "--";
+        std::snprintf(value, sizeof(value), "%s / %d / %d / %dG",mass.c_str(),row.quantity,row.quality.score,row.quality.salePrice);
         view.Metric(CropLabel(row.quality.crop),
             {176,248.0f+i*88,920,38}, 120, value);
         const bool reserved = row.id > 0 && row.id == state.contestReservationId;
-        view.Add(row.saleProtected ? Label::HarvestProtected : Label::HarvestProtect,
+        view.Add(row.saleProtected ? Label::HarvestProtected : row.metGoal ? Label::HoldGoalWeight : Label::HarvestProtect,
             {176,286.0f+i*88,200,38},
             {row.saleProtected ? Action::UnprotectHarvest : Action::ProtectHarvest, row.id, state.inventoryGeneration},
             state.canChangeProtection && row.id > 0 && !reserved, row.saleProtected);
@@ -139,7 +141,7 @@ inline Label ContestEntryLabel(FarmContestEntryIssue issue) noexcept {
     }
 }
 
-inline void BuildContestDayNoticeView(View& view, int day) {
+inline void BuildContestDayNoticeView(View& view, int day,Label fieldCondition=Label::Ready) {
     view.modal = true;
     view.Add(Label::ContestDayTitle, {176,150,920,48});
     view.Metric(Label::EntryContestDay, {176,216,920,42}, 540, std::to_string(day));
@@ -148,6 +150,7 @@ inline void BuildContestDayNoticeView(View& view, int day) {
     view.Add(Label::ContestDayReview, {176,422,450,48}, {Action::ContestDayReview,day});
     view.Add(Label::ContestDayPrepare, {646,422,450,48}, {Action::ContestDayPrepare,day});
     view.Add(Label::ContestDayResume, {176,496,920,48}, {Action::ContestDayResume,day});
+    if (fieldCondition!=Label::Ready) view.Add(fieldCondition,{176,562,920,38});
 }
 
 inline Label ContestSubmissionLabel(FarmContestSubmissionStatus status) noexcept {
@@ -160,27 +163,38 @@ inline Label ContestSubmissionLabel(FarmContestSubmissionStatus status) noexcept
 }
 
 inline void BuildContestEntryView(View& view, const FarmContestEntryResult& result,
-    FarmContestSubmissionStatus submission = FarmContestSubmissionStatus::NotContestDay, Request submitRequest = {}) {
-    view.Add(Label::ContestPeriod, {176,130,550,42});
+    FarmContestSubmissionStatus submission = FarmContestSubmissionStatus::NotContestDay, Request submitRequest = {},
+    FarmContestSubmissionSystem::EntryStage stage=FarmContestSubmissionSystem::EntryStage::None, Request nominate={}) {
+    using Stage=FarmContestSubmissionSystem::EntryStage;
+    view.Add(Label::DeskTitle, {176,130,550,42});
     view.Add(Label::EntryBackToScore, {766,130,330,42}, {Action::ContestPreview,0});
     view.Metric(Label::TrialDay, {176,184,920,38}, 540,
         result.currentDay > 0 ? std::to_string(result.currentDay) : "--");
     view.Metric(Label::EntryContestDay, {176,228,920,38}, 540,
         result.HasContest() ? std::to_string(result.contestDay) : "--");
-    view.Metric(Label::EntryPeriodRange, {176,272,920,38}, 540,
+    if (result.carried) view.Add(Label::CarryEntry,{176,272,920,38});
+    else view.Metric(Label::EntryPeriodRange, {176,272,920,38}, 540,
         result.HasContest() ? std::to_string(result.firstHarvestDay)+" - "+std::to_string(result.contestDay) : "--");
     view.Metric(Label::EntryDaysRemaining, {176,316,920,38}, 540,
         result.HasContest() ? std::to_string(result.daysRemaining) : "--");
-    view.Add(ContestReservationLabel(result.crop), {176,360,550,38});
+    if (result.size.known) view.Metric(CropLabel(result.crop),{176,360,550,38},224,
+        std::to_string(FarmContestComparisonSystem::ToGrams(result.crop,result.size.multiplier))+" g");
+    else view.Add(stage!=Stage::None ? CropLabel(result.crop) : ContestReservationLabel(result.crop), {176,360,550,38});
     view.Add(Label::HarvestInventory, {766,360,330,38}, {Action::HarvestInventory});
     view.Metric(Label::HarvestDay, {176,404,920,38}, 540,
         result.harvestedDay > 0 ? std::to_string(result.harvestedDay) : "--");
     view.Add(submission == FarmContestSubmissionStatus::AlreadySubmitted ? Label::ContestSubmitted :
+        stage==Stage::Held ? Label::DeskHeldStatus :
+        stage==Stage::Nominated ? Label::DeskChosenStatus :
         ContestEntryLabel(result.issue), {176,456,920,42});
-    view.Add(ContestSubmissionLabel(submission), {176,512,450,42}, submitRequest,
+    if (stage==Stage::Held)
+        view.Add(Label::DeskChoose,{176,512,450,42},nominate,nominate.action!=Action::None);
+    else view.Add(ContestSubmissionLabel(submission), {176,512,450,42}, submitRequest,
         submission == FarmContestSubmissionStatus::Ready);
     view.Add(Label::ContestResults, {646,512,450,42}, {Action::ContestResults});
-    view.Add(Label::ContestSubmissionNotice, {176,568,920,38});
+    view.Add(stage==Stage::Submitted ? Label::DeskReceipt :
+        stage==Stage::Nominated && result.daysRemaining>0 ? Label::DeskReturn :
+        stage==Stage::Held ? Label::DeskChooseNote : Label::ContestSubmissionNotice, {176,568,920,38});
 }
 
 inline Label ContestEventLabel(FarmContestEventStatus status) noexcept {
@@ -257,25 +271,34 @@ inline void BuildSeasonEndView(View& view, const FarmEconomySystem::ContestResul
     view.Add(Label::Restart,{646,620,450,42},{Action::Restart});
 }
 
-inline void BuildStageGuideView(View& view, const FarmStageAccess& access) {
+inline void BuildStageGuideView(View& view, const FarmStageAccess& access, FarmContestCalendarHint next={}) {
     view.Add(Label::StageGuide, {176,130,920,42});
-    if (!access.restricted) {
+    if (!access.restricted && !next.season) {
         view.Add(Label::StageLegacy, {176,220,920,42});
         return;
     }
-    view.Metric(Label::StageCurrent, {176,184,450,38}, 220, std::to_string(access.stage + 1));
-    view.Metric(Label::StageHeight, {646,184,450,38}, 250, "H" + std::to_string(access.maximumHeight));
-    view.Add(Label::StageGuideColumns, {376,236,720,32});
-    for (std::size_t i = 0; i < kFarmStageRulesV1.size(); ++i) {
+    if (next.day) {
+        view.Metric(Label::EntryContestDay,{176,181,450,38},290,"D"+std::to_string(next.day));
+        view.Metric(Label::EntryDaysRemaining,{646,181,450,38},290,std::to_string(next.remaining));
+    } else view.Add(next.season ? Label::ContestSeasonFinal : Label::StageCurrent,{176,181,920,38});
+    if (access.restricted) view.Add(Label::StageGuideColumns, {376,226,720,30});
+    else view.Add(Label::StageLegacy,{176,226,920,30});
+    for (std::size_t i = 0; access.restricted && i < kFarmStageRulesV1.size(); ++i) {
         const auto& rule = kFarmStageRulesV1[i];
         char value[64]{};
         std::snprintf(value, sizeof(value), "%d / %d / %d pt / H%d", rule.firstDay, rule.contestDay, rule.passingPoints, rule.maximumHeight);
-        view.Metric(CropLabel(rule.unlockedCrop), {176,278+static_cast<float>(i)*52,920,40}, 240, value);
+        view.Metric(CropLabel(rule.unlockedCrop), {176,260+static_cast<float>(i)*36,920,32}, 240, value);
     }
-    view.Add(Label::StageCropChoice, {176,444,920,38});
-    view.Add(Label::StageBasicTools, {176,492,920,38});
-    view.Add(Label::StageDateUnlock, {176,540,920,38});
-    view.Add(Label::ContestResults, {176,584,920,32}, {Action::ContestResults});
+    if (access.restricted) view.Add(Label::StageCropChoice,{176,372,920,34});
+    view.Metric(Label::FairScoreBasis,{176,412,920,34},660,
+        std::to_string(kFarmContestSubmissionRulesV1.qualityPoints)+" / "+std::to_string(kFarmContestSubmissionRulesV1.sizePoints));
+    if (next.day) view.Add(next.remaining==0 ? Label::FairFileToday : Label::FairPrepare,{176,452,920,34});
+    if (access.restricted && next.day) {
+        view.Add(Label::StageDateUnlock,{176,492,920,34});
+        view.Add(Label::CampaignGoal,{176,532,920,34});
+    }
+    view.Add(Label::DeskTitle,{176,576,450,38},{Action::ContestPreview,1},next.day>0);
+    view.Add(Label::ContestResults,{646,576,450,38},{Action::ContestResults},next.season);
 }
 
 inline Label QualityHintLabel(FarmQualityFocus focus, bool harvested) noexcept {
@@ -289,8 +312,23 @@ inline Label QualityHintLabel(FarmQualityFocus focus, bool harvested) noexcept {
     }
 }
 // Read-only presentation: scores and prices always come from the gameplay System.
+inline std::string HarvestChangeText(int delta) {
+    return (delta>0 ? "+" : "")+std::to_string(delta)+"g";
+}
+inline void BuildHarvestWeightNotice(View& view,const FarmHarvestWeightReview& weight) {
+    const Request open{Action::Quality,1};
+    const auto r=HUDLayout::shortGoal;
+    constexpr float row=38;
+    const float top=r.y+r.height-2*row+4;
+    view.Metric(Label::HarvestWeightChange,{r.x,top,r.width,row},166,
+        std::to_string(weight.current)+"g ("+HarvestChangeText(weight.Change())+")",open);
+    view.Metric(Label::HarvestGoal,{r.x,top+row,208,row},96,std::to_string(weight.target)+"g",open);
+    if (weight.Remaining())
+        view.Metric(Label::HarvestGramsLeft,{r.x+208,top+row,r.width-208,row},64,std::to_string(weight.Remaining())+"g",open);
+    else view.Add(Label::HarvestGoalMet,{r.x+208,top+row,r.width-208,row},open);
+}
 inline void BuildQualityView(View& view, const FarmCropQualityResult& quality, const FarmQualityAdvice& advice,
-    int tileIndex, bool harvested) {
+    int tileIndex, bool harvested, std::optional<FarmHarvestWeightReview> weight={}) {
     view.Add(Label::QualityCurrent, {170,130,450,48}, {Action::Quality,0}, true, !harvested);
     view.Add(Label::QualityHarvest, {646,130,450,48}, {Action::Quality,1}, true, harvested);
     if (!quality.IsValid()) {
@@ -298,6 +336,10 @@ inline void BuildQualityView(View& view, const FarmCropQualityResult& quality, c
         return;
     }
     view.Add(CropLabel(quality.crop), {176,192,150,38});
+    if (weight && harvested) {
+        view.Metric(Label::PreviousWeight,{462,192,300,38},148,std::to_string(weight->previous)+" g");
+        view.Metric(Label::SizeActualGrams,{772,192,324,38},160,std::to_string(weight->current)+" g");
+    }
     if (!harvested) view.Metric(Label::Selected, {646,192,450,38}, 160, tileIndex >= 0 ? "#" + std::to_string(tileIndex) : "--");
     view.radar.visible = true;
     const std::array<float,4> values{{quality.maturity, quality.waterBalance, quality.terrainFit, quality.nutrientBalance}};
@@ -309,9 +351,16 @@ inline void BuildQualityView(View& view, const FarmCropQualityResult& quality, c
         view.Metric(labels[i], {600,242 + static_cast<float>(i)*54,496,42}, 280,
             known ? std::to_string(static_cast<int>(std::lround(view.radar.values[i]*100))) + " / 100" : "--");
     }
-    view.Add(Label::QualityScale, {600,448,496,38});
-    view.Metric(harvested ? Label::SizeRecorded : Label::SizeForecast,
-        {176,450,400,38}, 270, CropSizeText(quality.harvestSize));
+    if (weight && harvested) {
+        view.Metric(Label::HarvestDelta,{176,450,264,38},144,HarvestChangeText(weight->Change()));
+        view.Metric(Label::HarvestGoal,{450,450,300,38},140,std::to_string(weight->target)+" g");
+        if (weight->Remaining()) view.Metric(Label::HarvestGramsLeft,{762,450,334,38},104,std::to_string(weight->Remaining())+" g");
+        else view.Add(Label::HarvestGoalMet,{762,450,334,38});
+    } else {
+        view.Add(Label::QualityScale, {600,448,496,38});
+        view.Metric(harvested ? Label::SizeRecorded : Label::SizeForecast,
+            {176,450,400,38}, 270, CropSizeText(quality.harvestSize));
+    }
     const Label context = advice.partial ? (harvested ? Label::HintPartialRecord : Label::HintPartialEstimate)
         : (harvested ? Label::QualityRecorded : Label::QualityEstimate);
     if (quality.pestPenalty > 0)

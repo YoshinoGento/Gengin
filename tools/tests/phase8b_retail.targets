@@ -1,0 +1,6 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Condition="'$(MSBuildProjectName)'=='CG2_00_01'">
+    <!-- The frame profiler compiles this unit with a different entry-point contract. -->
+    <ClCompile Update="application\Game.cpp"><ObjectFileName>$(IntDir)Phase8BRetailGame.obj</ObjectFileName></ClCompile>
+  </ItemGroup>
+</Project>

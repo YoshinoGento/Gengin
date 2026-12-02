@@ -1,0 +1,5 @@
+farm_trade_test.cpp
+FarmEconomySystem.cpp
+FarmCropQualitySystem.cpp
+コードを生成中...
+PASS: sale atomicity/cancel/double/stale/reload/protection/reservation/overflow; 576 menu layouts

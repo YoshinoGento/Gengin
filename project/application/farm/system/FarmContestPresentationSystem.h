@@ -1,23 +1,62 @@
 #pragma once
 #include "farm/system/FarmContestGoalSystem.h"
 #include "farm/system/FarmContestCheerSystem.h"
+#include "farm/system/FarmToolSystem.h"
 #include "title/TitleCloudMotionSystem.h"
+#include <optional>
 
 enum class FarmContestSizeAdvice { None, Sufficient, MoreSize, ImproveQuality };
+struct FarmContestReviewComparison {
+    FarmQualityFocus focus;
+    int previousDay, previousPercent, currentPercent;
+    [[nodiscard]] int Change() const noexcept { return currentPercent-previousPercent; }
+};
 struct FarmContestComparison {
     bool valid = false, staged = false, passed = false, referenceAvailable = false;
     int day = 0, target = 0, total = 0, shortfall = 0;
     FarmCropQualityResult quality{};
     FarmQualityAdvice qualityAdvice{};
+    std::optional<FarmContestReviewComparison> previousReview{};
+    struct SizeRecord { int grams, points; float multiplier; };
+    std::optional<SizeRecord> previousSize{};
+    struct MetWeightGoal { int grams, previousLine; };
+    std::optional<MetWeightGoal> metWeightGoal{};
+    std::optional<int> qualityGoal{}; // Harvest quality, not its 60-point judging contribution.
     int qualityPoints = 0, sizePoints = 0;
     int grams = 0, referenceGrams = 0, additionalGrams = 0;
     float referenceSize = 0;
     FarmContestSizeAdvice sizeAdvice = FarmContestSizeAdvice::None;
+    FarmQualityFocus sizeCare = FarmQualityFocus::Unknown;
+};
+
+struct FarmHarvestWeightReview {
+    int previous, current, target;
+    [[nodiscard]] int Change() const noexcept { return current-previous; }
+    [[nodiscard]] int Remaining() const noexcept { return (std::max)(0,target-current); }
 };
 
 // Immutable submitted values only. Grams are authored game units, not measured physical mass.
 class FarmContestComparisonSystem final {
 public:
+    // Only the last due contest can guide the next crop; a missed contest must not revive older advice.
+    struct FieldReview { FarmQualityFocus focus=FarmQualityFocus::None; farm::CropType crop=farm::CropType::None; };
+    [[nodiscard]] static FieldReview ReviewOnField(int day, FarmTool tool, farm::CropType seed,
+        const FarmEconomySystem::ContestResults& results) noexcept {
+        constexpr auto days = FarmContestEntrySystem::kContestDays;
+        for (std::size_t i=0; i+1<days.size(); ++i) {
+            if (day<days[i] || day>=days[i+1]) continue;
+            if (day!=days[i] && tool!=FarmTool::Water && tool!=FarmTool::Seed) return {};
+            const auto& entry=results[i];
+            const auto& quality=entry.harvest.quality;
+            if (entry.contestDay!=days[i] || quality.pestPenalty>0) return {};
+            const auto focus=FarmCropQualitySystem::Analyze(quality).focus;
+            if (focus==FarmQualityFocus::Water && (day==days[i] || tool==FarmTool::Water)) return {focus,quality.crop};
+            if (focus==FarmQualityFocus::Terrain && ((tool==FarmTool::Seed && seed==quality.crop) ||
+                (day==days[i] && (tool==FarmTool::Harvest || tool==FarmTool::Hoe)))) return {focus,quality.crop};
+            return {};
+        }
+        return {};
+    }
     [[nodiscard]] static int BaseGrams(farm::CropType crop) noexcept {
         constexpr std::array<int, farm::kFarmCropTypeCount> grams{{200, 150, 150, 1500}};
         const int slot = farm::ToCropSlot(crop);
@@ -54,32 +93,98 @@ public:
         const auto summary = FarmContestSeasonSystem::Evaluate(currentDay, results);
         const auto& record = results[index];
         if (!summary.valid || summary.events[index] != FarmContestEventStatus::Submitted ||
-            FarmContestEntrySystem::Evaluate(record.contestDay, &record.harvest).issue != FarmContestEntryIssue::Eligible) return out;
-        const auto judge = FarmContestJudgeSystem::Evaluate(&record.harvest, kFarmContestSubmissionRulesV1);
-        if (!judge.IsValid() || judge.qualityPoints != record.qualityPoints || judge.sizePoints != record.sizePoints) return out;
+            !ValidSubmission(record)) return out;
         out.valid = true; out.staged = staged; out.day = record.contestDay;
         out.quality = record.harvest.quality;
         out.qualityAdvice = FarmCropQualitySystem::Analyze(out.quality);
-        out.qualityPoints = record.qualityPoints; out.sizePoints = record.sizePoints; out.total = judge.totalPoints;
+        out.qualityPoints = record.qualityPoints; out.sizePoints = record.sizePoints; out.total = out.qualityPoints+out.sizePoints;
         out.grams = ToGrams(out.quality.crop, out.quality.harvestSize.multiplier);
+        const auto known=[](float value) { return std::isfinite(value) && value>=0 && value<=1; };
+        for (int i=index-1; i>=0; --i) {
+            const auto& past=results[i];
+            if (summary.events[i]!=FarmContestEventStatus::Submitted || past.harvest.quality.crop!=out.quality.crop) continue;
+            const auto& prior=past.harvest.quality;
+            if (!ValidSubmission(past)) break;
+            out.previousSize=FarmContestComparison::SizeRecord{ToGrams(prior.crop,prior.harvestSize.multiplier),
+                past.sizePoints,prior.harvestSize.multiplier};
+            // Only the preceding event could have set a cultivation goal for this harvest.
+            if (staged && i==index-1 && record.harvest.id>past.harvest.id &&
+                (record.harvest.harvestedDay>past.contestDay ||
+                 (record.harvest.harvestedDay==past.contestDay && record.harvest.afterSubmission))) {
+                const int line=kFarmStageRulesV1[i].passingPoints;
+                if (past.qualityPoints+past.sizePoints<line) {
+                    const int goal=MinimumGrams(past.harvest,line,maximumSize);
+                    if (goal>out.previousSize->grams && out.grams>=goal)
+                        out.metWeightGoal=FarmContestComparison::MetWeightGoal{goal,line};
+                }
+            }
+            // Follow the advice the player actually saw, even when the new crop's weakest axis changes.
+            const bool height=prior.pestPenalty==0 && FarmCropQualitySystem::Analyze(prior).focus==FarmQualityFocus::Terrain;
+            const float old=height ? prior.terrainFit : prior.waterBalance;
+            const float now=height ? out.quality.terrainFit : out.quality.waterBalance;
+            if (known(old) && known(now))
+                out.previousReview=FarmContestReviewComparison{height ? FarmQualityFocus::Terrain : FarmQualityFocus::Water,
+                    past.contestDay,static_cast<int>(std::lround(old*100)),static_cast<int>(std::lround(now*100))};
+            // Do not silently substitute an older crop if the most recent matching record is unreadable.
+            break;
+        }
         if (!staged) return out;
         out.target = kFarmStageRulesV1[index].passingPoints;
         out.shortfall = (std::max)(0, out.target - out.total); out.passed = out.shortfall == 0;
-        // An explicit ideal-quality scoring example, never a claim of four mandatory minima.
-        auto ideal = record.harvest;
-        ideal.quality.maturity = ideal.quality.waterBalance = ideal.quality.terrainFit = ideal.quality.nutrientBalance = 1;
-        ideal.quality.nutrientKnown = true; ideal.quality.score = 100;
-        out.referenceGrams = MinimumGrams(ideal, out.target, maximumSize);
-        out.referenceAvailable = out.referenceGrams > 0;
-        out.referenceSize = static_cast<float>(out.referenceGrams) / BaseGrams(out.quality.crop);
         if (out.passed) out.sizeAdvice = FarmContestSizeAdvice::Sufficient;
         else {
+            out.qualityGoal=FarmContestJudgeSystem::MinimumQualityForPoints(out.target-out.sizePoints,kFarmContestSubmissionRulesV1);
             const int needed = MinimumGrams(record.harvest, out.target, maximumSize);
             if (needed > out.grams) {
-                out.sizeAdvice = FarmContestSizeAdvice::MoreSize; out.additionalGrams = needed - out.grams;
+                out.sizeAdvice = FarmContestSizeAdvice::MoreSize;
+                out.referenceGrams = needed;
+                out.additionalGrams = needed - out.grams;
+                const auto& q=out.quality;
+                // Size uses water efficiency times nutrient satisfaction, not the weakest of all four judging axes.
+                if (q.nutrientKnown && known(q.waterBalance) && known(q.nutrientBalance)) {
+                    const auto water=std::lround(q.waterBalance*100), soil=std::lround(q.nutrientBalance*100);
+                    out.sizeCare=water<soil ? FarmQualityFocus::Water :
+                        soil<water ? FarmQualityFocus::Nutrients : FarmQualityFocus::Balanced;
+                }
             } else out.sizeAdvice = FarmContestSizeAdvice::ImproveQuality;
         }
+        if (out.sizeAdvice!=FarmContestSizeAdvice::MoreSize) {
+            // An explicitly labeled illustration, not a reachable target at the submitted quality.
+            auto ideal = record.harvest;
+            ideal.quality.maturity = ideal.quality.waterBalance = ideal.quality.terrainFit = ideal.quality.nutrientBalance = 1;
+            ideal.quality.nutrientKnown = true; ideal.quality.score = 100;
+            out.referenceGrams = MinimumGrams(ideal, out.target, maximumSize);
+        }
+        out.referenceAvailable = out.referenceGrams > 0;
+        out.referenceSize = static_cast<float>(out.referenceGrams) / BaseGrams(out.quality.crop);
         return out;
+    }
+    [[nodiscard]] static std::optional<FarmHarvestWeightReview> CompareHarvest(
+        const FarmEconomySystem::HarvestRecord* harvest, const FarmEconomySystem::ContestResults& results,
+        bool staged, float maximumSize, int today, bool sameDayAfterReview=false) noexcept {
+        if (!staged || !harvest || !harvest->quality.harvestSize.known ||
+            !harvest->quality.harvestSize.IsConsistent()) return {};
+        constexpr auto days=FarmContestEntrySystem::kContestDays;
+        if (harvest->harvestedDay>today) return {};
+        for (int i=static_cast<int>(days.size())-2;i>=0;--i) {
+            if (harvest->harvestedDay<days[i]) continue;
+            const auto& entry=results[i];
+            if (harvest->harvestedDay==days[i] && entry.contestDay==0) continue;
+            if (harvest->harvestedDay==days[i] && !sameDayAfterReview) return {};
+            if (harvest->harvestedDay>days[i+1] || entry.harvest.quality.crop!=harvest->quality.crop ||
+                harvest->id<=entry.harvest.id) return {};
+            const auto review=Build(i,today,results,true,maximumSize);
+            if (review.sizeAdvice!=FarmContestSizeAdvice::MoreSize) return {};
+            return FarmHarvestWeightReview{review.grams,ToGrams(harvest->quality.crop,
+                harvest->quality.harvestSize.multiplier),review.referenceGrams};
+        }
+        return {};
+    }
+private:
+    [[nodiscard]] static bool ValidSubmission(const FarmEconomySystem::ContestResult& record) noexcept {
+        if (FarmContestEntrySystem::Evaluate(record.contestDay,&record.harvest).issue!=FarmContestEntryIssue::Eligible) return false;
+        const auto judge=FarmContestJudgeSystem::Evaluate(&record.harvest,kFarmContestSubmissionRulesV1);
+        return judge.IsValid() && judge.qualityPoints==record.qualityPoints && judge.sizePoints==record.sizePoints;
     }
 };
 
@@ -124,10 +229,12 @@ public:
     struct Frame {
         FarmContestComparison comparison{};
         Page page = Page::Result;
-        bool explanation = false, complete = false;
+        bool explanation = false, complete = false, compareTarget = false;
+        bool ShowsPreviousSize() const noexcept { return page==Page::Size && comparison.previousSize && !compareTarget; }
         bool verdictVisible = false;
         bool active = false, unsubmitted = false;
         bool finalClear = false;
+        bool returnToFarm = false;
         float clearReveal = 0;
         float clearSeconds = 0;
         bool celebrationActive = false;
@@ -140,14 +247,15 @@ public:
         float verdictReveal = 0, adviceReveal = 0;
         int displayedTotal = 0;
     };
-    void Begin(const FarmContestComparison& comparison, bool replay) noexcept {
+    void Begin(const FarmContestComparison& comparison, bool replay, bool fromFieldSubmission=false) noexcept {
         comparison_ = comparison; active_ = comparison.valid; elapsed_ = replay ? kRevealSeconds : 0;
+        returnToFarm_=active_ && fromFieldSubmission && !replay && comparison.day<FarmContestEntrySystem::kContestDays.back();
         unsubmitted_ = false;
         clearElapsed_ = 0;
         finalClear_ = !replay && comparison.valid && comparison.staged && comparison.passed &&
             comparison.day == FarmContestEntrySystem::kContestDays.back();
         cloudMotion_.Reset();
-        page_ = Page::Result; explanation_ = false;
+        page_ = Page::Result; explanation_ = false; compareTarget_ = false;
         pendingCue_ = finalClear_ ? Cue::Drumroll : Cue::None;
         cheerPair_ = finalClear_ ? FarmContestCheerSystem::Select(comparison.quality,
             comparison.total, comparison.qualityPoints, previousCheer_) : FarmContestCheerSystem::Pair::None;
@@ -166,10 +274,10 @@ public:
         for (const int contestDay : FarmContestEntrySystem::kContestDays)
             if (day == contestDay) { active_ = true; unsubmitted_ = true; comparison_.day = day; }
     }
-    void Close() noexcept { active_ = false; unsubmitted_ = false; elapsed_ = 0; page_ = Page::Result; explanation_ = false; pendingCue_ = Cue::None; cloudMotion_.Reset(); finalClear_=false; clearElapsed_=0; cheerPair_=FarmContestCheerSystem::Pair::None; }
-    [[nodiscard]] bool SelectPage(int page) noexcept {
+    void Close() noexcept { active_ = false; unsubmitted_ = false; returnToFarm_=false; elapsed_ = 0; page_ = Page::Result; explanation_ = false; pendingCue_ = Cue::None; cloudMotion_.Reset(); finalClear_=false; clearElapsed_=0; cheerPair_=FarmContestCheerSystem::Pair::None; }
+    [[nodiscard]] bool SelectPage(int page,bool compareTarget=false) noexcept {
         if (!Complete() || unsubmitted_ || page < 0 || page > static_cast<int>(Page::Size)) return false;
-        page_ = static_cast<Page>(page); explanation_ = false;
+        page_ = static_cast<Page>(page); explanation_ = false; compareTarget_ = compareTarget;
         return true;
     }
     void ToggleExplanation() noexcept { if (Complete() && !unsubmitted_) explanation_ = !explanation_; }
@@ -210,7 +318,9 @@ public:
         frame.active = active_; frame.unsubmitted = unsubmitted_; frame.ceremonyTime = elapsed_;
         frame.cloudOffset = cloudMotion_.Offset();
         frame.page = page_; frame.explanation = explanation_; frame.complete = Complete();
+        frame.compareTarget = compareTarget_;
         frame.finalClear=finalClear_;
+        frame.returnToFarm=returnToFarm_;
         frame.clearSeconds=clearElapsed_;
         frame.specimenReveal = Progress(0, kSpecimenEnd);
         frame.totalReveal = unsubmitted_ ? 0 : Progress(kTotalStart, kVerdictTime);
@@ -266,12 +376,13 @@ private:
     title::TitleCloudMotionSystem cloudMotion_;
     float elapsed_ = 0;
     bool active_ = false;
+    bool returnToFarm_ = false;
     bool unsubmitted_ = false;
     bool finalClear_ = false;
     float clearElapsed_ = 0;
     FarmContestCheerSystem::Pair cheerPair_ = FarmContestCheerSystem::Pair::None;
     FarmContestCheerSystem::Pair previousCheer_ = FarmContestCheerSystem::Pair::None;
     Page page_ = Page::Result;
-    bool explanation_ = false;
+    bool explanation_ = false, compareTarget_ = false;
     Cue pendingCue_ = Cue::None;
 };

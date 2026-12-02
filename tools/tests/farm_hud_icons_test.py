@@ -31,7 +31,7 @@ ICON_NAMES = (
     ("Rank", "rank_rosette"), ("Canal", "canal"), ("Source", "water_source"),
     ("Back", "back"), ("Check", "check"), ("Undo", "undo"), ("Redo", "redo"),
     ("Plus", "plus"), ("Minus", "minus"), ("Close", "close"),
-    ("Inventory", "inventory_crate"),
+    ("Inventory", "inventory_crate"), ("Fungicide", "fungicide"),
 )
 
 
@@ -63,18 +63,19 @@ class HUDIconTests(unittest.TestCase):
         self.assertRegex(entries[0], r"^None\s*=\s*-1$")
         self.assertEqual(entries[1:], [name for name, _ in ICON_NAMES])
         self.assertEqual([name for name, _ in self.generator.ICONS], [name for _, name in ICON_NAMES])
-        self.assertEqual(len(ICON_NAMES), 32)
+        self.assertEqual(len(ICON_NAMES), 33)
         self.assertRegex(self.icons, r"kHUDIconSize\s*=\s*64\.0f")
         self.assertRegex(self.icons, r"kHUDIconAtlas\s*=\s*\"Resources/ui/farm_hud_icons.png\"")
 
     def test_atlas_matches_deterministic_generator(self):
         atlas_path = ROOT / "project/Resources/ui/farm_hud_icons.png"
         atlas = self.generator.generate_atlas()
-        self.assertEqual((self.generator.CELL, self.generator.COLUMNS, self.generator.ROWS), (64, 8, 4))
+        self.assertEqual((self.generator.CELL, self.generator.COLUMNS, self.generator.ROWS), (64, 8, 7))
         self.assertEqual(atlas_path.read_bytes(), self.generator.png_bytes(atlas), "stale icon atlas")
         with Image.open(atlas_path) as saved:
             self.assertEqual(saved.mode, "RGBA")
-            self.assertEqual(saved.size, (512, 256))
+            self.assertEqual(saved.size, (512, 448))
+            self.assertEqual(saved.crop((64,256,256,448)).tobytes(),self.generator.spray_bottle(192).tobytes())
             cells = set()
             for index, (name, _) in enumerate(ICON_NAMES):
                 with self.subTest(index=index, icon=name):
@@ -123,9 +124,9 @@ class HUDIconTests(unittest.TestCase):
         self.assertRegex(self.header, r"bool\s+hotbarVisible\s*=\s*false\s*;")
         self.assertRegex(
             self.renderer,
-            r"if\s*\(view\.compactHUD\s*&&\s*view\.hotbarVisible\)\s*\{?\s*Panel\(HUDLayout::tools,",
+            r"if\s*\(view\.compactHUD\s*&&\s*view\.hotbarVisible\)\s*InfoPanel\(HUDLayout::ToolTray\(view\.fungicideSlot\)\)",
         )
-        self.assertEqual(self.renderer.count("Panel(HUDLayout::tools,"), 1)
+        self.assertIn("hit(HUDLayout::ToolTray(fungicideSlot))", self.header)
         self.assertIn("view.hotbarVisible = true;", source(UI / "FarmHotbarView.h"))
 
     def test_crop_popup_build_skips_hotbar_and_resets_view(self):

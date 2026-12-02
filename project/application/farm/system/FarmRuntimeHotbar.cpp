@@ -6,8 +6,54 @@
 #include "farm/system/FarmProgressionSystem.h"
 #include "farm/system/FarmTimeAdvanceControlSystem.h"
 #include "farm/system/FarmToolSystem.h"
+#include "farm/system/FarmFungicideSystem.h"
 #include "farm/ui/FarmHotbarView.h"
 #include "io/Input.h"
+
+bool FarmRuntimeController::UpdateFungicideTarget(const FarmRuntimeContext& s,const Input& input,
+    farmui::Action hit,bool click,bool insideViewport) {
+    using farmui::Action;
+    const auto generation=s.farmGrid.GetGeneration();
+    if (!view_.hotbarVisible || view_.modal || open_ || terrain_ || observation_ || pending_!=Action::None ||
+        s.host.IsTimelineScrubbing() || s.farmProgressionSystem.IsCleared() ||
+        s.farmTimeAdvance.Read().status.active || s.farmCropSelectionSystem.IsOpen() ||
+        s.farmIrrigationPreviewSystem.IsActive() || s.farmEconomySystem.GetFungicideCount()<=0) {
+        fungicideTargetGeneration_=0;
+        return false;
+    }
+    const bool armed=fungicideTargetGeneration_!=0 && fungicideTargetGeneration_==generation;
+    if (armed && lessonDevice_==farmui::GuideDevice::Pad) {
+        fungicideTargetGeneration_=0;
+        return false;
+    }
+    if (input.TriggerKey(InputKey::G) || (click && insideViewport && hit==Action::AimFungicide)) {
+        fungicideTargetGeneration_=armed ? 0 : generation;
+        hotbarSlot_=-1;
+    } else if (!armed) {
+        fungicideTargetGeneration_=0;
+        return false;
+    } else if (input.TriggerKey(InputKey::Escape)) {
+        fungicideTargetGeneration_=0;
+    } else if (input.GetMouseWheelDelta()!=0 || input.TriggerKey(InputKey::Q) ||
+               input.TriggerKey(InputKey::E) || input.TriggerKey(InputKey::C) ||
+               input.TriggerMouseButton(InputMouseButton::Right) ||
+               (click && insideViewport && view_.Covers(pointer_))) {
+        fungicideTargetGeneration_=0;
+        return false;
+    } else {
+        const auto step=farm::ReadFieldStep(input);
+        if (step.x || step.y) s.farmGrid.MoveSelection(step.x,step.y);
+        int index=-1;
+        if (click && insideViewport) index=ResolveHoveredTile(s);
+        else if (input.TriggerKey(InputKey::Enter)) index=s.farmGrid.GetSelectedIndex();
+        if (index>=0 && s.farmGrid.SetSelectedIndex(index))
+            Execute(s,{Action::ApplyFungicide,index,0,generation,s.farmGrid.GetHealthRevision()});
+    }
+    BuildView(s);
+    // Aiming owns the field input, not the simulation clock (including the protection timer).
+    fieldInputConsumed_=true;
+    return true;
+}
 
 farm::FieldWheelRoute FarmRuntimeController::WheelRoute(const FarmRuntimeContext& s) const {
     return farm::ResolveFieldWheelRoute(hotbarSlot_ >= farmui::kFirstSeedSlot, s.farmToolSystem.WheelSelectsSeeds());
@@ -16,7 +62,7 @@ farm::FieldWheelRoute FarmRuntimeController::WheelRoute(const FarmRuntimeContext
 void FarmRuntimeController::UpdateFieldWheelHint(const FarmRuntimeContext& s, const Input& input, int hoveredTile) {
     view_.fieldWheelHint = farmui::WheelHint::Hidden;
     view_.wheelItem.reset();
-    if (hoveredTile < 0 || !view_.hotbarVisible || view_.modal || HidesFarmHUD() ||
+    if (fungicideTargetGeneration_!=0 || hoveredTile < 0 || !view_.hotbarVisible || view_.modal || HidesFarmHUD() ||
         s.host.IsTimelineScrubbing() || s.farmTimeAdvance.Read().status.active ||
         input.PushMouseButton(InputMouseButton::Right) || input.PushMouseButton(InputMouseButton::Middle) ||
         input.PushMouseButton(InputMouseButton::Left)) {
@@ -61,6 +107,7 @@ bool FarmRuntimeController::UpdateRightTap(const FarmRuntimeContext& s, const In
         hotbarSlot_ = -1;
         const int previousSlot = CurrentWheelSlot(s, WheelRoute(s));
         s.farmToolSystem.ToggleSeedKit();
+        sowing_.ChooseTool(s.farmToolSystem.GetCurrentTool());
         const auto route = WheelRoute(s);
         wheelNotice_.Record(route, previousSlot, CurrentWheelSlot(s, route), now);
         BuildView(s);
@@ -111,6 +158,7 @@ bool FarmRuntimeController::UpdateHotbarFocus(const FarmRuntimeContext& s, const
     } else if (input.TriggerKey(InputKey::Escape) || input.TriggerKey(InputKey::ArrowUp)) {
         hotbarSlot_ = -1;
     } else if (FarmInputSystem::SelectToolFromKeys(input, {}, s.farmToolSystem)) {
+        sowing_.ChooseTool(s.farmToolSystem.GetCurrentTool());
         hotbarSlot_ = -1;
     } else if (input.TriggerKey(InputKey::Enter) || (seedShortcut && previous >= firstSeed)) {
         const auto request = farmui::FocusedHotbarRequest(view_);
@@ -127,7 +175,7 @@ bool FarmRuntimeController::UpdateHotbarFocus(const FarmRuntimeContext& s, const
     }
     // Keep partial detents only within the same picker, never between seed and tool selection.
     if (WheelRoute(s) == farm::FieldWheelRoute::SeedPicker && insideViewport && s.host.IsViewportHovered() &&
-        (farmui::HUDLayout::tools.Contains(pointer_) || !view_.Covers(pointer_))) {
+        (farmui::HUDLayout::ToolTray(view_.fungicideSlot).Contains(pointer_) || !view_.Covers(pointer_))) {
         if (hotbarSlot_ == previous) fieldWheel_ = previousWheel;
         const int beforeWheel = hotbarSlot_;
         hotbarSlot_ = firstSeed + farmui::ScrollSeed(hotbarSlot_ - firstSeed + 1, fieldWheel_.Sample(delta)) - 1;

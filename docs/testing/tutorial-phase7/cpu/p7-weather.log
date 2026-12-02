@@ -1,0 +1,26 @@
+farm_weather_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropSelectionSystem.cpp
+FarmCropQualitySystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmIrrigationSystem.cpp
+FarmGrowthSystem.cpp
+FarmGrowthComparisonSystem.cpp
+CommandHistory.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+Rain comparison OFF/ON: moisture 0.65/0.954311, quality 90/72
+FarmDocumentSystem: Invalid or missing weather policy.
+FarmDocumentSystem: Invalid or missing weather policy.
+FarmDocumentSystem: Invalid or missing weather policy.
+FarmDocumentSystem: Invalid or missing weather policy.
+FarmDocumentSystem: Invalid or missing weather policy.
+FarmDocumentSystem: Invalid or missing weather policy.
+FarmDocumentSystem: Weather requires a new staged contest farm.
+farm_weather_test: PASS

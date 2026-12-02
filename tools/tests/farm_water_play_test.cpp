@@ -59,7 +59,36 @@ void Cursor() {
         f.Tick(f.Pointer(7,x,0)); f.Tick(f.Pointer(6,x,.60f)); f.Tick(f.Pointer(0,x,0));
         Check(f.system.Vertices().size()==quiet,"emission over bed, bank or soil");
     }
-    f.Tick({},false); Check(f.system.Vertices().empty() && !f.system.LeafPosition(),"modal reset");
+    f.Tick({},false);
+    Check(f.system.Vertices().empty() && f.system.LeafPosition().has_value(),"opening UI discarded the leaf");
+    f.Tick();
+    Check(f.system.LeafPosition()->y==leaf->y,"leaf fell a second time on resume");
+}
+void Outlet() {
+    Field f; f.Tile(5,FarmTileFeature::WaterSource,1); f.Tile(6,FarmTileFeature::Canal,.5f);
+    FarmTile bed{}; bed.state=FarmTileState::Tilled; Check(f.grid.SetTile(11,bed),"bed");
+    f.irrigation.Rebuild(f.grid);
+    const auto end=f.visual.GetTileCenter(f.grid,6);
+    const float pitch=f.visual.GetLayout().tileSize+f.visual.GetLayout().tileGap;
+    float xMin=end.x+pitch,xMax=end.x-pitch,zMin=end.z+pitch,zMax=end.z-pitch;
+    for (int i=0;i<60*30;++i) {
+        if(i==60*10 || i==60*15) {
+            bed.moisture=.40f;
+            Check(f.grid.SetTile(11,bed),"water bed");
+            f.Tick({},false);
+        }
+        f.irrigation.UpdateWater(f.grid,1.f/60,1); f.Tick();
+        if (i>=60*6) {
+            const auto pos=f.system.LeafPosition();
+            Check(pos && std::hypot(pos->x-end.x,pos->z-end.z)<pitch*.20f,"outlet leaf returned upstream");
+            xMin=(std::min)(xMin,pos->x); xMax=(std::max)(xMax,pos->x);
+            zMin=(std::min)(zMin,pos->z); zMax=(std::max)(zMax,pos->z);
+        }
+    }
+    Check(xMax-xMin>pitch*.04f && zMax-zMin>pitch*.04f,"no visible orbit at outlet");
+    f.Tile(7,FarmTileFeature::Canal,0); f.irrigation.Rebuild(f.grid);
+    for (int i=0;i<300;++i) { f.irrigation.UpdateWater(f.grid,1.f/60,1); f.Tick(); }
+    Check(f.system.LeafPosition() && f.system.LeafPosition()->x>end.x+pitch*.65f,"leaf failed to follow opened extension");
 }
 void Bend() {
     Field f; f.Tile(5,FarmTileFeature::WaterSource,1); f.Tile(6,FarmTileFeature::Canal,.25f);
@@ -77,7 +106,10 @@ void Bend() {
     for (int i=0;i<30;++i) f.Tick();
     const auto stale=f.system.LeafPosition();
     for (int i=0;i<30;++i) f.Tick();
-    Check(stale && f.system.LeafPosition()->x==stale->x && f.system.LeafPosition()->z==stale->z,"stale flow drift");
+    const auto end=f.visual.GetTileCenter(f.grid,12);
+    const float radius=.20f*(f.visual.GetLayout().tileSize+f.visual.GetLayout().tileGap);
+    Check(stale && f.system.LeafPosition() && std::hypot(f.system.LeafPosition()->x-end.x,
+        f.system.LeafPosition()->z-end.z)<radius,"outlet orbit escaped without fresh transfer");
     Check(f.grid.Initialize(2,2),"replace"); f.Tick();
     Check(!f.system.LeafPosition() && f.system.Vertices().empty(),"stale board");
 }
@@ -103,6 +135,17 @@ void ShoreAndSlope() {
     }
     Check(high-low>.004f,"wake floats on horizontal plane instead of slope");
 }
+void StaleMidstream() {
+    Field f;
+    f.Tile(5,FarmTileFeature::WaterSource,1); f.Tile(6,FarmTileFeature::Canal,.25f);
+    f.Tile(7,FarmTileFeature::Canal,.25f); f.irrigation.Rebuild(f.grid);
+    for(int i=0;i<65;++i){f.irrigation.UpdateWater(f.grid,1.f/60,1);f.Tick();}
+    for(int i=0;i<30;++i) f.Tick();
+    const auto stale=f.system.LeafPosition(); Check(stale.has_value(),"no travelling leaf");
+    for(int i=0;i<30;++i) f.Tick();
+    const auto held=f.system.LeafPosition();
+    Check(held && held->x==stale->x && held->z==stale->z,"stale flow moved a travelling leaf");
 }
-int main() try { Cursor(); Bend(); ShoreAndSlope(); std::cout<<"PASS: wake, ring, curved shore, slope, rest, elbow, pause and reset\n"; }
+}
+int main() try { Outlet(); Cursor(); Bend(); StaleMidstream(); ShoreAndSlope(); std::cout<<"PASS: terminal orbit, tools, extension, wake, shore, elbow, pause and reset\n"; }
 catch (const std::exception& e) { std::cerr<<"FAIL: "<<e.what()<<'\n'; return 1; }

@@ -80,19 +80,11 @@ private:
 	void MoveAcrossEdges(double dt);
     SoilIntake intake_=SoilIntake::PathStrength;
     bool ApplyLocalIntake(FarmGrid& grid,double dt);
-	struct MeasuredTileIdentity {
-		int height = 0;
-		FarmTileFeature feature = FarmTileFeature::None;
-		FarmTileState state = FarmTileState::Empty;
-		CropType crop = CropType::None;
-		bool irrigationEnabled = true;
-		bool retainsPondBank = false;
-	};
 	[[nodiscard]] bool MeasurementMatches(const FarmGrid& grid) const noexcept;
 	FarmIrrigationStepSummary lastStep_;
 	std::uint64_t measurementRevision_ = 0;
 	std::vector<FarmIrrigationTileFlow> lastTileFlows_;
-	std::vector<MeasuredTileIdentity> measuredTiles_;
+	std::uint64_t measuredTopology_ = 0;
 	const FarmGrid* measuredGrid_ = nullptr; // Identity only, never dereferenced or owned.
 	std::uint64_t measuredGeneration_ = 0;
 	[[nodiscard]] int FindWetCanal(const FarmGrid& grid, int tileIndex) const noexcept;

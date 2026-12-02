@@ -1,0 +1,7 @@
+farm_start_presentation_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+Logger.cpp
+FarmPlayFlow.cpp
+コードを生成中...
+PASS: empty-field eligibility after elapsed time/day/load/re-entry, edited/invalid field rejection, connected route, cycles/OOB/nonfinite/oversize fallbacks, camera continuity, held start/skip, exact completion, play-flow gate

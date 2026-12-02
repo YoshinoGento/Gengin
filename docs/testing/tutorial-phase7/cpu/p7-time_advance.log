@@ -1,0 +1,12 @@
+farm_time_advance_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmEconomySystem.cpp
+FarmCropQualitySystem.cpp
+FarmGrowthSystem.cpp
+FarmGrowthComparisonSystem.cpp
+FarmIrrigationSystem.cpp
+FarmProgressionSystem.cpp
+Logger.cpp
+コードを生成中...
+PASS: bounded time advance, all speeds/crops, pest boundaries/parity, Debug scenarios, cancellation and invalidation

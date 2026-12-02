@@ -28,7 +28,7 @@ private:
     struct Ring { Vector3 center{}; float angle{}, life{}; bool wake{}; };
     struct Leaf {
         int tile=-1, previous=-1, next=-1;
-        float t{}, age{}, heading{};
+        float t{}, age{}, heading{}, phase{}, orbit{};
         Vector3 position{};
     };
     std::array<Ring,kRingCount> rings_{};

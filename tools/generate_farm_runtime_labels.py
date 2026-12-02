@@ -1,9 +1,13 @@
 from pathlib import Path
+import argparse
 import json
 import hashlib
 from tempfile import NamedTemporaryFile
 from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument("--labels-only", action="store_true", help="leave shared field surface assets untouched")
+args = parser.parse_args()
 labels = json.loads(r'''[["Menu","農場メニュー"],["Farm","農作業・売買"],["Terrain","地形・用水路"],["Records","セーブ・ロード"],["Observe","観察ノート"],["Settings","時間・カメラ"],["Resume","農場に戻る"],["Hoe","クワを選ぶ"],["Water","じょうろを選ぶ"],["Seed","種を選ぶ"],["Harvest","収穫道具を選ぶ"],["Turnip","カブ"],["Carrot","ニンジン"],["Buy","選んだ種を１個買う"],["Sell","選んだ作物を売る"],["SellAll","収穫物をすべて売る"],["Raise","土地を高くする"],["Lower","土地を低くする"],["Canal","用水路を設置・撤去"],["Source","水源を設置・撤去"],["Path","用水路をつなげる"],["RemovePath","用水路をまとめて撤去"],["Confirm","この変更を確定"],["Cancel","キャンセル"],["Undo","元に戻す"],["Redo","やり直す"],["Save","現在の農場を上書き保存"],["SaveCopy","新しい記録として保存"],["Load","選択した記録を開く"],["Previous","前の記録"],["Next","次の記録"],["Restart","農場を最初からやり直す"],["ConfirmDestructive","未保存の変更は失われます"],["Accept","変更を破棄して続行"],["Success","操作しました"],["Failure","現在の状態では実行できません"],["Saved","保存しました"],["Loaded","読み込みました"],["NoSaves","保存された記録はありません"],["PinA","選択マスを観察Ａに登録"],["PinB","選択マスを観察Ｂに登録"],["Start","生育比較を開始"],["Stop","比較を終了"],["Clear","比較記録をリセット"],["Pause","時間を止める"],["Play","時間を進める"],["Speed1","通常速度"],["Speed2","２倍速"],["Speed4","４倍速"],["Follow","プレイヤーを追う"],["Overview","農場を見渡す"],["Inventory","種の所持数 ／ 収穫物の個数 ／ 販売予定額"],["Money","所持金 ／ 選択中の種の価格"],["Tile","選択マス ／ 高さ ／ 水分％ ／ 成長％"],["Quality","成熟度 ／ 水分バランス ／ 地形適性"],["Score","品質点 ／ 収穫時の予想単価"],["Compare","観察Ａ ／ 観察Ｂ ／ 計測時間（秒）"],["WaterStats","接続水路数 ／ 給水対象マス数"],["Record","選択中の記録番号 ／ 保存件数"],["Day","日付 ／ 時間倍率"],["Paused","一時停止中"],["Preview","地形変更プレビュー"],["NoCrop","選択マスに作物はありません"],["Running","生育を計測中"],["NotRunning","計測していません"],["CompareIssue","同じ作物・高さ・成長度の２マスが必要です"],["Dirty","未保存の変更があります"],["Clean","保存済み"],["Ready","農場の記録"],["ClearLocked","目標達成済み"],["PathActive","用水路の配置"],["RemoveActive","用水路の撤去"],["Changed","変更マス数"],["Close","閉じる"],["SaveTime","保存日時"],["Selected","選択中"],["Exit","ゲームを終了"],["PauseCapture","時間・移動は停止中"],["Status","水分％ ／ 成長％"]]''')
 labels.append(["LayoutLibrary", "配置だけを保存・再現"])
 labels.extend([
@@ -102,7 +106,10 @@ labels.extend([
 ])
 labels.extend([
     ["HarvestInventory", "収穫物の保管庫"],
-    ["HarvestColumns", "個数 ／ サイズ ／ 品質点 ／ 単価"],
+    ["HarvestColumns", "重さ ／ 個数 ／ 品質点 ／ 単価"],
+    ["CompareEntrySize","前回と大きさ評価を見比べる"], ["SizePointChange","前回からの大きさ点"],
+    ["PickHoldWeight","重さを見て取り置く"], ["HoldGoalWeight","目標達成・取り置く"],
+    ["CarryEntry","前回の出品後に収穫・次回分"],
     ["HarvestEmpty", "保管中の収穫記録はありません"],
     ["HarvestUnknown", "詳細不明の収穫物"],
     ["HarvestSaleNotice", "売った収穫物は保管庫からなくなります"],
@@ -118,12 +125,12 @@ labels.extend([
     ["HarvestProtect", "保護する"],
     ["HarvestProtected", "保護中"],
     ["ProtectedCropCount", "保護中の個数"],
-    ["HarvestProtectionNotice", "保護中は売却対象外。再度選ぶと解除"],
+    ["HarvestProtectionNotice", "保護した野菜は売らずに残します"],
     ["ProtectionCommitted", "保護を変更しました。操作履歴を確定"],
 ])
 labels.extend([
-    ["ContestReserve", "この１個を出品予約"],
-    ["ContestCancel", "出品予約中・取消"],
+    ["ContestReserve", "この１個を予約する"],
+    ["ContestCancel", "予約済み・取消"],
     ["ContestEligibility", "出品予約の対象外"],
     ["HarvestDay", "収穫日"],
     ["HarvestDayUnknown", "収穫日不明"],
@@ -193,7 +200,7 @@ labels.extend([
 ])
 labels.extend([
     ["ContestDayTitle", "今日は野菜の大会です"],
-    ["ContestDayStopped", "時間を止めました。予約した１個を提出できます"],
+    ["ContestDayStopped", "時間は停止中。受付で出品の準備状況を確認できます"],
     ["ContestDayDeadline", "当日を過ぎると提出できません。自動提出はしません"],
     ["ContestDayReview", "出品画面へ（停止を維持）"],
     ["ContestDayPrepare", "畑で準備（停止を維持）"],
@@ -233,7 +240,7 @@ labels.extend([
 labels.extend([
     ["HarvestDisplay", "収穫物の展示台"], ["HarvestList", "一覧で確認"],
     ["DisplayPoints", "品質／大きさ"], ["DisplayQuantity", "所持数"],
-    ["DisplayEstimate", "大会予想点"], ["DisplayReview", "取り置いた作物の出品確認へ"],
+    ["DisplayEstimate", "大会予想点"], ["DisplayReview", "大会受付へ"],
     ["DisplayArtNote", "絵は種類の見本です。品質・大きさは数値で比較"],
     ["DisplayReserved", "取り置き"], ["DisplayEligible", "対象期間内"],
     ["DisplayWrongPeriod", "対象期間外"], ["DisplayUnknownDay", "収穫日が不明"],
@@ -390,7 +397,7 @@ labels.extend([
     ["MenuSettings", "設定"],
 ])
 labels.extend([
-    ["TradeOpen", "収穫物・売却"], ["TradeTitle", "収穫物の売却"],
+    ["TradeOpen", "保管庫・売却"], ["TradeTitle", "収穫物の保管庫・売却"],
     ["TradeDetails", "保管・大会の詳細"], ["TradeBack", "売却画面に戻る"],
     ["TradeAll", "すべての作物"], ["TradeOwned", "所持数"],
     ["TradeCount", "売る個数"], ["TradeValue", "受取額"],
@@ -422,8 +429,8 @@ labels.extend([
 labels.extend([
     ["GoalSubmit", "次：大会へ提出する"],
     ["GoalProtectReserve", "次：出品候補を保護・予約"],
-    ["GoalReserve", "次：出品作物を予約する"],
-    ["GoalReserved", "大会の出品予約済み"],
+    ["GoalReserve", "取り置き中：大会受付へ"],
+    ["GoalReserved", "予約済み・まだ提出前"],
     ["GoalSoil", "次：作業する畑を選ぶ"],
     ["GoalTill", "次：畑を耕す"],
     ["GoalPlant", "次：種を植える"],
@@ -640,27 +647,27 @@ labels.extend([
     ["MoldSick", "水カビ発病：取水を切る"], ["MoldSickClosed", "水カビ発病：乾き待ち"],
     ["MoldRecovery", "水カビ：回復中"], ["TimeMold", "水カビ：畑を確認"],
     ["Fungicide", "防カビ剤"], ["FungicideInfo", "１株の水カビを20秒予防。発病後は使えません"],
-    ["FungicideBought", "購入しました。畑で株を選んで散布できます"],
-    ["FungicideApply", "この株に防カビ剤"], ["FungicideActive", "水カビ予防中"],
+    ["FungicideBought", "購入しました。畑の「防カビ剤」から使えます"],
+    ["FungicideApply", "この株に防カビ剤"], ["FungicideActive", "予防中・あと"],
     ["FungicideSick", "発病後は散布できません"], ["FungicidePick", "生育中の株を選択"],
 ])
 labels.extend([
     ["MainPurpose", "水路で畑に水を届け、育てた野菜を品評会に出そう。"],
     ["MainFirstPlot", "まずは畑を１マス選び、クワで耕してみよう。"],
     ["MainEnter", "畑へ"], ["MainTill", "クワを選び、右下で耕す"],
-    ["MainBuy", "右の店で種を１つ買う"], ["MainPlant", "種を選び、右下で植える"],
+    ["MainBuy", "店で種を１つ買う"], ["MainPlant", "種袋を選び、耕した畝にまこう"],
     ["MainWater", "じょうろで水をやる"], ["MainHarvest", "かごを選んで収穫する"],
 ])
 labels.extend([
-    ["LessonBegin", "水路を体験して畑へ"], ["LessonIntro", "まずは水路を１マスつないでみよう。"],
+    ["LessonBegin", "はじめての畑で練習する"], ["LessonIntro", "水路を畑につなぎ、野菜を育てて売ろう。"],
     ["LessonTitle", "水路の練習畑"], ["LessonMoisture", "トマトの水分"],
     ["LessonChoose", "水路の間の空きマスを選んでみよう。"],
-    ["LessonSecond", "右のトマトにも水を届けてみよう。"],
+    ["LessonSecond", "右の株にも水を届けよう。通り道は自由です。"],
     ["LessonMiss", "そこには置けません。空きマスを選ぼう。"],
-    ["LessonYes", "仮置き：この水路ならトマトに届きます。"],
-    ["LessonNo", "仮置き：ここではトマトに届きません。"],
-    ["LessonFlow", "水路がつながりました。水が流れています。"],
-    ["LessonReached", "水が届いて、トマトの水分が増えました。"],
+    ["LessonYes", "予測：この道なら届く。まだ畝には流していません。"],
+    ["LessonNo", "水源からつながる？ 水は高い方へ登れません。"],
+    ["LessonFlow", "水路を確定。畝にしみこむのを見てみよう。"],
+    ["LessonReached", "畝に水が届いた！ じょうろの代わりに水路が給水。"],
     ["LessonPreview", "選んだマスに仮置き"], ["LessonConnect", "ここにつなぐ"],
     ["LessonUndo", "選び直す"], ["LessonAgain", "別の株にも挑戦"],
     ["LessonExit", "練習を終えて畑へ"],
@@ -675,7 +682,7 @@ labels.extend([
 labels.extend([
     ["ForecastGain", "＋ 給水が強まる畑"], ["ForecastLoss", "－ 給水が弱まる畑"],
     ["ForecastStrength", "水源からの給水力（目安）"],
-    ["ForecastHover", "畑にカーソルを重ねて給水力を比較"],
+    ["ForecastHover", "高さと経路で変わる給水力を畝で比較"],
     ["ForecastEmpty", "耕した畑が比較の対象です"],
     ["ForecastClosed", "この畑は取水を停止しています"],
 ])
@@ -709,12 +716,153 @@ labels.extend([
     ["WalkKeys", "WASD / 矢印で歩く　Enter を押しながら引く"],
     ["WalkMouse", "左ドラッグで鍬を引く　右で歩く"],
     ["PondCut", "右の土手から、鍬を畑へ引く"],
+    ["PracticeStart", "水路から収穫まで練習"], ["PracticeField", "次：畑仕事を試す"],
+    ["PracticeTitle", "はじめての畑仕事"], ["PracticeTill", "クワで土をほぐすと、そこに種をまけます。"],
+    ["PracticeSow", "種袋で、耕した畝にニンジンをまこう。"],
+    ["PracticeWater", "まいた畝に水やり。今増えるのは水分だけ。"],
+    ["PracticePick", "星のある株はどれ？ かごを選んで収穫しよう。"],
+    ["PracticeDone", "収穫物は保管庫へ。売ったお金で次の種を。"],
+    ["PracticeInputs", "ホイールで道具切替　畑を左クリックで作業"],
+    ["PracticeMiss", "作業するマスと道具を確かめよう。"],
+    ["PracticeAim", "畑のマスにマウスを合わせて左クリック"],
+    ["HomeMark", "自分の畑：黄色い枠が目印"],
+    ["HomeSource", "ここに水源を置く"], ["HomeBank", "池の土手を開けて水を引く"],
+    ["HomeCanal", "水源側から１マス掘る"], ["HomeTill", "水路の隣をクワで耕す"],
+    ["HomeReady", "水の届くこの畝で始める"], ["HomeLeave", "自分で進める"],
+    ["HomeShop", "農業用品店へ"], ["HomeShopFirst", "最初の畝にまく種を１袋選ぼう。"],
+    ["HomeShopBought", "買った種は種袋に。畑に戻ってまこう。"], ["HomeShopReturn", "畑に戻ってまく"],
+    ["HomeSowCarrot", "この畝にニンジンをまく"], ["HomeSowTomato", "この畝にトマトをまく"],
+    ["HomeSowPumpkin", "この畝にかぼちゃをまく"],
+    ["BedCanal", "生育中：水路から給水中"], ["BedRetained", "生育中：水路の残り水で給水"],
+    ["BedWaiting", "この畝は水の到着待ち"], ["BedHand", "乾いた畝：じょうろで水やり"],
+    ["BedWeak", "給水は少なめ：じょうろで補う"], ["BedMoist", "生育中：水やり不要"],
+    ["BedRain", "生育中：雨で給水中"],
+    ["BedRipe", "収穫どき：かごで収穫"],
+    ["StoreReceipt", "保管庫に入りました：売却へ"], ["StoreHint", "保管庫で売る分を確認"],
+    ["ContestKeepOne", "大会用に1個残す"], ["ContestHeld", "大会用は保管中（未売却）"],
+    ["SoldWithHold", "売却しました。大会用の野菜は保管庫に残っています"],
+    ["DeskTitle", "大会受付"], ["DeskHoldLink", "保護中：大会受付へ"],
+    ["DeskHistory", "提出済みの野菜を見る"],
+    ["DeskChosenLink", "予約済み：大会受付へ"], ["DeskFiledLink", "提出済み：受付で確認"],
+    ["DeskDay", "保管庫の「大会受付」から出品する日："],
+    ["DeskSoldDay", "売却しました。残した野菜を大会受付で出品する日："],
+    ["DeskToday", "今日は大会当日。「大会受付」から出品できます："],
+    ["DeskFiledDate", "出品が完了した大会日："],
+    ["DeskHeldStatus", "保護中。売らずに残しています"],
+    ["DeskChosenStatus", "予約済み。まだ提出していません"],
+    ["DeskChoose", "この野菜を予約する"], ["DeskChooseNote", "予約だけでは提出されません"],
+    ["DeskReturn", "今日はここまで。大会当日にこの受付で出品します"],
+    ["DeskReceipt", "提出済み。大会結果を確認できます"],
+    ["PracticalWaterGoal", "水路で、畝に水を引こう"],
+    ["PracticalWaterEntry", "畑の上の「水路・地形」へ"],
+    ["PracticalWaterEdit", "水源から畝の横に水路を作ろう"],
+    ["PracticalWaterReturn", "畑に戻って水分を見よう"],
+    ["PracticalWaterReceived", "畝に水が届いた！ 内側の輪を確認"],
+    ["PracticalSeedShop", "農業用品店で種を買う"],
+    ["PracticalFungicide", "防カビ剤  G"],
+    ["PracticalFungicideAim", "散布する株を選ぶ"],
+    ["ResultStrengthMaturity", "品質の最高項目：成熟度"], ["ResultStrengthWater", "品質の最高項目：水加減"],
+    ["ResultStrengthTerrain", "品質の最高項目：畝の高さ"], ["ResultStrengthSoil", "品質の最高項目：養分"],
+    ["ResultStrengthUnknown", "育て方の記録がありません"],
+    ["ResultNextRipe", "次は、かごの印が出てから収穫しよう"],
+    ["ResultNextWater", "次は、乾いた畝に水を。赤い畝には足さないで"],
+    ["ResultNextHeight", "次は、種をまく前に作物に合う高さの畝を選ぼう"],
+    ["ResultNextSoil", "次は、種をまく前に畝に堆肥を混ぜよう"],
+    ["ResultNextKeep", "次も、今回と同じ畝と水加減で育ててみよう"],
+    ["ResultNextPest", "虫害で減点。次は、虫の印が出た畝を手当てしよう"],
+    ["ResultNextUnknown", "次は、品質タブで記録のある項目を確かめよう"],
+    ["FieldReviewWater", "講評：じょうろ印の畝に水を"],
+    ["FieldReviewWait", "講評：今は水を足さずに育てよう"],
+    ["WaterReviewDay10", "10日目の水分評価"], ["WaterReviewDay20", "20日目の水分評価"],
+    ["WaterReviewCurrent", "今回の水分評価"],
+    ["HeightReviewDay10", "10日目の畝の高さ評価"], ["HeightReviewDay20", "20日目の畝の高さ評価"],
+    ["HeightReviewCurrent", "今回の高さ評価"],
+    ["ReadContestPaper", "講評"], ["PaperShortfall", "入賞まであと"],
+    ["PaperKeepHeight", "この畝の高さは、次もそのままで"],
+    ["SizeActualGrams", "今回の重さ"], ["SizeTargetGrams", "今の品質の目標"],
+    ["HarvestWeightChange", "収穫（前回比）"], ["HarvestGoal", "重量目標"],
+    ["HarvestGramsLeft", "あと"], ["HarvestGoalMet", "重量目標達成"],
+    ["PreviousWeight", "前回の出品"], ["HarvestDelta", "前回との差"],
+    ["SizeCompareGoal", "大きさを見比べる"], ["SizeSameContest", "今回と同じ入賞ラインなら"],
+    ["SizeWaterCare", "次は水加減。乾いた畝に水を、赤い畝には足さずに"],
+    ["SizeSoilCare", "次は養分。種をまく前に畝へ堆肥を混ぜよう"],
+    ["SizeGeneralCare", "種まき前に堆肥を。育つ間は乾いた畝に水を"],
+    ["FieldHeightSeed", "種袋の印が、種まきに合う畝"],
+    ["FieldHeightHoe", "クワの印を耕して種まき"],
+    ["FieldHeightBuy", "適地は種袋の印。種を買う"],
+    ["FieldHeightShape", "種をまく前に畝をこの高さへ"],
+    ["PaperPriorGoalMet", "前回の重量目標を達成"],
+    ["PaperLines", "入賞ライン（前回／今回）"],
+    ["PaperRetryChoice", "同じ大会で入賞するには、どちらかを目標に"],
+    ["PaperRetryOne", "同じ大会で入賞するための目標"],
+    ["PaperWeightRoute", "品質を保つなら、重さを"],
+    ["PaperQualityRoute", "重さを保つなら、収穫品質を"],
+    ["PaperBothNeeded", "片方だけでは届かない。重さと品質を伸ばそう"],
+    ["PracticeKeys", "矢印で移動　Q/Eで道具切替　Enterで作業"],
+    ["PracticePad", "十字キーで移動　LB/RBで道具切替　Aで作業"],
+    ["PracticeAimKeys", "矢印キーでマスを選び、Enterで仮置き"],
+    ["PracticeAimPad", "十字キーでマスを選び、Aで仮置き"],
+    ["PracticePreviewMouse", "ボタンを左クリック　右クリックで選び直し"],
+    ["PracticePreviewKeys", "Enterで決定　Escで選び直し"],
+    ["PracticePreviewPad", "Aで決定　Bで選び直し"],
+    ["PracticeFieldKeys", "Enter：畑仕事へ"], ["PracticeFieldPad", "A：畑仕事へ"],
+    ["PracticeDoneKeys", "Enter：自分の畑へ"], ["PracticeDonePad", "A：自分の畑へ"],
+    ["GapKeys", "Enterで水源の隣を掘る"], ["GapPad", "Aで水源の隣を掘る"],
+    ["HomeLeaveKeys", "自分で進める Esc"], ["HomeLeavePad", "自分で進める B"],
 ])
 clear_font = ImageFont.truetype(str(font_path), 72)
 clear_font.set_variation_by_axes([700])
 def label_font(name):
     return clear_font if name == "FinalClearTitle" else font
 
+labels.extend([
+    ["PracticeDeviceScope", "畑仕事：マウスかキーボード／練習はパッドも可"],
+    ["SowOwnBed", "種袋で、耕した畝にまく"],
+    ["MeterSoil", "土：内側の輪は土の水分"],
+    ["MeterNew", "種まき直後：外側の成長目盛りはまだ空"],
+    ["MeterGrowing", "生育中：外側の目盛りが育ち具合"],
+    ["MeterWet", "過湿「！」：この畝に水は足さない"],
+    ["MeterRipe", "星とかご：この株は収穫できます"],
+    ["MeterFull", "完熟でも箱の印なら、保管庫に空きを作ろう"],
+    ["CanalMoving", "水路の中を移動中。まだ畝は受け取っていません。"],
+    ["CanalReceiving", "水がしみこんで、畝の水分が増えています。"],
+    ["CanalExtendHint", "ここまで水が通る。畝まで続けて掘れます。"],
+    ["CanalClosedSoil", "取水は停止。すでに土に入った水は残ります。"],
+    ["CanalOpenWaiting", "取水を再開。実際にしみこむまで待とう。"],
+    ["CanalResumed", "取水を再開して、この畝がまた水を受け取りました。"],
+    ["CanalCloseBed", "この畝の取水を止める"], ["CanalOpenBed", "この畝の取水を再開"],
+    ["CanalPracticeChoice", "畑仕事へ進むか、水の流れをもう少し試せます。"],
+    ["CanalPracticeKeys", "Enter：畑仕事へ　Q：水路を試す"],
+    ["CanalPracticePad", "A：畑仕事へ　LB：水路を試す"],
+    ["NewsTomato", "種屋にトマトが入荷。育てる野菜を選べます"],
+    ["NewsPumpkin", "種屋にかぼちゃが入荷。次の作付けに選べます"],
+    ["NewsCrops", "種屋にトマトとかぼちゃが入荷しました"],
+    ["NewsRank", "売上でランク上昇。土地拡張で条件を確認"],
+    ["NewsExpand", "畑を一列広げられます。「土地拡張」で費用を確認"],
+    ["NewsDismiss", "確認した"],
+    ["NewCropUse", "購入したら、道具列でこの種袋を選ぼう"],
+    ["RepellentIntro", "虫よけ：守りたい株の隣の空き地を選ぼう"],
+    ["CanalStock", "水路の残量"], ["CanalBedReceived", "直近：水路から受水"],
+    ["CanalBedNoReceipt", "直近の受水記録なし"],
+    ["PestLessonPick", "印の株を選び、網で駆除"],
+    ["MoldFind", "水カビの株を確認"],
+    ["MoldCause", "過湿：水やりを休もう"],
+    ["MoldStillWet", "水カビ：まだ過湿・水やりは休む"],
+    ["MoldDraining", "水カビ：過湿解消・回復待ち"],
+    ["MoldRecoveredBed", "この株の水カビは回復"],
+    ["PreventBeforeSick", "発病前に予防する"],
+])
+labels += [
+    ["FairGuideNext", "次の品評会・目標"],
+    ["FairScoreBasis", "配点：品質 ／ 品種ごとの基準に対する大きさ"],
+    ["FairPrepare", "期間内に収穫。保管庫に残し、受付で１個選ぶ"],
+    ["FairFileToday", "今日が受付日。取り置きだけでは出品されません"],
+    ["FairBoth", "畑に害虫と水カビ。受付と畑を行き来できます"],
+    ["FairPests", "畑に害虫。受付と畑を行き来できます"],
+    ["FairMold", "畑に水カビ。受付と畑を行き来できます"],
+    ["FairRecovering", "水カビは回復中。回復を待たず出品できます"],
+    ["FungicideSecondUnit","秒"],
+]
 goal_debug_labels = labels[next(i for i, row in enumerate(labels) if row[0] == "PestWarning"):]
 assert len({name for name, _ in labels}) == len(labels)
 atlas_width = cell_w * columns
@@ -749,8 +897,12 @@ ascii_font = ImageFont.truetype(str(font_path), 24)
 ascii_font.set_variation_by_axes([500])
 for i in range(95):
     x, y = (i % 40) * 32, ascii_y + (i // 40) * 40
-    # A shared baseline keeps decimal points and punctuation below the digits.
-    draw.text((x, y + 28), chr(32 + i), font=ascii_font, fill="white", anchor="ls")
+    glyph = chr(32 + i)
+    # Keep the shared baseline, but contain glyphs with a negative left bearing in their UV.
+    left, top, right, bottom = ascii_font.getbbox(glyph, anchor="ls")
+    inset = max(0, -left)
+    assert 0 <= left + inset <= right + inset <= 24 and 0 <= 28 + top <= 28 + bottom <= 36, glyph
+    draw.text((x + inset, y + 28), glyph, font=ascii_font, fill="white", anchor="ls")
 # Authored UI masks share the existing atlas and descriptor. Tails point to offscreen spectators.
 for side in range(2):
     x = side * 360
@@ -763,6 +915,48 @@ for side in range(2):
     else:
         draw.polygon([(x+333,bubble_y+80),(x+351,bubble_y+111),(x+333,bubble_y+104)], fill=outline)
         draw.polygon([(x+332,bubble_y+85),(x+344,bubble_y+105),(x+332,bubble_y+101)], fill=fill)
+# Pack the clock faces into existing transparent space; no new runtime texture.
+meter_x, meter_cell, meter_columns = 1320, 44, 51
+assert meter_x + meter_columns * meter_cell < atlas_width and ascii_y + 4 * meter_cell < height
+for hot in range(2):
+    for percent in range(101):
+        dial = Image.new("RGBA", (120,120))
+        brush = ImageDraw.Draw(dial)
+        brush.ellipse((3,3,116,116), fill="#24362f", outline="#e1d5b5", width=3)
+        bounds = (8,8,111,111)
+        brush.ellipse(bounds, outline="#45574d", width=12)
+        if percent:
+            brush.arc(bounds,-90,-90+3.6*percent,fill="#ff695b" if hot else "#6edff1",width=12)
+        if hot:
+            brush.rounded_rectangle((51,23,68,69),radius=4,fill="#fff3db")
+            brush.ellipse((51,76,68,93),fill="#fff3db")
+        pos=(meter_x+meter_cell*(percent%meter_columns), ascii_y+meter_cell*(hot*2+percent//meter_columns))
+        atlas.paste(dial.resize((40,40),Image.Resampling.LANCZOS),pos)
+
+# One transparent strip below the moisture faces: readiness is independent of measured growth.
+growth_steps, ring_size, ring_stride = 20, 48, 52
+ring_x, ring_y = meter_x, ascii_y + 4 * meter_cell
+ring_states = growth_steps + 2  # Unknown, then 0..20.
+assert ring_x + (2 * ring_states - 1) * ring_stride + ring_size <= atlas.width
+assert ring_y + ring_size <= atlas.height
+for ready in range(2):
+    for step in range(-1, growth_steps + 1):
+        ring = Image.new("RGBA", (192, 192))
+        pen = ImageDraw.Draw(ring)
+        if step >= 0:
+            pen.ellipse((3, 3, 188, 188), outline="#192922", width=21)
+            for i in range(growth_steps):
+                start = -90 + i * 360 / growth_steps
+                end = start + 360 / growth_steps
+                ink = ("#ffdc70" if ready else "#b6f6aa") if i < step else "#78867f"
+                pen.arc((7, 7, 184, 184), start+3, end-3, fill=ink, width=14)
+        if ready:
+            # Keep the badge in the corner, not over the inner warning symbol.
+            pen.polygon([(163,0),(172,14),(191,17),(178,31),(181,52),
+                         (162,43),(143,53),(146,32),(132,17),(153,14)],
+                        fill="#fff2a0", outline="#312318", width=5)
+        pos = (ring_x + (ready * ring_states + step + 1) * ring_stride, ring_y)
+        atlas.paste(ring.resize((ring_size, ring_size), Image.Resampling.LANCZOS), pos)
 # The title also uses these surfaces, without loading the full farm text atlas.
 def board_skin(size, state="normal"):
     w, h = size
@@ -813,11 +1007,12 @@ for i,state in enumerate(("normal","focus","selected")):
     put("Wide"+state.title(),(242,y),(456,48),state)
 ImageDraw.Draw(skin).rectangle((990,490,1006,506),fill="white")
 parts.append(("Fill",(995,495,4,4)))
-skin.save(ROOT / "project/Resources/ui/field_surfaces.png")
-skin_header = "#pragma once\nnamespace fieldsign {\nstruct Region { float x, y, w, h; };\n"
-for name, rect in parts:
-    skin_header += f"inline constexpr Region k{name} = {{" + ", ".join(f"{v}.0f" for v in rect) + "};\n"
-(ROOT / "project/application/ui/FieldSurfaceAtlas.h").write_text(skin_header+"}\n", encoding="utf-8")
+if not args.labels_only:
+    skin.save(ROOT / "project/Resources/ui/field_surfaces.png")
+    skin_header = "#pragma once\nnamespace fieldsign {\nstruct Region { float x, y, w, h; };\n"
+    for name, rect in parts:
+        skin_header += f"inline constexpr Region k{name} = {{" + ", ".join(f"{v}.0f" for v in rect) + "};\n"
+    (ROOT / "project/application/ui/FieldSurfaceAtlas.h").write_text(skin_header+"}\n", encoding="utf-8")
 asset = ROOT / "project/Resources/ui/farm_runtime_menu.png"
 asset.parent.mkdir(parents=True, exist_ok=True)
 with NamedTemporaryFile(dir=asset.parent, suffix=".png", delete=False) as temporary:
@@ -839,6 +1034,11 @@ header += f"inline constexpr std::uint64_t kAtlasByteCount = {len(atlas_bytes)}U
 header += "enum class Label {\n"
 header += "".join("    " + name + ",\n" for name, _ in labels) + "};\n"
 header += "struct AtlasRect { float x, y, width, height; };\n"
+header += f"inline constexpr AtlasRect MoistureDialUV(int percent,bool hot) noexcept {{ return {{float({meter_x} + (percent % {meter_columns}) * {meter_cell}), float({ascii_y} + ((hot ? 2 : 0) + percent / {meter_columns}) * {meter_cell}),40,40}}; }}\n"
+header += f"inline constexpr int kGrowthSteps = {growth_steps};\n"
+header += "inline constexpr AtlasRect GrowthRingUV(int step, bool harvestable) noexcept {\n"
+header += "    const int frame = (harvestable ? kGrowthSteps + 2 : 0) + (step >= 0 && step <= kGrowthSteps ? step + 1 : 0);\n"
+header += f"    return {{float({ring_x} + frame * {ring_stride}), {ring_y}, {ring_size}, {ring_size}}};\n}}\n"
 header += f"inline constexpr std::array<AtlasRect, 2> kCheerBubbleUV = {{{{{{0, {bubble_y}, 352, 132}}, {{360, {bubble_y}, 352, 132}}}}}};\n"
 header += f"inline constexpr std::array<AtlasRect, {len(rects)}> kLabels = {{{{\n"
 header += "".join("    {" + ", ".join(str(v) + ".0f" for v in r) + "},\n" for r in rects) + "}};\n"

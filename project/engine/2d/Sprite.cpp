@@ -79,6 +79,14 @@ bool Sprite::InitializeWithHandle(SpriteCommon* spriteCommon, Texture2DHandle te
 
 void Sprite::Update() {
     if (!bufferResource_) return;
+    if (frameBorder_ > 0.0f && size_.x > 0.0f && size_.y > 0.0f) {
+        const float border = (std::min)({frameBorder_, textureSize_.x * .5f, textureSize_.y * .5f});
+        const float fitted = (std::min)({border, size_.x * .5f, size_.y * .5f});
+        transformationMatrixData_->sliceInsets = {fitted / size_.x, fitted / size_.y,
+                                                   border / textureSize_.x, border / textureSize_.y};
+    } else {
+        transformationMatrixData_->sliceInsets = {};
+    }
     Matrix4x4 anchorMatrix = MatrixMath::MakeTranslateMatrix({ -anchorPoint_.x, -anchorPoint_.y, 0.0f });
     Matrix4x4 scaleMatrix = MatrixMath::MakeScaleMatrix({ size_.x, size_.y, 1.0f });
     Matrix4x4 rotateMatrix = MatrixMath::MakeRotateZMatrix(rotation_);
@@ -104,7 +112,8 @@ void Sprite::Draw() {
     commandList->SetGraphicsRootConstantBufferView(1, address + offsetof(graphics::SpriteBufferData, transform));
     D3D12_GPU_DESCRIPTOR_HANDLE textureSrvHandle = TextureManager::GetInstance()->GetGpuHandle(textureHandle_);
     commandList->SetGraphicsRootDescriptorTable(2, textureSrvHandle);
-    commandList->DrawIndexedInstanced(6, 1, 0, 0, 0);
+    constexpr UINT nineSliceCells = 3 * 3;
+    commandList->DrawIndexedInstanced(6, frameBorder_ > 0.0f && size_.x > 0 && size_.y > 0 ? nineSliceCells : 1, 0, 0, 0);
 }
 
 void Sprite::SetTexture(Texture2DHandle textureHandle) {
@@ -117,7 +126,8 @@ void Sprite::SetTexture(uint32_t textureHandle) {
     AdjustTextureRect();
 }
 
-void Sprite::SetTextureRect(const Vector2& leftTop, const Vector2& size) {
+void Sprite::SetTextureRect(const Vector2& leftTop, const Vector2& size, float frameBorder) {
+    frameBorder_ = frameBorder;
     textureLeftTop_ = leftTop;
     textureSize_ = size;
     UpdateTextureCoordinates();
@@ -125,6 +135,7 @@ void Sprite::SetTextureRect(const Vector2& leftTop, const Vector2& size) {
 }
 
 void Sprite::AdjustTextureRect() {
+    frameBorder_ = 0.0f;
     D3D12_RESOURCE_DESC resDesc = TextureManager::GetInstance()->GetResourceDesc(textureHandle_);
     if (resDesc.Width == 0 || resDesc.Height == 0) {
         textureLeftTop_ = { 0.0f, 0.0f };
@@ -154,6 +165,8 @@ void Sprite::UpdateTextureCoordinates() {
         vertexData_[1].texcoord = { 0.0f, 0.0f, 0.0f, 0.0f };
         vertexData_[2].texcoord = { 1.0f, 1.0f, 0.0f, 0.0f };
         vertexData_[3].texcoord = { 1.0f, 0.0f, 0.0f, 0.0f };
+        frameBorder_ = 0.0f;
+        transformationMatrixData_->sliceInsets = {};
         return;
     }
 
@@ -172,6 +185,11 @@ void Sprite::UpdateTextureCoordinates() {
     const float v0 = top / textureHeight;
     const float u1 = (left + width) / textureWidth;
     const float v1 = (top + height) / textureHeight;
+    if (frameBorder_ > 0.0f) {
+        transformationMatrixData_->sliceUV = {u0, v0, u1, v1};
+    } else {
+        transformationMatrixData_->sliceInsets = {};
+    }
 
     vertexData_[0].texcoord = { u0, v1, 0.0f, 0.0f };
     vertexData_[1].texcoord = { u0, v0, 0.0f, 0.0f };

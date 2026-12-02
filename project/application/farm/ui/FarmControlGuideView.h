@@ -12,6 +12,13 @@ inline constexpr Rect signText(Rect sign, bool field) noexcept {
     return {sign.x+7,sign.y,field ? keycap(sign).x-sign.x-11 : sign.width-14,sign.height};
 }
 inline constexpr float firstRowY=188, rowStep=64;
+inline constexpr Rect demoEntry{370,444,718,48}, demoBoard{128,126,1024,448};
+}
+
+inline void BuildWaterDemo(View& view,int frame) {
+    view.controlGuide=view.modal=view.demoAvailable=true;
+    view.demoFrame=frame;
+    view.Add(Label::Ready,{896,510,256,64},{Action::WaterDemoBack});
 }
 inline constexpr std::array kGuideTabs{Label::GuideMouse, Label::GuideKeys, Label::GuideBoth, Label::GuidePad};
 [[nodiscard]] constexpr bool ValidGuideTab(int index) noexcept {

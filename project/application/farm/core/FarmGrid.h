@@ -39,6 +39,8 @@ public:
 	// Explicit document/development replacement; ordinary Undo remains dimension-strict.
 	bool ReplaceSnapshot(const Snapshot& snapshot);
 	[[nodiscard]] uint64_t GetGeneration() const noexcept { return generation_; }
+	[[nodiscard]] uint64_t GetIrrigationRevision() const noexcept { return irrigationRevision_; }
+	[[nodiscard]] uint64_t GetHealthRevision() const noexcept { return healthRevision_; }
 
 private:
 	bool IsValid() const;
@@ -50,6 +52,8 @@ private:
 	int selectedY_ = 0;
 	std::vector<FarmTile> tiles_;
 	uint64_t generation_ = 0;
+	uint64_t irrigationRevision_ = 0;
+	uint64_t healthRevision_ = 0;
 	bool pondBank_ = false;
 };
 

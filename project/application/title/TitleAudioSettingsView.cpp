@@ -40,7 +40,7 @@ AudioSettingsInput TitleAudioSettingsView::ReadInput(const Input& input, const W
 }
 void TitleAudioSettingsView::Box(std::size_t index, Vector2 position, Vector2 size, Vector4 color, fieldsign::Region uv) {
     auto& sprite = shapes_[index];
-    sprite.SetTextureRect({uv.x,uv.y},{uv.w,uv.h});
+    sprite.SetTextureRect({uv.x,uv.y},{uv.w,uv.h},fieldsign::Border(uv));
     sprite.SetPosition(position); sprite.SetSize(size); sprite.SetColor(color); sprite.Update(); sprite.Draw();
 }
 void TitleAudioSettingsView::Label(std::size_t index, int row, Vector2 position, float width) {

@@ -26,6 +26,12 @@ public:
 	static constexpr int kMaximumHeightLevel = 2;
 
 	void Initialize(const farm::FarmRules& rules = {}) noexcept;
+	[[nodiscard]] std::optional<int> IdealSeedHeight(farm::CropType crop) const noexcept {
+		return cropQualitySystem_.IdealHeightFor(crop);
+	}
+	enum class SeedBed { Unavailable, OtherHeight, TillFirst, NeedSeed, Ready };
+	[[nodiscard]] SeedBed InspectSeedBed(const farm::FarmGrid& grid,int index,farm::CropType crop,
+		const FarmEconomySystem& economy) const noexcept;
 	[[nodiscard]] float MaximumHarvestSize(farm::CropType crop) const noexcept { return cropQualitySystem_.MaximumHarvestSize(crop); }
 	void BindStageAccess(const FarmStageAccessSystem& access) noexcept { stageAccess_=&access; }
 	[[nodiscard]] int MaximumAllowedHeight() const noexcept {

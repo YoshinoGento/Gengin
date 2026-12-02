@@ -27,6 +27,7 @@ public:
 
 	// 初期化
 	void Initialize(DirectXCommon* dxCommon);
+	void Finalize() noexcept;
 
 	// 線を追加（毎フレーム呼び出し、Draw時にまとめて描画）
 	void DrawLine(const Vector3& start, const Vector3& end, const Vector4& color = { 1.0f, 1.0f, 1.0f, 1.0f });

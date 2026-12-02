@@ -34,9 +34,11 @@ struct FarmCanalLessonSystem::LessonState::Choose final : LessonState {
 struct FarmCanalLessonSystem::LessonState::Previewing final : LessonState {
     Previewing() : LessonState(Phase::Preview) {}
     Response Handle(FarmCanalLessonSystem& lesson, Event event) const override {
-        if (event.action == Action::Connect || (event.action == Action::Primary && lesson.WillReach())) {
+        if (event.action == Action::Connect || (event.action == Action::Primary && (lesson.WillReach() || lesson.CanExtend()))) {
+            const bool reaches=lesson.WillReach();
             if (lesson.CommitCandidate()) {
-                lesson.state_ = &Get<Flowing>();
+                if (reaches) lesson.state_ = &Get<Flowing>();
+                else { ++lesson.extensions_; lesson.state_ = &Get<Choose>(); }
                 return Response::Handled;
             }
             return event.action == Action::Primary ? Response::Handled : Response::Ignored;
@@ -59,8 +61,8 @@ struct FarmCanalLessonSystem::LessonState::Flowing final : LessonState {
     Response Handle(FarmCanalLessonSystem& lesson, Event event) const override {
         if (event.action != Action::Tick) return Unhandled(event);
         if (!std::isfinite(event.seconds) || event.seconds <= 0) return Response::Ignored;
-        lesson.water_.UpdateWater(lesson.grid_,event.seconds,1.0f);
-        if (lesson.Moisture() >= lesson.before_ + kNoticeableGain) lesson.state_ = &Get<Reached>();
+        lesson.Sample(event.seconds);
+        if (lesson.received_ >= kNoticeableGain) lesson.state_ = &Get<Reached>();
         return Response::Handled;
     }
 };
@@ -70,6 +72,9 @@ struct FarmCanalLessonSystem::LessonState::Reached final : LessonState {
         if (event.action != Action::TrySecond && event.action != Action::Primary) return Unhandled(event);
         if (lesson.target_ != kFirst) return event.action == Action::Primary ? Response::Exit : Response::Ignored;
         lesson.target_ = kSecond;
+        lesson.before_ = lesson.Moisture();
+        lesson.received_ = 0;
+        lesson.moved_ = false;
         lesson.grid_.SetSelectedIndex(kSecond);
         lesson.rejected_ = false;
         lesson.state_ = &Get<Choose>();
@@ -99,6 +104,12 @@ int FarmCanalLessonSystem::FindLiveGap(const FarmGrid& grid) noexcept {
 }
 bool FarmCanalLessonSystem::Begin() {
     preview_.Initialize(); water_.Initialize(); tools_.Initialize();
+    work_ = FieldStep::None; held_ = FarmTool::Hoe;
+    seedBed_=-1; picked_=false;
+    extensions_=0; received_=0; moved_=observingIntake_=false;
+    FarmRules rules{};
+    rules.initialCarrotSeedCount = 1;
+    practiceEconomy_.Initialize(rules);
     state_ = &LessonState::Get<LessonState::Choose>();
     target_ = kFirst; rejected_ = false; before_ = kDry;
     if (!grid_.Initialize(kWidth,kHeight)) return false;
@@ -114,6 +125,9 @@ bool FarmCanalLessonSystem::Begin() {
     plant.state = FarmTileState::Planted; plant.crop = CropType::Tomato;
     plant.growth = 0.55f; plant.moisture = kDry;
     if (!grid_.SetTile(kFirst,plant) || !grid_.SetTile(kSecond,plant)) return false;
+    FarmTile rise{};
+    rise.heightLevel=1;
+    if (!grid_.SetTile(kGap+1+kWidth,rise)) return false;
     water_.Rebuild(grid_);
     return grid_.SetSelectedIndex(kGap);
 }
@@ -131,21 +145,102 @@ bool FarmCanalLessonSystem::WillReach() const {
     const auto* prediction = preview_.GetPreviewIrrigation();
     return prediction && prediction->IsInIrrigationRange(target_);
 }
+bool FarmCanalLessonSystem::CanExtend() const {
+    const auto* prediction=preview_.GetPreviewIrrigation();
+    return target_==kSecond && prediction && prediction->IsSupplied(preview_.GetTileIndex());
+}
 bool FarmCanalLessonSystem::CommitCandidate() {
-    if (!WillReach() || !preview_.CanConfirm(grid_) || !tools_.ToggleSelectedCanal(grid_)) return false;
+    if (!(WillReach() || CanExtend()) || !preview_.CanConfirm(grid_) || !tools_.ToggleSelectedCanal(grid_)) return false;
     before_ = Moisture();
-    preview_.Cancel(); water_.Rebuild(grid_); grid_.SetSelectedIndex(target_);
+    moved_=false; received_=0;
+    const bool reached=WillReach();
+    preview_.Cancel(); water_.Rebuild(grid_);
+    if (reached) grid_.SetSelectedIndex(target_);
     return true;
+}
+void FarmCanalLessonSystem::Sample(float seconds) {
+    water_.UpdateWater(grid_,seconds,1.f);
+    const auto flows=water_.GetLastTileFlows(grid_);
+    const auto* t=grid_.GetTile(target_);
+    if (!t || t->state!=FarmTileState::Planted || t->crop!=CropType::Tomato ||
+        static_cast<std::size_t>(target_)>=flows.size()) return;
+    moved_ |= water_.GetLastStep(grid_).transferred>0;
+    received_+=flows[target_].soilReceived;
+}
+bool FarmCanalLessonSystem::ToggleTargetIntake() {
+    if (State()!=Phase::Reached || work_!=FieldStep::None || target_!=kSecond) return false;
+    const auto* t=grid_.GetTile(target_);
+    if (!t || !grid_.SetSelectedIndex(target_) || !tools_.SetSelectedIrrigation(grid_,!t->irrigationEnabled)) return false;
+    before_=Moisture(); received_=0; observingIntake_=true;
+    return true;
+}
+bool FarmCanalLessonSystem::UndoExtension() {
+    if (State()!=Phase::Choose || target_!=kSecond || extensions_<=0 || !tools_.Undo()) return false;
+    --extensions_; received_=0; moved_=false; rejected_=false; water_.Rebuild(grid_);
+    return true;
+}
+FarmCanalLessonSystem::Frame FarmCanalLessonSystem::Read() const {
+    const auto* t=grid_.GetTile(target_);
+    return {State(),target_==kFirst,rejected_,WillReach(),before_,Moisture(),work_,held_,
+        CanExtend(),extensions_>0,moved_,t && t->irrigationEnabled,observingIntake_,received_};
 }
 FarmCanalLessonSystem::Phase FarmCanalLessonSystem::State() const noexcept { return state_->phase; }
 bool FarmCanalLessonSystem::Preview(int index) { return state_->Handle(*this,{Action::Preview,index}) == Response::Handled; }
 bool FarmCanalLessonSystem::Connect() { return state_->Handle(*this,{Action::Connect}) == Response::Handled; }
 bool FarmCanalLessonSystem::TrySecond() { return state_->Handle(*this,{Action::TrySecond}) == Response::Handled; }
 void FarmCanalLessonSystem::Cancel() { state_->Handle(*this,{Action::Cancel}); rejected_ = false; }
-void FarmCanalLessonSystem::Tick(float seconds) { state_->Handle(*this,{Action::Tick,-1,seconds}); }
+void FarmCanalLessonSystem::Tick(float seconds) {
+    if (work_!=FieldStep::None || !std::isfinite(seconds) || seconds<=0) return;
+    if (State()==Phase::Reached && observingIntake_) Sample(seconds);
+    else state_->Handle(*this,{Action::Tick,-1,seconds});
+}
 FarmCanalLessonSystem::Response FarmCanalLessonSystem::Primary() { return state_->Handle(*this,{Action::Primary,Selection()}); }
 FarmCanalLessonSystem::Response FarmCanalLessonSystem::Back() { return state_->Handle(*this,{Action::Back}); }
-void FarmCanalLessonSystem::Move(int dx, int dy) { if (State() == Phase::Choose) grid_.MoveSelection(dx,dy); }
+void FarmCanalLessonSystem::Move(int dx, int dy) {
+    if (State() == Phase::Choose || work_ != FieldStep::None)
+        grid_.MoveSelection(dx,dy);
+}
+bool FarmCanalLessonSystem::BeginFieldWork() {
+    if (State()!=Phase::Reached || work_!=FieldStep::None) return false;
+    const auto* sample=grid_.GetTile(kFirst);
+    const auto* growing=grid_.GetTile(kSecond);
+    if (!sample || !growing) return false;
+    auto ripe=*sample;
+    auto wet=*growing;
+    wet.moisture=1.f; // A second, still growing specimen; no damage or overwatering task is required.
+    // A separate ripe plant teaches picking without faking growth of the freshly sown seed.
+    ripe.growth=1.0f;
+    if (!grid_.SetTile(kFirst,ripe) || !grid_.SetTile(kSecond,wet) || !grid_.SetSelectedIndex(kWorkTile)) return false;
+    work_=FieldStep::Till; held_=FarmTool::Hoe; rejected_=false;
+    return true;
+}
+void FarmCanalLessonSystem::Equip(FarmTool tool) {
+    if (work_==FieldStep::None || work_==FieldStep::Done) return;
+    if (tool<FarmTool::Hoe || tool>FarmTool::Harvest) return;
+    held_=tool; rejected_=false;
+}
+void FarmCanalLessonSystem::CycleFieldTool(int step) {
+    constexpr int count=static_cast<int>(FarmTool::Harvest)+1;
+    Equip(static_cast<FarmTool>((static_cast<int>(held_)+step%count+count)%count));
+}
+bool FarmCanalLessonSystem::WorkAt(int index) {
+    if (work_==FieldStep::None || work_==FieldStep::Done) return false;
+    rejected_=true;
+    const bool pick=held_==FarmTool::Harvest && !picked_;
+    const bool till=held_==FarmTool::Hoe && work_==FieldStep::Till;
+    const bool sow=held_==FarmTool::Seed && work_==FieldStep::Sow;
+    const bool water=held_==FarmTool::Water && work_==FieldStep::Water && index==seedBed_;
+    if (!(pick || till || sow || water) || !grid_.SetSelectedIndex(index) ||
+        !tools_.ApplyToolDetailed(grid_,held_,CropType::Carrot,practiceEconomy_,kPracticeDay).Succeeded()) return false;
+    if (pick) {
+        picked_=true;
+        if (work_==FieldStep::Pick) work_=FieldStep::Done;
+    } else if (till) work_=FieldStep::Sow;
+    else if (sow) { seedBed_=index; work_=FieldStep::Water; }
+    else work_=picked_ ? FieldStep::Done : FieldStep::Pick;
+    rejected_=false;
+    return true;
+}
 float FarmCanalLessonSystem::Moisture() const {
     const auto* tile = grid_.GetTile(target_);
     return tile ? tile->moisture : 0.0f;

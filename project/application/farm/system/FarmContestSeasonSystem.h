@@ -35,9 +35,32 @@ struct FarmContestSeasonSummary {
     int pointsToNextRating = 0;
 };
 
+struct FarmContestCalendarHint {
+    int day{}, remaining{};
+    bool season{};
+};
+
 // Derived from validated save state, never persisted separately or used to consume inventory.
 class FarmContestSeasonSystem final {
 public:
+    // A filed event is history even during its calendar day. The desk can still
+    // be showing that day's receipt while the guide looks ahead to the next event.
+    [[nodiscard]] static FarmContestCalendarHint Next(int today, const FarmContestSeasonSummary& summary) noexcept {
+        if (!summary.valid || today < 1) return {};
+        FarmContestCalendarHint hint{0,0,true};
+        if (!summary.finalized) {
+            for (std::size_t i=0; i<summary.events.size(); ++i) {
+                const auto status=summary.events[i];
+                const int day=FarmContestEntrySystem::kContestDays[i];
+                if (day>=today && (status==FarmContestEventStatus::Upcoming || status==FarmContestEventStatus::Open)) {
+                    hint.day=day;
+                    hint.remaining=day-today;
+                    break;
+                }
+            }
+        }
+        return hint;
+    }
     [[nodiscard]] static FarmContestSeasonSummary Evaluate(int day,
         const FarmEconomySystem::ContestResults& results) noexcept {
         FarmContestSeasonSummary summary;

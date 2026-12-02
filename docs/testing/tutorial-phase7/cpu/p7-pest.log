@@ -1,0 +1,31 @@
+farm_pest_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropSelectionSystem.cpp
+FarmCropQualitySystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmIrrigationSystem.cpp
+FarmGrowthSystem.cpp
+CommandHistory.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+Next goal priorities and eligible actions passed.
+Next goal real-action sequence and shared collection passed.
+FarmDocumentSystem: Pest state does not match the saved date or mode.
+FarmDocumentSystem: Pest state does not match the saved date or mode.
+FarmDocumentSystem: Pest state does not match the saved date or mode.
+FarmDocumentSystem: Pest state does not match the saved date or mode.
+FarmDocumentSystem: Invalid pest state on farm tile.
+Cured: crop quality 100, contest 100
+FarmDocumentSystem: Pest state does not match the saved date or mode.
+FarmDocumentSystem: Pest state does not match the saved date or mode.
+FarmDocumentSystem: Pest state does not match the saved date or mode.
+FarmDocumentSystem: Pest state does not match the saved date or mode.
+FarmDocumentSystem: Invalid pest state on farm tile.
+Ignored: crop quality 82, contest 89
+Farm pest tests passed.

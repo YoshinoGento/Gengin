@@ -1,0 +1,55 @@
+farm_campaign_balance_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmEconomySystem.cpp
+FarmCropQualitySystem.cpp
+FarmGrowthSystem.cpp
+FarmGrowthComparisonSystem.cpp
+FarmIrrigationSystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmProgressionSystem.cpp
+FarmDocumentSystem.cpp
+FarmCropSelectionSystem.cpp
+JsonFile.cpp
+CommandHistory.cpp
+Logger.cpp
+コードを生成中...
+care,layout,speed,day10,day20,day30,minimum_money,final_money,seed_spent,expansion_spent,sales,expand25_day,expand30_day,harvests,quality_mean,intake_changes,preparation_watering,pest_warnings,cured,rain_harvests,active_sim_seconds,inspections
+RUN: managed/one_source_expand/1
+managed,one_source_expand,1,99,97,98,180,9891,3960,2400,15951,11,21,36,97.50,118,100,3,3,12,238.60,54
+RUN: managed/one_source_expand/2
+RUN: managed/one_source_expand/4
+managed,one_source_expand,2.00,99,97,98,180,9891,3960,2400,15951,11,21,36,97.50,118,100,3,3,12,238.73,54
+managed,one_source_expand,4.00,99,97,98,180,9890,3960,2400,15950,11,21,36,97.50,118,100,3,3,12,239.07,55
+RUN: managed/two_sources_expand/1
+managed,two_sources_expand,1.00,99,97,98,180,9891,3960,2400,15951,11,21,36,97.50,118,98,3,3,12,238.60,54
+RUN: managed/two_sources_expand/2
+managed,two_sources_expand,2.00,99,97,98,180,9891,3960,2400,15951,11,21,36,97.50,118,98,3,3,12,238.73,54
+RUN: managed/two_sources_expand/4
+managed,two_sources_expand,4.00,99,97,98,180,9890,3960,2400,15950,11,21,36,97.50,118,98,3,3,12,239.07,55
+RUN: managed/one_source_no_expand/1
+managed,one_source_no_expand,1.00,99,94,98,180,4825,1740,0,6265,0,0,18,98.00,54,42,3,3,6,238.58,54
+RUN: managed/one_source_no_expand/2
+managed,one_source_no_expand,2.00,99,94,98,180,4825,1740,0,6265,0,0,18,98.00,54,42,3,3,6,238.70,54
+RUN: managed/one_source_no_expand/4
+managed,one_source_no_expand,4.00,99,94,98,180,4824,1740,0,6264,0,0,18,98.00,54,42,3,3,6,239.07,55
+RUN: no_compost/one_source_expand/1
+no_compost,one_source_expand,1.00,48,48,48,127,8187,3960,2400,14247,11,21,36,81.56,118,100,3,3,12,238.60,54
+RUN: no_compost/one_source_expand/2
+no_compost,one_source_expand,2.00,48,48,48,127,8187,3960,2400,14247,11,21,36,81.50,118,100,3,3,12,238.73,54
+RUN: no_compost/one_source_expand/4
+RUN: no_compost/two_sources_expand/1
+no_compost,one_source_expand,4.00,48,48,48,127,8185,3960,2400,14245,11,21,36,81.50,118,100,3,3,12,239.07,55
+no_compost,two_sources_expand,1.00,48,48,48,127,8187,3960,2400,14247,11,21,36,81.56,118,98,3,3,12,238.60,54
+RUN: no_compost/two_sources_expand/2
+no_compost,two_sources_expand,2.00,48,48,48,127,8187,3960,2400,14247,11,21,36,81.50,118,98,3,3,12,238.73,54
+RUN: no_compost/two_sources_expand/4
+no_compost,two_sources_expand,4.00,48,48,48,127,8185,3960,2400,14245,11,21,36,81.50,118,98,3,3,12,239.07,55
+RUN: no_compost/one_source_no_expand/1
+no_compost,one_source_no_expand,1.00,48,47,48,180,4119,1740,0,5559,0,0,18,81.22,54,42,3,3,6,238.58,54
+RUN: no_compost/one_source_no_expand/2
+RUN: no_compost/one_source_no_expand/4
+no_compost,one_source_no_expand,2.00,48,47,48,180,4119,1740,0,5559,0,0,18,81.11,54,42,3,3,6,238.70,54
+no_compost,one_source_no_expand,4.00,48,47,48,180,4117,1740,0,5557,0,0,18,81.11,54,42,3,3,6,239.07,55
+PASS: 18 calendar campaigns with weather, pests, staged crops, development and real transactions

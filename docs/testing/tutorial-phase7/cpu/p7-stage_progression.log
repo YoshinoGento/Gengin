@@ -1,0 +1,21 @@
+farm_stage_progression_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmLayoutSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropSelectionSystem.cpp
+FarmCropQualitySystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmIrrigationSystem.cpp
+FarmIrrigationPreviewSystem.cpp
+CommandHistory.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+FarmDocumentSystem: Invalid or missing stage policy.
+FarmDocumentSystem: Invalid or missing stage policy.
+FarmDocumentSystem: Staged unlocks require ContestSeason.
+PASS: stage boundaries, action authority, stale confirmations/history, current schema/legacy, layout, verdicts and view bounds

@@ -35,6 +35,10 @@ FarmQualityAdvice FarmCropQualitySystem::Analyze(const FarmCropQualityResult& qu
 		}
 		// Match rounded radar numbers; ties keep axis order, not an implied price priority.
 		const int percent = static_cast<int>(std::lround(values[i] * 100));
+		if (percent > advice.highestPercent) {
+			advice.highestPercent = percent;
+			advice.strongest = axes[i];
+		}
 		if (percent < minimum) {
 			minimum = percent;
 			advice.focus = axes[i];

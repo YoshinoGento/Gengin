@@ -13,22 +13,39 @@ LineDrawer* LineDrawer::GetInstance() {
 }
 
 void LineDrawer::Initialize(DirectXCommon* dxCommon) {
+	if (!dxCommon || !dxCommon->GetDevice()) return;
+	if (dxCommon_ == dxCommon && pipelineState_) { currentVertexCount_ = 0; return; }
+	Finalize();
 	dxCommon_ = dxCommon;
 
 	// 頂点バッファ作成
 	vertexResource_ = dxCommon_->CreateBufferResource(sizeof(LineVertex) * MAX_VERTICES);
+	if (!vertexResource_ || FAILED(vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_))) || !vertexData_) {
+		Logger::Error("LineDrawer: vertex buffer unavailable"); Finalize(); return;
+	}
 	vertexBufferView_.BufferLocation = vertexResource_->GetGPUVirtualAddress();
 	vertexBufferView_.SizeInBytes = sizeof(LineVertex) * MAX_VERTICES;
 	vertexBufferView_.StrideInBytes = sizeof(LineVertex);
-	vertexResource_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData_));
 
 	// 定数バッファ作成
 	transformResource_ = dxCommon_->CreateBufferResource(sizeof(TransformData));
-	transformResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformData_));
+	if (!transformResource_ || FAILED(transformResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformData_))) || !transformData_) {
+		Logger::Error("LineDrawer: transform buffer unavailable"); Finalize(); return;
+	}
 	transformData_->World = MatrixMath::MakeIdentity4x4();
 	transformData_->WVP = MatrixMath::MakeIdentity4x4();
 
 	CreatePipeline();
+	if (!pipelineState_) Finalize();
+}
+
+void LineDrawer::Finalize() noexcept {
+	if (vertexResource_ && vertexData_) vertexResource_->Unmap(0, nullptr);
+	if (transformResource_ && transformData_) transformResource_->Unmap(0, nullptr);
+	vertexData_ = nullptr; transformData_ = nullptr;
+	currentVertexCount_ = 0; vertexBufferView_ = {};
+	vertexResource_.Reset(); transformResource_.Reset();
+	pipelineState_.Reset(); rootSignature_.Reset(); dxCommon_ = nullptr;
 }
 
 void LineDrawer::CreatePipeline() {
@@ -63,13 +80,13 @@ void LineDrawer::CreatePipeline() {
 
 	Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
 	hr = D3D12SerializeRootSignature(&rootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-	if (FAILED(hr)) {
-		Logger::Log(std::string(reinterpret_cast<char*>(errorBlob->GetBufferPointer()), errorBlob->GetBufferSize()));
-		assert(false);
+	if (FAILED(hr) || !signatureBlob) {
+		if (errorBlob) Logger::Log(std::string(reinterpret_cast<char*>(errorBlob->GetBufferPointer()), errorBlob->GetBufferSize()));
+		return;
 	}
 
 	hr = dxCommon_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-	assert(SUCCEEDED(hr));
+	if (FAILED(hr)) { Logger::Error("LineDrawer: root signature unavailable"); return; }
 
 	// インプットレイアウト
 	D3D12_INPUT_ELEMENT_DESC inputElementDescs[] = {
@@ -108,11 +125,11 @@ void LineDrawer::CreatePipeline() {
 	psoDesc.SampleDesc.Count = 1;
 
 	hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState_));
-	assert(SUCCEEDED(hr));
+	if (FAILED(hr)) Logger::Error("LineDrawer: pipeline unavailable");
 }
 
 void LineDrawer::DrawLine(const Vector3& start, const Vector3& end, const Vector4& color) {
-	if (currentVertexCount_ + 2 > MAX_VERTICES) return;
+	if (!vertexData_ || currentVertexCount_ + 2 > MAX_VERTICES) return;
 
 	vertexData_[currentVertexCount_] = { start, color };
 	vertexData_[currentVertexCount_ + 1] = { end, color };

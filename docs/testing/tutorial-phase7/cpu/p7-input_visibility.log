@@ -1,0 +1,13 @@
+farm_input_visibility_test.cpp
+FarmGrid.cpp
+FarmVisualSystem.cpp
+FarmIrrigationSystem.cpp
+FarmTerrainQuerySystem.cpp
+コードを生成中...
+PASS: short pulse, held/repeat, per-frame reset, focus resync, invalid button
+PASS: water-bed separation at three distances across 1280 mixed neighborhoods
+PASS: planted hoe, incision and displaced lip only for active soil stroke
+PASS: 12 flooded junctions, one water surface on all 48 quarters
+PASS: graded bed and water junction agree on four sides; dry diagonal not flooded
+PASS: three soil ridges; open edge, sloped bank crests and bed support
+PASS: mesh bounds/capacity, boundaries, selection/hover corners, canal clearance, tile picking

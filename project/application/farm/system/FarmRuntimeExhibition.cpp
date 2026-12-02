@@ -21,7 +21,8 @@ void FarmRuntimeController::ExecuteExhibition(const FarmRuntimeContext& s, farmu
         if (exhibition_.Startup()) flow_.RequestTitle();
         else exhibition_.Close();
         break;
-    case Action::ContestTab: (void)exhibition_.SelectPage(request.argument); break;
+    case Action::ContestTab: case Action::ContestSizeTarget:
+        (void)exhibition_.SelectPage(request.argument,request.action==Action::ContestSizeTarget); break;
     case Action::ContestExplanation: exhibition_.ToggleExplanation(); break;
     case Action::ContestReveal: exhibition_.Reveal(); break;
     default: break;

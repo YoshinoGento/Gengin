@@ -73,11 +73,24 @@ template<class... Args> std::string Numbers(const char* format, Args... args) {
     std::snprintf(buffer, sizeof(buffer), format, args...);
     return buffer;
 }
+std::optional<FarmHarvestWeightReview> LatestWeight(const FarmRuntimeContext& s) {
+    const auto& economy=s.farmEconomySystem;
+    const auto* last=economy.GetLastStoredHarvest();
+    if (!last || !s.farmProgressionSystem.IsContestSeason()) return {};
+    return FarmContestComparisonSystem::CompareHarvest(last,economy.GetContestResults(),
+        s.farmProgressionSystem.StagePolicy().enabled,s.farmToolActionSystem.MaximumHarvestSize(last->quality.crop),
+        s.farmDateSystem.GetDay(),economy.LastHarvestFollowedSameDayContest());
+}
 }
 
 void FarmRuntimeController::InitializeEdition() {
+    sowing_={};
+    canalLearning_={};
+    progressLessons_={};
+    diseaseLessons_={};
     walk_={};
-    entryGap_.reset(); gapMissed_=false; fieldDetails_=false; gapNoticeEnd_={};
+    entryGap_.reset(); homeHint_={}; gapMissed_=false; fieldDetails_=false; gapNoticeEnd_={};
+    terrainLesson_=terrainLessonCommitted_=false; waterRouteHintSeconds_=0.f; waterReceiptEnd_={}; fungicideTargetGeneration_=0;
     wheelNotice_.Clear();
     hotbarSlot_ = -1;
     rightTap_ = {};
@@ -103,7 +116,7 @@ void FarmRuntimeController::OpenContestDetail(const FarmRuntimeContext& s, int i
     const auto comparison = FarmContestComparisonSystem::Build(index, s.farmDateSystem.GetDay(), results,
         s.farmProgressionSystem.StagePolicy().enabled, s.farmToolActionSystem.MaximumHarvestSize(crop));
     if (!comparison.valid) { status_ = Label::ContestInvalid; return; }
-    contestPresentation_.Begin(comparison, replay);
+    contestPresentation_.Begin(comparison, replay, !replay && flow_.GetPhase()==FarmPlayFlow::Phase::Playing);
     BeginContestAudio();
     shop_.Close(); open_ = true; page_ = kContestResultsPage; focusedItem_ = -1;
 }
@@ -115,6 +128,17 @@ void FarmRuntimeController::BeginContestAudio() {
 }
 
 void FarmRuntimeController::ObserveProgress(const FarmRuntimeContext& s) {
+    if (sowing_.Bind(s.farmGrid.GetGeneration())) {
+        homeHint_={}; terrainLesson_=terrainLessonCommitted_=false; waterReceiptEnd_={}; fungicideTargetGeneration_=0;
+    }
+    diseaseLessons_.Bind(s.farmGrid);
+    if (!s.host.IsTimelineScrubbing())
+        progressLessons_.Observe(farm::FarmProgressLessons::Inspect(s.farmGrid,s.farmEconomySystem,s.farmDateSystem.GetDay()),sowing_);
+    if (!s.host.IsTimelineScrubbing() && canalLearning_.Observe(s.farmGrid,s.farmIrrigationSystem)) {
+        if (UsesWaterRouteHint()) homeHint_={};
+        constexpr auto receiptTime=std::chrono::seconds{4};
+        waterReceiptEnd_=farm::FieldWheelNotice::Clock::now()+receiptTime;
+    }
     dueContestDay_ = s.farmProgressionSystem.IsCleared() ? 0 : s.farmContestDaySystem.PendingDay();
     if (!ready_ || lesson_ || controlGuide_ || menuAudio_.GetFrame().open || exhibition_.Active() || (open_ && page_ == kExperiencePage)) return;
     const bool season = s.farmProgressionSystem.IsContestSeason();
@@ -164,10 +188,26 @@ void FarmRuntimeController::BuildObservationOverlay(farmui::View& view, const Fa
 void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
     view_ = {};
     if (fps_.active) { view_.simpleField=true; return; }
-    if (controlGuide_) { farmui::BuildControlGuide(view_,*controlGuide_); return; }
-    if (lesson_) { farmui::BuildCanalLessonView(view_,lesson_->Read()); return; }
+    if (controlGuide_) {
+        if(waterDemo_) farmui::BuildWaterDemo(view_,waterDemo_->frame);
+        else {
+            farmui::BuildControlGuide(view_,*controlGuide_);
+            if(ui_.HasWaterDemo()){
+                view_.demoAvailable=true;
+                view_.Add(farmui::Label::Ready,farmui::GuideLayout::demoEntry,{farmui::Action::WaterDemoOpen});
+            }
+        }
+        return;
+    }
+    if (lesson_) {
+        farmui::BuildCanalLessonView(view_,lesson_->Read(),lessonDevice_);
+        AppendFocusBedMeter(s);
+        return;
+    }
     if (!open_ && flow_.GetPhase()==FarmPlayFlow::Phase::Briefing && entryGap_.value_or(-1)>=0) {
-        farmui::BuildLiveGapView(view_,gapMissed_); return;
+        farmui::BuildLiveGapView(view_,gapMissed_,lessonDevice_,s.farmProgressionSystem.StagePolicy().enabled);
+        AppendFocusBedMeter(s);
+        return;
     }
     if (menuAudio_.GetFrame().open) {
         farmui::BuildMenuAudioView(view_, menuAudio_.GetFrame());
@@ -180,8 +220,16 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
     }
     if (open_ && page_ == kExperiencePage) { BuildExperienceMenu(); return; }
     const auto& outcome = contestOutcome_.GetFrame();
-    if (farmui::BuildContestScreenView(view_, CurrentContestNotice(), contestOutcome_, contestPresentation_,
-        s.farmEconomySystem.GetContestResults(), dueContestDay_, seasonRetryFailed_)) {
+    const auto notice=CurrentContestNotice();
+    Label fieldCondition=Label::Ready;
+    if (notice==FarmContestOutcomeSystem::Notice::DueToday && !contestPresentation_.Active()) {
+        const auto issues=diseaseLessons_.Inspect(s.farmGrid);
+        const bool pests=s.farmProgressionSystem.PestsEnabled() && issues.pests>0;
+        fieldCondition=pests && issues.urgent>=0 ? Label::FairBoth : pests ? Label::FairPests :
+            issues.urgent>=0 ? Label::FairMold : issues.waiting>=0 ? Label::FairRecovering : Label::Ready;
+    }
+    if (farmui::BuildContestScreenView(view_, notice, contestOutcome_, contestPresentation_,
+        s.farmEconomySystem.GetContestResults(), dueContestDay_, seasonRetryFailed_,fieldCondition)) {
         if (focusedItem_ >= 0 && focusedItem_ < static_cast<int>(view_.count)) view_.items[focusedItem_].focused = true;
         return;
     }
@@ -203,7 +251,20 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
     }
     if (shop_.IsOpen()) {
         if (s.farmProgressionSystem.IsCleared() || s.farmIrrigationPreviewSystem.IsActive()) shop_.Close();
-        else { farmui::BuildSeedShopView(view_, shop_, s.farmEconomySystem); return; }
+        else {
+            using V=farmui::SeedShopVisit;
+            const V visit=homeHint_.step==farm::home::Step::BuySeed ? V::FirstSeed :
+                homeHint_.step==farm::home::Step::Sow ? V::ReturnToBed : V::Normal;
+            farmui::BuildSeedShopView(view_, shop_, s.farmEconomySystem,visit,
+                progressLessons_.CropHint(FarmSeedShopSystem::Product(shop_.Selection()),sowing_)); return;
+        }
+    }
+    if (homeHint_.tile>=0 && diseaseLessons_.Inspect(s.farmGrid).BlocksNews(s.farmProgressionSystem.PestsEnabled()))
+        homeHint_={};
+    if (HasBlockingHomeHint() && !open_ && flow_.GetPhase()==FarmPlayFlow::Phase::Playing) {
+        farmui::BuildHomeHint(view_,homeHint_,lessonDevice_);
+        AppendFocusBedMeter(s);
+        return;
     }
     view_.modal = open_;
     if (!open_) {
@@ -227,6 +288,8 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
             state.irrigationEnabled = tile && tile->irrigationEnabled;
             state.status = state.preview ? (brush_ == 1 ? Label::PathActive : brush_ == 2 ? Label::RemoveActive : Label::Preview)
                 : (status_ == Label::Failure ? status_ : Label::PauseCapture);
+            if (!state.preview && status_!=Label::Failure && terrainLesson_)
+                state.status=terrainLessonCommitted_ ? Label::PracticalWaterReturn : Label::PracticalWaterEdit;
             state.pathIssue = preview.GetPathIssue();
             if (state.preview && preview.GetOperation() == farm::FarmIrrigationPreviewOperation::RaiseTerrain)
                 state.status = Label::RaiseBrush;
@@ -234,6 +297,16 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
                 state.status = Label::LowerBrush;
             state.blockedTileIndex = preview.GetBlockedTileIndex();
             state.changeCount = preview.GetChangeCount();
+            if (!state.preview && tile) {
+                if (tile->feature==farm::FarmTileFeature::Canal || tile->feature==farm::FarmTileFeature::WaterSource)
+                    state.canalPercent=static_cast<int>(tile->waterAmount*100.f+.5f);
+                else if (state.canSetIrrigation) {
+                    const auto flows=s.farmIrrigationSystem.GetLastTileFlows(s.farmGrid);
+                    state.bedIntake=!tile->irrigationEnabled ? Label::IntakeClosedShort :
+                        static_cast<std::size_t>(index)<flows.size() && flows[index].soilReceived>0 ?
+                        Label::CanalBedReceived : Label::CanalBedNoReceipt;
+                }
+            }
             // Read candidate values without publishing them to the authoritative grid.
             int displayedIndex = index;
             if (const auto* candidate = preview.GetPreviewGrid()) {
@@ -263,6 +336,7 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
         view_.selectedTile = fieldDetails_ && hud.selectedTileValid;
         view_.goalVisible = fieldDetails_ && !hud.freeFarming;
         view_.feedback = hud.feedback != FarmHUDFeedback::None;
+        const auto menuIndex=view_.count;
         view_.IconButton(Label::Menu, farmui::HUDIcon::Menu, farmui::HUDLayout::UtilitySlot(5), {Action::Menu});
         if (s.farmIrrigationPreviewSystem.IsActive()) {
             view_.Add(Label::Confirm, {1040, 544, 216, 44}, {Action::Confirm}, s.farmIrrigationPreviewSystem.CanConfirm(s.farmGrid));
@@ -291,10 +365,21 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
             const auto weather = FarmWeatherSystem::Inspect(s.farmDateSystem.GetDay(), s.farmProgressionSystem.WeatherVersion());
             const auto* tile = s.farmGrid.GetSelectedTile();
             const int index = s.farmGrid.GetSelectedIndex();
-            if (fieldDetails_ || (tile && tile->mold.Phase()!=farm::MoldPhase::Healthy))
-                farmui::BuildFungicideView(view_, FarmFungicideSystem::Inspect(tile,s.farmEconomySystem),
-                s.farmEconomySystem.GetFungicideCount(), tile ? tile->mold.protectedSeconds : 0.f, index,
-                !s.farmProgressionSystem.IsCleared() && !s.host.IsTimelineScrubbing());
+            if (!timeAdvance.status.active) {
+                const int stock=s.farmEconomySystem.GetFungicideCount();
+                const bool armed=stock>0 && fungicideTargetGeneration_!=0 &&
+                    fungicideTargetGeneration_==s.farmGrid.GetGeneration();
+                const auto* target=lessonDevice_==farmui::GuideDevice::Mouse ?
+                    s.farmGrid.GetTile(ResolveHoveredTile(s)) : tile;
+                const auto state=FarmFungicideSystem::Inspect(target,s.farmEconomySystem);
+                const bool enabled=!s.farmProgressionSystem.IsCleared() && !s.host.IsTimelineScrubbing();
+                farmui::BuildFungicideTargetView(view_,state,stock,armed,enabled,FarmFungicideSystem::ProtectionRemaining(target));
+                if (!armed && fieldDetails_ && state!=FarmFungicideSystem::Status::Protected &&
+                    FarmFungicideSystem::ProtectionRemaining(tile)<=0.f) {
+                    farmui::BuildFungicideView(view_,FarmFungicideSystem::Inspect(tile,s.farmEconomySystem),stock,0.f,index,enabled,
+                        !diseaseLessons_.Learned().preventionApplied,s.farmGrid.GetGeneration(),s.farmGrid.GetHealthRevision());
+                }
+            }
             const auto forecast = tile ? s.farmGrowthSystem.Evaluate(*tile,
                 s.farmCropSelectionSystem.GetSelectedCrop(), s.farmDateSystem.GetTimeScale(),
                 s.farmIrrigationSystem.GetAvailableIrrigationStrength(s.farmGrid, index), weather.soilRainPerSecond) : FarmGrowthForecast{};
@@ -327,6 +412,8 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
             }
             }
             FarmNextGoalContext goalContext;
+            goalContext.canOpenStore = s.farmSeedShopRenderer.IsReady();
+            goalContext.justHarvested = hud.feedback == FarmHUDFeedback::Harvest;
             goalContext.waterAdvice = water.advice;
             goalContext.selectedCrop = hud.selectedSeedCrop;
             goalContext.day = hud.day;
@@ -336,23 +423,88 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
             goalContext.paused = held;
             const auto goal = FarmNextGoalSystem::Evaluate(
                 FarmNextGoalSystem::Inspect(s.farmGrid, s.farmEconomySystem, goalContext));
+            // News borrows the menu badge, never the crop-care or deadline prompt.
+            const auto issues=diseaseLessons_.Inspect(s.farmGrid);
+            const bool quiet=!goalContext.blocked && !timeAdvance.status.active && !held &&
+                (goal.kind==FarmNextGoalKind::SelectSoil || goal.kind==FarmNextGoalKind::Grow) &&
+                goal.contestDay==0 && hud.feedback==FarmHUDFeedback::None && (!tile || tile->mold.Phase()==farm::MoldPhase::Healthy);
+            if (menuIndex<view_.count && progressLessons_.Next(!quiet || issues.BlocksNews(goalContext.pestsEnabled))!=farm::FarmProgressLessons::Note::None)
+                view_.items[menuIndex].value="+";
             const auto recovery = FarmRecoverySystem::Inspect(s.farmGrid, s.farmEconomySystem,
                 s.farmDateSystem.GetDay(), goalContext.blocked);
-            if (recovery.CanClaim() || recovery.status == FarmRecoverySystem::Status::ClaimedToday) {
+            const auto* last=s.farmEconomySystem.GetLastStoredHarvest();
+            const bool readingHarvest=goalContext.justHarvested || (tile && tile->state==farm::FarmTileState::Tilled &&
+                s.farmToolSystem.GetCurrentTool()==FarmTool::Harvest && last && last->harvestedDay==hud.day &&
+                !timeAdvance.status.active && goal.contestDay==0 && goal.pestTile<0);
+            const auto weight=readingHarvest && !goalContext.blocked ? LatestWeight(s) : std::nullopt;
+            if (!goalContext.blocked && goal.pestTile>=0) {
+                farmui::BuildPestView(view_,goal.pestTile,index==goal.pestTile,goal.kind==FarmNextGoalKind::PestWarning,
+                    issues.pests,s.farmProgressionSystem.PestSpread().version!=0,
+                    !diseaseLessons_.Learned().pestInspected && !diseaseLessons_.Learned().pestCured,
+                    s.farmGrid.GetGeneration(),s.farmGrid.GetHealthRevision());
+            } else if (!goalContext.blocked && goal.kind!=FarmNextGoalKind::Submit && issues.urgent>=0) {
+                const bool selected=issues.urgent==index;
+                const bool stop=selected && water.advice==FarmWaterAdvice::CloseIntake;
+                const Action action=!selected ? Action::MoldFocus : stop ? Action::MoldStop : Action::None;
+                const bool sick=selected && water.mold==farm::MoldPhase::Sick;
+                view_.shortGoal=action==Action::None;
+                view_.Add(!selected ? Label::MoldFind : stop ? (sick ? Label::MoldSick : Label::MoldWarning) :
+                    (sick ? Label::MoldSickClosed : Label::MoldWait),farmui::HUDLayout::shortGoal,
+                    {action,issues.urgent,0,s.farmGrid.GetGeneration(),s.farmGrid.GetHealthRevision()},action!=Action::None);
+                if (stop && !diseaseLessons_.Learned().intakeClosed) {
+                    view_.shortGoalDetail=true; view_.Add(Label::MoldCause,farmui::HUDLayout::shortGoalDetail);
+                }
+            } else if (weight) {
+                farmui::BuildHarvestWeightNotice(view_,*weight);
+            } else if (recovery.CanClaim() || recovery.status == FarmRecoverySystem::Status::ClaimedToday) {
                 farmui::BuildRecoveryPrompt(view_, recovery.status);
             } else if (timeAdvance.held) {
                 farmui::BuildTimeAdvanceStatus(view_, timeAdvance);
-            } else if (goal.pestTile >= 0) {
-                farmui::BuildPestView(view_, goal.pestTile, index == goal.pestTile, goal.kind == FarmNextGoalKind::PestWarning,
-                    FarmPestSystem::CountActive(s.farmGrid), s.farmProgressionSystem.PestSpread().version != 0);
+            } else if (!goalContext.blocked && goal.contestDay==0 && !timeAdvance.status.active &&
+                       issues.waiting==index && index>=0) {
+                view_.shortGoal=true;
+                view_.Add(water.HasExcessMoisture() ? Label::MoldStillWet : Label::MoldDraining,farmui::HUDLayout::shortGoal);
+            } else if (!goalContext.blocked && goal.contestDay==0 && !timeAdvance.status.active &&
+                       diseaseLessons_.ShowRecovery(s.farmGrid,index)) {
+                view_.shortGoal=true;
+                view_.Add(Label::MoldRecoveredBed,farmui::HUDLayout::shortGoal);
             } else if (farm::FieldWheelNotice::Clock::now()<gapNoticeEnd_) {
                 view_.Add(Label::GapDone,{382,24,820,48});
+            } else if (goal.contestDay==0 && !goalContext.blocked &&
+                       canalLearning_.HasCurrentReceipt(s.farmGrid) &&
+                       farm::FieldWheelNotice::Clock::now()<waterReceiptEnd_) {
+                view_.shortGoal=true;
+                view_.Add(Label::PracticalWaterReceived,farmui::HUDLayout::shortGoal);
+            } else if (UsesWaterRouteHint() && !goalContext.blocked && !held && !timeAdvance.status.active &&
+                       goal.contestDay==0 && hud.feedback==FarmHUDFeedback::None && !s.host.IsFollowingPlayer() &&
+                       (quiet || goal.kind==FarmNextGoalKind::Till)) {
+                view_.shortGoal=true;
+                view_.Add(farmui::WaterRoutePrompt(waterRouteHintSeconds_),farmui::HUDLayout::shortGoal);
+                if (farmui::WaterRouteNeedsOutline(waterRouteHintSeconds_))
+                    view_.Outline(Action::TerrainField);
             } else if (s.farmGrid.HasPondBank() && hud.day==1 && s.farmIrrigationSystem.GetSuppliedCanalCount()==0) {
                 view_.Add(Label::PondCut,farmui::HUDLayout::shortGoal);
             } else {
-                farmui::BuildFarmNextGoalView(view_, goal, farmui::HUDLayout::shortGoal.Contains(pointer_),
-                    mainGameOnly_ && hud.day == 1 && s.farmEconomySystem.GetLifetimeSales() == 0);
+                const auto review = hud.contestSeason && goal.contestDay==0 && goal.kind!=FarmNextGoalKind::StoredHarvest ?
+                    FarmContestComparisonSystem::ReviewOnField(hud.day,s.farmToolSystem.GetCurrentTool(),
+                        hud.selectedSeedCrop,s.farmEconomySystem.GetContestResults()) : FarmContestComparisonSystem::FieldReview{};
+                if (review.focus==FarmQualityFocus::Terrain && !goalContext.blocked && !s.host.IsFollowingPlayer() &&
+                    !timeAdvance.status.active && BuildSeedHeightHint(s,review.crop)) {
+                    AppendFocusBedMeter(s);
+                    return;
+                }
+                const bool reviewWater=review.focus==FarmQualityFocus::Water;
+                const auto bed = (!held || reviewWater) && !goalContext.blocked && !s.host.IsFollowingPlayer() &&
+                    !timeAdvance.status.active ? BuildBedWaterHints(s,reviewWater) : std::nullopt;
+                if (bed==Label::FieldReviewWater || bed==Label::FieldReviewWait) {
+                    view_.shortGoal=true;
+                    view_.Add(*bed,farmui::HUDLayout::shortGoal);
+                } else farmui::BuildFarmNextGoalView(view_, goal, farmui::HUDLayout::shortGoal.Contains(pointer_),
+                    mainGameOnly_ && hud.day == 1 && s.farmEconomySystem.GetLifetimeSales() == 0, bed,
+                    sowing_.NeedsBagHint(hud.selectedSeedCrop),goalContext.canOpenStore && !goalContext.blocked);
             }
+            if (!goalContext.blocked && !s.host.IsFollowingPlayer() && !timeAdvance.status.active)
+                AppendFocusBedMeter(s);
         }
         return;
     }
@@ -381,8 +533,14 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
         view_.Add(pending_ == Action::ChangePlayMode ? Label::ModeConfirm :
             pending_ == Action::SubmitContest ? Label::ContestSubmitConfirm :
             pending_ == Action::ReturnTitle ? Label::ReturnTitleConfirm : Label::ConfirmDestructive, {256, 250, 760, 54});
-        view_.Add(pending_ == Action::ChangePlayMode ? Label::ModeAccept :
-            pending_ == Action::SubmitContest ? Label::ContestSubmitAccept :
+        if (pending_==Action::SubmitContest) {
+            const auto* row=s.farmEconomySystem.GetContestReservation();
+            const bool same=row && row->id==pendingSubmission_.argument &&
+                pendingSubmission_.inventoryGeneration==s.farmEconomySystem.GetInventoryGeneration();
+            if (same) view_.Metric(Label::ContestSubmitAccept,{256,342,360,56},215,
+                std::to_string(FarmContestComparisonSystem::ToGrams(row->quality.crop,row->quality.harvestSize.multiplier))+" g",{Action::Accept});
+            else view_.Add(Label::ContestInvalid,{256,342,360,56},{Action::Accept},false);
+        } else view_.Add(pending_ == Action::ChangePlayMode ? Label::ModeAccept :
             pending_ == Action::ReturnTitle ? Label::ReturnTitle : Label::Accept, {256, 342, 360, 56}, {Action::Accept});
         view_.Add(Label::Cancel, {648, 342, 360, 56}, {Action::Cancel});
         if (focusedItem_ >= 0 && focusedItem_ < static_cast<int>(view_.count)) view_.items[focusedItem_].focused = true;
@@ -477,21 +635,25 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
     } else if (page_ == kRepellentPage) {
         farmui::BuildRepellentView(view_, FarmRepellentSystem::Inspect(s.farmGrid,
             s.farmProgressionSystem.IsCleared() || s.farmIrrigationPreviewSystem.IsActive() || s.host.IsTimelineScrubbing(),
-            s.farmProgressionSystem.PestsEnabled()));
+            s.farmProgressionSystem.PestsEnabled()),progressLessons_.OfferRepellentHelp());
     } else if (page_ == kCropBookPage) {
         farmui::BuildRecordBookView(view_, FarmRecordBookSystem::Inspect(s.farmEconomySystem));
     } else if (page_ == kDevelopmentPage) {
         farmui::BuildDevelopmentView(view_, FarmDevelopmentSystem::Inspect(s.farmGrid, s.farmEconomySystem,
             s.farmProgressionSystem.IsCleared() || s.farmIrrigationPreviewSystem.IsActive() || s.host.IsTimelineScrubbing()));
     } else if (page_ == kStageGuidePage) {
-        farmui::BuildStageGuideView(view_, s.farmStageAccessSystem.Get());
+        farmui::BuildStageGuideView(view_, s.farmStageAccessSystem.Get(),
+            FarmContestSeasonSystem::Next(hud.day,outcome.season));
     } else if (page_ == kContestPreviewPage) {
         farmui::BuildContestJudgeView(view_, FarmContestJudgeSystem::Evaluate(s.farmEconomySystem.GetContestReservation()));
     } else if (page_ == kContestEntryPage) {
-        farmui::BuildContestEntryView(view_, FarmContestEntrySystem::Evaluate(s.farmDateSystem.GetDay(),
-            s.farmEconomySystem.GetContestReservation()),
-            FarmContestSubmissionSystem::Evaluate(s.farmEconomySystem,s.farmDateSystem.GetDay()),
-            {Action::SubmitContest,s.farmEconomySystem.GetContestReservationId(),s.farmEconomySystem.GetInventoryGeneration()});
+        const auto desk=FarmContestSubmissionSystem::InspectDesk(s.farmEconomySystem,s.farmDateSystem.GetDay());
+        farmui::BuildContestEntryView(view_, desk.entry,
+            desk.entry.daysRemaining>0 ? FarmContestSubmissionStatus::NotContestDay :
+                FarmContestSubmissionSystem::Evaluate(s.farmEconomySystem,s.farmDateSystem.GetDay()),
+            {Action::SubmitContest,s.farmEconomySystem.GetContestReservationId(),s.farmEconomySystem.GetInventoryGeneration()},
+            desk.stage,{unlocked && !s.host.IsTimelineScrubbing() ? Action::ReserveContestHarvest : Action::None,
+                desk.recordId,s.farmEconomySystem.GetInventoryGeneration()});
     } else if (page_ == kContestResultsPage) {
         farmui::BuildContestResultsView(view_,s.farmEconomySystem.GetContestResults(),
             FarmContestSeasonSystem::Evaluate(s.farmDateSystem.GetDay(),s.farmEconomySystem.GetContestResults()),
@@ -511,16 +673,22 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
         state.pages = (std::max)(1, (state.records + state.kRows - 1) / state.kRows);
         state.page = harvestPage_ = std::clamp(harvestPage_, 0, state.pages - 1);
         for (int i = 0; i < state.kRows; ++i) {
-            if (const auto* record = economy.GetHarvestRecord(state.page * state.kRows + i))
+            if (const auto* record = economy.GetHarvestRecord(state.page * state.kRows + i)) {
+                const auto weight=FarmContestComparisonSystem::CompareHarvest(record,economy.GetContestResults(),
+                    s.farmProgressionSystem.StagePolicy().enabled,s.farmToolActionSystem.MaximumHarvestSize(record->quality.crop),
+                    hud.day,record->afterSubmission);
                 state.rows[state.rowCount++] = {record->quality, record->quantity, record->id, record->saleProtected,
-                    FarmEconomySystem::CanReserveForContest(*record), record->harvestedDay};
+                    FarmContestEntrySystem::CanNominate(hud.day,*record,s.farmEconomySystem.GetContestResults()),
+                    record->harvestedDay,weight && !weight->Remaining()};
+            }
         }
         farmui::BuildHarvestInventoryView(view_, state);
     } else if (page_ == kQualityCurrentPage || page_ == kQualityHarvestPage) {
         const auto quality = page_ == kQualityHarvestPage ? s.farmEconomySystem.GetLastHarvestQuality()
             : tile ? s.farmToolActionSystem.EvaluateHarvestQuality(*tile) : FarmCropQualityResult{};
         farmui::BuildQualityView(view_, quality, FarmCropQualitySystem::Analyze(quality),
-            hud.selectedTileIndex, page_ == kQualityHarvestPage);
+            hud.selectedTileIndex, page_ == kQualityHarvestPage,
+            page_ == kQualityHarvestPage ? LatestWeight(s) : std::nullopt);
     } else if (page_ == kSoilCarePage) {
         button(Label::Compost, Action::Compost, 0, unlocked && tile && FarmSoilSystem::CanCompost(*tile));
         button(Label::QualityOpen, Action::Quality);
@@ -601,6 +769,13 @@ void FarmRuntimeController::CommitScreenTransition(const FarmRuntimeContext& s) 
 }
 
 void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request request, bool allowTransition) {
+    if (request.action==Action::DismissFarmNews) {
+        if (open_ && !menuDetails_ && (page_==0 || page_==1) && pending_==Action::None &&
+            request.farmGeneration==s.farmGrid.GetGeneration() && !HasBlockingContestNotice() &&
+            !diseaseLessons_.Inspect(s.farmGrid).BlocksNews(s.farmProgressionSystem.PestsEnabled()))
+            progressLessons_.Dismiss(static_cast<farm::FarmProgressLessons::Note>(request.argument),request.farmGeneration);
+        return;
+    }
     if (mainGameOnly_ && (request.action == Action::ChangePlayMode || request.action == Action::ExhibitionOpen)) return;
     if (open_ && page_ == kExperiencePage && HandleExperienceRequest(s, request)) return;
     if (request.action == Action::TimeAdvance || request.action == Action::TimeCancel || request.action == Action::TimeFocus) {
@@ -646,12 +821,14 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
         command.farmGeneration = request.farmGeneration;
         command.farmTileIndex = request.argument;
         const bool changed = s.gamePlayEditorBridge.Execute(command);
+        if (changed && request.action==Action::RepellentPlace) progressLessons_.PlacedRepellent();
         status_ = changed ? Label::Success : Label::Failure;
         return;
     }
     if (request.action == Action::Development || request.action == Action::CropBook) {
         if (pending_ != Action::None || flow_.BlocksSimulation() || shop_.IsOpen()) return;
         open_ = true; page_ = request.action == Action::CropBook ? kCropBookPage : kDevelopmentPage;
+        if (request.action==Action::Development) progressLessons_.ReadDevelopment();
         status_ = Label::Ready; focusedItem_ = -1; return;
     }
     if (request.action == Action::ExpandFarm) {
@@ -695,12 +872,16 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
         exhibition_.Open(); focusedItem_ = -1; return;
     case Action::ContestReveal: contestPresentation_.Reveal(); focusedItem_ = -1; return;
     case Action::ContestTab:
-        if (contestPresentation_.SelectPage(request.argument)) focusedItem_ = -1;
+    case Action::ContestSizeTarget:
+        if (contestPresentation_.SelectPage(request.argument,request.action==Action::ContestSizeTarget)) focusedItem_ = -1;
         return;
     case Action::ContestExplanation: contestPresentation_.ToggleExplanation(); return;
     case Action::ContestOutcomeReveal: contestOutcome_.Reveal(); focusedItem_ = -1; return;
     case Action::ContestDetailClose:
         if (!contestPresentation_.Complete()) return;
+        if (contestPresentation_.GetFrame().returnToFarm && !contestOutcome_.GetFrame().season.finalized) {
+            contestPresentation_.Close(); open_=false; focusedItem_=-1; status_=Label::Ready; return;
+        }
         if (contestPresentation_.GetFrame().unsubmitted && !contestOutcome_.GetFrame().season.finalized) {
             (void)contestOutcome_.AcknowledgeMissed(contestPresentation_.GetFrame().comparison.day);
             contestPresentation_.Close(); open_=false; focusedItem_=-1; return;
@@ -735,14 +916,20 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
     case Action::ShopClose:
         if (!shop_.IsOpen()) return;
         if (allowTransition && DeferScreenTransition(s, request)) return;
-        shop_.Close(); return;
+        shop_.Close();
+        if (homeHint_.step==farm::home::Step::BuySeed || homeHint_.step==farm::home::Step::Sow)
+            GuideSeedForBed(s,homeHint_.tile,homeHint_.generation);
+        return;
     case Action::ShopConfirm: {
         if (s.farmProgressionSystem.IsCleared() || s.farmIrrigationPreviewSystem.IsActive()) { shop_.Close(); return; }
         const auto result = shop_.Confirm(s.farmEconomySystem);
         if (result.Succeeded()) {
             if (shop_.Selection() != shop_.kFungicideProduct) {
+                sowing_.Bought(result);
                 s.farmCropSelectionSystem.SetSelectedCrop(result.crop);
                 s.farmFeedbackSystem.ShowSeedPurchased(result.crop, result.purchasedCount, result.spentMoney);
+                if (homeHint_.step==farm::home::Step::BuySeed || homeHint_.step==farm::home::Step::Sow)
+                    GuideSeedForBed(s,homeHint_.tile,homeHint_.generation);
             }
             s.farmDocumentSystem.MarkDirty();
         }
@@ -752,10 +939,13 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
         if (open_ || shop_.IsOpen() || terrain_ || observation_ || pending_ != Action::None ||
             s.farmProgressionSystem.IsCleared() || s.host.IsTimelineScrubbing() || flow_.BlocksSimulation() ||
             s.farmIrrigationPreviewSystem.IsActive() || s.farmCropSelectionSystem.IsOpen() ||
-            s.farmGrid.GetSelectedIndex() != request.argument) return;
+            s.farmGrid.GetSelectedIndex() != request.argument ||
+            !diseaseLessons_.Current(s.farmGrid,request.farmGeneration,request.healthRevision)) return;
         if (FarmFungicideSystem::Apply(s.farmGrid,request.argument,s.farmEconomySystem)) {
+            diseaseLessons_.AppliedPrevention(s.farmGrid);
             s.farmToolActionSystem.ClearHistory();
             s.farmDocumentSystem.MarkDirty();
+            if (s.farmEconomySystem.GetFungicideCount()==0) fungicideTargetGeneration_=0;
         }
         return;
     case Action::OpenSeedShop:
@@ -764,7 +954,8 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
             s.farmCropSelectionSystem.IsOpen()) return;
         if (!s.farmSeedShopRenderer.IsReady()) { status_ = Label::Failure; return; }
         if (allowTransition && DeferScreenTransition(s, request)) return;
-        shop_.Open(s.farmCropSelectionSystem.GetSelectedCrop()); open_ = false; focusedItem_ = -1;
+        shop_.Open(homeHint_.step==farm::home::Step::BuySeed ? homeHint_.crop : s.farmCropSelectionSystem.GetSelectedCrop());
+        open_ = false; focusedItem_ = -1;
         return;
     case Action::ContestDayReview:
     case Action::ContestDayPrepare:
@@ -791,6 +982,26 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
         if (!flow_.BlocksSimulation() && !s.farmProgressionSystem.IsCleared()) EnterTerrain(s);
         return;
     case Action::TerrainExit: LeaveTerrain(s); return;
+    case Action::MoldFocus:
+    case Action::MoldStop: {
+        if (open_ || shop_.IsOpen() || observation_ || terrain_ || pending_!=Action::None ||
+            flow_.BlocksSimulation() || HasBlockingContestNotice() || s.farmProgressionSystem.IsCleared() ||
+            s.host.IsTimelineScrubbing() || s.farmIrrigationPreviewSystem.IsActive() || s.farmCropSelectionSystem.IsOpen() ||
+            !diseaseLessons_.Current(s.farmGrid,request.farmGeneration,request.healthRevision) ||
+            diseaseLessons_.Inspect(s.farmGrid).urgent!=request.argument || request.argument<0) return;
+        if (request.action==Action::MoldFocus) {
+            if (s.farmGrid.SetSelectedIndex(request.argument)) FrameFarm(s);
+        } else if (s.farmGrid.GetSelectedIndex()==request.argument) {
+            const auto* t=s.farmGrid.GetTile(request.argument);
+            if (!t || FarmGrowthSystem::AnalyzeWater(t,s.farmGrowthSystem.Evaluate(*t),
+                s.farmIrrigationSystem.GetWaterStatus(s.farmGrid,request.argument)).advice!=FarmWaterAdvice::CloseIntake) return;
+            editor::GamePlayEditorCommand command{};
+            command.type=editor::GamePlayEditorCommandType::SetFarmIrrigation;
+            command.farmGeneration=request.farmGeneration; command.farmTileIndex=request.argument; command.irrigationEnabled=false;
+            (void)s.gamePlayEditorBridge.Execute(command);
+        }
+        return;
+    }
     case Action::PestFocus:
     case Action::PestCure: {
         if (open_ || observation_ || terrain_ || flow_.BlocksSimulation() || HasBlockingContestNotice() ||
@@ -798,11 +1009,12 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
             s.host.IsTimelineScrubbing() || s.farmIrrigationPreviewSystem.IsActive() ||
             s.farmCropSelectionSystem.IsOpen()) return;
         const auto* tile = s.farmGrid.GetTile(request.argument);
-        if (!tile || !tile->pests.warningDay) return;
+        if (!tile || !tile->pests.warningDay || !diseaseLessons_.Current(s.farmGrid,request.farmGeneration,request.healthRevision)) return;
         if (request.action == Action::PestFocus) {
-            if (s.farmGrid.SetSelectedIndex(request.argument)) FrameFarm(s);
+            if (s.farmGrid.SetSelectedIndex(request.argument)) { diseaseLessons_.InspectedPest(s.farmGrid); FrameFarm(s); }
         } else if (request.argument == s.farmGrid.GetSelectedIndex() &&
             FarmPestSystem::Cure(s.farmGrid, request.argument, tile->pests.warningDay)) {
+            diseaseLessons_.Cured(s.farmGrid);
             s.farmToolActionSystem.ClearHistory();
             s.farmDocumentSystem.MarkDirty();
             if (s.pestVisual) (void)s.pestVisual->OnCured(s.farmGrid,request.argument,s.farmVisualSystem);
@@ -819,15 +1031,28 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
         // Revalidate on execution; the displayed evaluation is not mutation authority.
         const auto result = s.farmToolActionSystem.ApplyToolDetailed(s.farmGrid,
             s.farmToolSystem.GetCurrentTool(), s.farmCropSelectionSystem.GetSelectedCrop(), s.farmEconomySystem, s.farmDateSystem.GetDay());
+        sowing_.Sown(result,s.farmGrid);
+        if (result.Succeeded() && result.tool==FarmTool::Seed) canalLearning_.Watch(s.farmGrid,s.farmIrrigationSystem,result.tileIndex);
         if (result.Succeeded()) s.farmDocumentSystem.MarkDirty();
         s.host.RouteFarmToolFeedback(result);
         status_ = result.Succeeded() ? Label::Success : Label::Failure;
         return;
     }
+    case Action::LessonStart:
+        if (!OffersCanalLesson(s) || !FrameFarm(s,false,true)) return;
+        if (!lesson_.emplace().Begin()) { lesson_.reset(); return; }
+        entryGap_.reset(); focusedItem_=-1;
+        return;
     case Action::FlowContinue:
         if (flow_.GetPhase() == FarmPlayFlow::Phase::Briefing) {
-            const bool practicing = OffersCanalLesson(s) && FrameFarm(s,false,true) && lesson_.emplace().Begin();
-            if (!practicing) { lesson_.reset(); BeginFarmStart(s); }
+            if (s.farmProgressionSystem.IsFreeFarming() && s.farmDateSystem.GetDay()==1 &&
+                !s.farmDocumentSystem.HasError() && !s.farmIrrigationPreviewSystem.IsActive()) {
+                const int gap=farm::FarmCanalLessonSystem::FindLiveGap(s.farmGrid);
+                if (gap>=0 && FrameFarm(s,false,true) && s.farmGrid.SetSelectedIndex(gap)) {
+                    entryGap_=gap; gapMissed_=false; focusedItem_=-1; return;
+                }
+            }
+            BeginFarmStart(s);
         }
         else flow_.Continue();
         open_ = false; observation_ = false; pickingSlot_ = -1; focusedItem_ = -1;
@@ -938,7 +1163,12 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
             const bool expanded = s.gamePlayEditorBridge.Execute(command);
             pendingExpansion_ = {}; focusedItem_ = -1;
             status_ = expanded ? Label::DevelopmentDone : Label::DevelopmentChanged;
-            if (expanded) FrameFarm(s);
+            if (expanded) {
+                sowing_.AfterExpansion(s.farmGrid.GetGeneration());
+                diseaseLessons_.Expanded(s.farmGrid);
+                progressLessons_.Expanded(farm::FarmProgressLessons::Inspect(s.farmGrid,s.farmEconomySystem,s.farmDateSystem.GetDay()));
+                FrameFarm(s);
+            }
             return;
         }
         if (action == Action::SeasonRetry) {
@@ -1021,12 +1251,19 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
         saleReview_.Reset(); harvestDetails_=false;
         open_ = true; page_ = kHarvestInventoryPage; harvestPage_ = 0; focusedItem_ = -1; status_=Label::Ready; return;
     case Action::ContestPreview:
-        if (!open_ || (page_ != kHarvestDisplayPage && page_ != kHarvestInventoryPage && page_ != kContestPreviewPage && page_ != kContestEntryPage && page_ != kContestResultsPage)) return;
+        if (!open_) {
+            if (request.argument!=1 || !view_.shortGoal || flow_.BlocksSimulation() || terrain_ || observation_ ||
+                pending_!=Action::None || HasBlockingContestNotice() || !s.farmProgressionSystem.IsContestSeason()) return;
+            open_=true; page_=kContestEntryPage; focusedItem_=-1; status_=Label::Ready; return;
+        }
+        if (page_ == kStageGuidePage) {
+            if (request.argument!=1 || !FarmContestSeasonSystem::Next(s.farmDateSystem.GetDay(),contestOutcome_.GetFrame().season).day) return;
+        } else if (page_ != kHarvestDisplayPage && page_ != kHarvestInventoryPage && page_ != kContestPreviewPage && page_ != kContestEntryPage && page_ != kContestResultsPage) return;
         if (request.argument != 0 && request.argument != 1) return;
         if (page_ == kHarvestDisplayPage && allowTransition && DeferScreenTransition(s, request)) return;
         page_ = request.argument == 1 ? kContestEntryPage : kContestPreviewPage; focusedItem_ = -1; return;
     case Action::ContestResults:
-        if(!open_ || page_!=kContestEntryPage) return;
+        if(!open_ || (page_!=kContestEntryPage && (page_!=kStageGuidePage || !s.farmProgressionSystem.IsContestSeason()) && (page_!=kHarvestInventoryPage || harvestDetails_))) return;
         page_=kContestResultsPage; focusedItem_=-1; return;
     case Action::SubmitContest:
         if(!open_ || page_!=kContestEntryPage || pending_!=Action::None ||
@@ -1043,12 +1280,20 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
         command.type = C::SetHarvestProtection; command.farmGeneration = s.farmGrid.GetGeneration();
         command.harvestRecordId = request.argument; command.inventoryGeneration = request.inventoryGeneration;
         command.harvestProtected = request.action == Action::ProtectHarvest;
-        status_ = s.gamePlayEditorBridge.Execute(command) ? Label::ProtectionCommitted : Label::Failure;
+        const bool ok=s.gamePlayEditorBridge.Execute(command);
+        status_ = !ok ? Label::Failure : page_==kHarvestInventoryPage && !harvestDetails_ ?
+            Label::Ready : Label::ProtectionCommitted;
         return;
     }
     case Action::ReserveContestHarvest:
     case Action::CancelContestReservation: {
-        if (!open_ || (page_ != kHarvestInventoryPage && page_ != kHarvestDisplayPage)) return;
+        if (!open_) return;
+        if (page_ == kContestEntryPage) {
+            const auto desk=FarmContestSubmissionSystem::InspectDesk(s.farmEconomySystem,s.farmDateSystem.GetDay());
+            if (request.action!=Action::ReserveContestHarvest || pending_!=Action::None ||
+                s.farmProgressionSystem.IsCleared() || desk.stage!=FarmContestSubmissionSystem::EntryStage::Held ||
+                desk.recordId!=request.argument) return;
+        } else if (page_ != kHarvestInventoryPage && page_ != kHarvestDisplayPage) return;
         editor::GamePlayEditorCommand command{};
         command.type = request.action == Action::ReserveContestHarvest ? C::ReserveContestHarvest : C::CancelContestReservation;
         command.farmGeneration = s.farmGrid.GetGeneration();
@@ -1086,7 +1331,25 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
     }
     default: break;
     }
-    if (request.action == Action::Confirm) { success = dispatch(C::ConfirmFarmIrrigationPreview); if (success) brush_ = 0; }
+    if (request.action == Action::Confirm) {
+        const auto& preview=s.farmIrrigationPreviewSystem;
+        const auto& changed=preview.GetChangedTileIndices();
+        const int last=changed.empty() ? preview.GetTileIndex() : changed.back();
+        using Op=farm::FarmIrrigationPreviewOperation;
+        const bool build=preview.GetOperation()==Op::PlaceCanalPath || preview.GetOperation()==Op::ToggleCanal;
+        const int bed=preview.Forecast().NewlyConnectedCrop(s.farmGrid);
+        success=dispatch(C::ConfirmFarmIrrigationPreview);
+        if (success) {
+            brush_=0;
+            const auto* t=s.farmGrid.GetTile(last);
+            if (terrainLesson_ && (build || bed>=0)) {
+                terrainLessonCommitted_=true;
+                homeHint_={};
+            }
+            if (bed>=0) canalLearning_.Watch(s.farmGrid,s.farmIrrigationSystem,bed);
+            else if (build && t && t->feature==farm::FarmTileFeature::Canal) canalLearning_.Watch(s.farmGrid,s.farmIrrigationSystem,last);
+        }
+    }
     else if (request.action == Action::Stop) {
         success = s.farmGrowthComparisonSystem.Stop();
         PauseOnComparisonEnd(success);
@@ -1116,7 +1379,7 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
         case Action::Tool: {
             constexpr FarmTool tools[] = {FarmTool::Hoe, FarmTool::Water, FarmTool::Seed, FarmTool::Harvest};
             if (request.argument < 0 || request.argument >= 4) break;
-            s.farmToolSystem.SetTool(tools[request.argument]); open_ = false; success = true; break;
+            s.farmToolSystem.SetTool(tools[request.argument]); sowing_.ChooseTool(tools[request.argument]); open_ = false; success = true; break;
         }
         case Action::Crop: {
             if (request.argument < 0 || request.argument >= farm::kFarmCropTypeCount ||
@@ -1124,16 +1387,18 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
             const auto previous = s.farmCropSelectionSystem.GetSelectedCrop();
             success = s.farmCropSelectionSystem.SetSelectedCrop(farm::CropTypeFromSlot(request.argument));
             if (success && previous != s.farmCropSelectionSystem.GetSelectedCrop()) s.farmDocumentSystem.MarkDirty();
-            if (success && !open_) s.farmToolSystem.SetTool(FarmTool::Seed);
+            if (success && !open_) { s.farmToolSystem.SetTool(FarmTool::Seed); sowing_.ChooseTool(FarmTool::Seed); }
             s.farmFeedbackSystem.ShowCropSelected(s.farmCropSelectionSystem.GetSelectedCrop()); break;
         }
         case Action::Buy:
         case Action::BuyAndReturn: {
             const auto result = s.farmEconomySystem.BuySeed(s.farmCropSelectionSystem.GetSelectedCrop());
             success = result.Succeeded();
+            sowing_.Bought(result);
             if (success) { s.farmDocumentSystem.MarkDirty(); s.farmFeedbackSystem.ShowSeedPurchased(result.crop, result.purchasedCount, result.spentMoney); }
             else s.farmFeedbackSystem.ShowInsufficientMoney();
             if (success && request.action == Action::BuyAndReturn) {
+                sowing_.ForgetChoices();
                 s.farmToolSystem.SetTool(FarmTool::Seed); open_ = false;
             }
             break;
@@ -1149,7 +1414,7 @@ void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request
         case Action::Source: success = dispatch(C::BeginFarmWaterSourcePreview); break;
         case Action::Path: success = dispatch(C::BeginFarmCanalPathPreview); if (success) brush_ = 1; break;
         case Action::RemovePath: success = dispatch(C::BeginFarmCanalRemovalPathPreview); if (success) brush_ = 2; break;
-        case Action::Undo: success = dispatch(C::UndoFarmEdit); break;
+        case Action::Undo: success = dispatch(C::UndoFarmEdit); if (success) terrainLessonCommitted_=false; break;
         case Action::Redo: success = dispatch(C::RedoFarmEdit); break;
         case Action::PinA: case Action::PinB:
             success = s.farmGrowthComparisonSystem.Pin(s.farmGrid, request.action == Action::PinA ? 0 : 1, s.farmGrid.GetSelectedIndex());
@@ -1262,7 +1527,7 @@ bool FarmRuntimeController::FrameFarm(const FarmRuntimeContext& s, bool followPl
 }
 
 bool FarmRuntimeController::AllowsFieldHover(const FarmRuntimeContext& s) const {
-    return !walk_.Active() && ready_ && s.host.IsViewportFocused() && s.host.IsViewportHovered() && !open_ && !observation_ &&
+    return !HasBlockingHomeHint() && !walk_.Active() && ready_ && s.host.IsViewportFocused() && s.host.IsViewportHovered() && !open_ && !observation_ &&
         !frameCaptured_ && !flow_.BlocksSimulation() && !s.farmProgressionSystem.IsCleared() &&
         !s.farmIrrigationPreviewSystem.IsActive() && !s.farmCropSelectionSystem.IsOpen() && !view_.Covers(pointer_);
 }
@@ -1291,6 +1556,7 @@ void FarmRuntimeController::EnterObservation(const FarmRuntimeContext& s) {
 
 void FarmRuntimeController::EnterTerrain(const FarmRuntimeContext& s) {
     const bool entering = !terrain_;
+    if (entering && UsesWaterRouteHint()) terrainLesson_=true;
     if (observation_) {
         observation_ = false; pickingSlot_ = -1; paused_ = pauseBeforeObservation_;
     }
@@ -1303,6 +1569,7 @@ void FarmRuntimeController::LeaveTerrain(const FarmRuntimeContext& s) {
     // Uncommitted edits are discarded; the player's explicit pause setting is unchanged.
     s.farmIrrigationPreviewSystem.Cancel(); brush_ = 0;
     terrain_ = false;
+    terrainLesson_ = terrainLessonCommitted_ = false;
     if (!s.host.IsFollowingPlayer()) FrameFarm(s);
 }
 
@@ -1391,11 +1658,13 @@ bool FarmRuntimeController::UpdateFieldClick(const FarmRuntimeContext& s, const 
     if (s.farmProgressionSystem.IsCleared()) return false;
     // Equipment may change during a press; only a release on the original tile works the soil.
     const bool keySelected = FarmInputSystem::SelectToolFromKeys(input, {}, s.farmToolSystem);
+    if (keySelected) sowing_.ChooseTool(s.farmToolSystem.GetCurrentTool());
     if (!keySelected && click && hit >= 0 && candidate.action != Action::None) Execute(s, candidate);
     const int commit = press.Sample(hit, s.farmGrid.GetGeneration(), click,
         input.PushMouseButton(InputMouseButton::Left), input.ReleaseMouseButton(InputMouseButton::Left));
     fieldPress_ = press;
     if (commit >= 0 && s.farmGrid.SetSelectedIndex(commit)) {
+        sowing_.ChooseTile(commit);
         Execute(s, {Action::ApplyTool});
     }
     if (commit >= 0 || keySelected || candidate.action != Action::None)
@@ -1415,7 +1684,7 @@ void FarmRuntimeController::UpdateToolWheel(const FarmRuntimeContext& s, const I
         s.farmProgressionSystem.IsCleared() || s.farmCropSelectionSystem.IsOpen() ||
         input.TriggerMouseButton(InputMouseButton::Left) || input.PushMouseButton(InputMouseButton::Left) ||
         input.ReleaseMouseButton(InputMouseButton::Left)) return;
-    const bool onHotbar = view_.hotbarVisible && farmui::HUDLayout::tools.Contains(pointer_);
+    const bool onHotbar = view_.hotbarVisible && farmui::HUDLayout::ToolTray(view_.fungicideSlot).Contains(pointer_);
     if (!onHotbar && view_.Covers(pointer_)) return;
     fieldWheel_ = previous;
     const int steps = fieldWheel_.Sample(delta);
@@ -1426,7 +1695,7 @@ void FarmRuntimeController::UpdateToolWheel(const FarmRuntimeContext& s, const I
         const int current = farm::ToCropSlot(s.farmCropSelectionSystem.GetSelectedCrop());
         const int next = farmui::ScrollSeed(current, steps);
         if (next != current) Execute(s, {Action::Crop, next});
-    } else s.farmToolSystem.CycleTools(steps);
+    } else { s.farmToolSystem.CycleTools(steps); sowing_.ChooseTool(s.farmToolSystem.GetCurrentTool()); }
     wheelNotice_.Record(route, beforeWheel, CurrentWheelSlot(s, route), farm::FieldWheelNotice::Clock::now());
 }
 
@@ -1444,6 +1713,7 @@ bool FarmRuntimeController::Update(const FarmRuntimeContext& s, const Input& inp
     if (!ready_) return false;
     if (exhibition_.Active()) { hotbarSlot_ = -1; return UpdateExhibition(s, input); }
     if (!s.host.IsViewportFocused()) {
+        fungicideTargetGeneration_=0;
         carrotPull_.Cancel();
         fpsFrame_.gripping=false;
         fpsWaitRelease_=true;
@@ -1456,23 +1726,38 @@ bool FarmRuntimeController::Update(const FarmRuntimeContext& s, const Input& inp
         frameCaptured_ = true; return true;
     }
     const bool insideViewport = s.host.ConvertMouseToVirtualScreen(input.GetMousePosition(), pointer_);
+    if (lesson_ || homeHint_.tile>=0 || flow_.GetPhase()==FarmPlayFlow::Phase::Briefing ||
+        (!open_ && !shop_.IsOpen() && flow_.GetPhase()==FarmPlayFlow::Phase::Playing))
+        ObserveLessonDevice(input,insideViewport);
     if (fpsEdition_ && UpdateFirstPerson(s,input)) return true;
     if (UpdateMenuAudio(s, input)) { hotbarSlot_ = -1; return true; }
     UpdateContestScreen();
     BuildView(s);
     const bool click = input.TriggerMouseButton(InputMouseButton::Left);
-    if (UpdateWalk(s,input,insideViewport,click)) return true;
-    if (UpdateControlGuide(s,input,insideViewport)) return true;
+    if (HasBlockingHomeHint() && UpdateHomeHint(s,input,click && insideViewport)) return true;
+    if (UpdateWalk(s,input,insideViewport,click)) { fungicideTargetGeneration_=0; return true; }
+    if (UpdateControlGuide(s,input,insideViewport)) { fungicideTargetGeneration_=0; return true; }
     if (UpdateLiveGap(s,input,click)) return true;
     if (view_.hotbarVisible && input.TriggerKey(InputKey::Tab)) {
+        fungicideTargetGeneration_=0;
         Execute(s,{Action::FieldDetails}); BuildView(s); frameCaptured_=true; return true;
     }
     pointerTriggered_ = click || input.TriggerMouseButton(InputMouseButton::Right);
     const auto hit = view_.Hit(pointer_);
+    if (UsesWaterRouteHint() && view_.hotbarVisible && view_.ShowsWaterRouteHint()) {
+        const auto* fw=Framework::GetInstance();
+        const auto* clock=fw ? fw->GetFrameClock() : nullptr;
+        if (clock) {
+            const float dt=clock->GetRealDeltaSeconds();
+            if (std::isfinite(dt) && dt>0.f)
+                waterRouteHintSeconds_=(std::min)(farmui::kWaterOutlineAfter,waterRouteHintSeconds_+dt);
+        }
+    }
+    if (UpdateFungicideTarget(s,input,hit.action,click,insideViewport)) return true;
     if (UpdateRightTap(s, input, right, insideViewport)) { fieldInputConsumed_ = true; return true; }
     const auto candidate = click && hotbarSlot_ >= 0 ? farmui::FocusedHotbarRequest(view_) : farmui::Request{};
     if (UpdateHotbarFocus(s, input, previousWheel, insideViewport)) { fieldInputConsumed_ = true; return true; }
-    if (lesson_) return UpdateCanalLesson(s,input,click,hit.action);
+    if (lesson_) return UpdateCanalLesson(s,input,insideViewport,click && insideViewport,hit.action,previousWheel);
     if (contestPresentation_.Active()) {
         const auto* framework = Framework::GetInstance();
         const auto* clock = framework ? framework->GetFrameClock() : nullptr;
@@ -1564,7 +1849,11 @@ bool FarmRuntimeController::Update(const FarmRuntimeContext& s, const Input& inp
             else if (input.TriggerKey(InputKey::ArrowRight) || input.TriggerGamepadButton(InputGamepadButton::DPadRight)) shop_.Select((shop_.Selection() + 1) % FarmSeedShopSystem::kProductCount);
             if (input.TriggerKey(InputKey::ArrowUp) || input.TriggerGamepadButton(InputGamepadButton::DPadUp)) shop_.ChangeQuantity(1);
             else if (input.TriggerKey(InputKey::ArrowDown) || input.TriggerGamepadButton(InputGamepadButton::DPadDown)) shop_.ChangeQuantity(-1);
-            if (input.TriggerKey(InputKey::Enter) || input.TriggerGamepadButton(InputGamepadButton::A)) Execute(s, {shop_.GetPhase() == FarmSeedShopSystem::Phase::Confirming ? Action::ShopConfirm : Action::ShopReview});
+            if (input.TriggerKey(InputKey::Enter) || input.TriggerGamepadButton(InputGamepadButton::A)) {
+                const bool paid=homeHint_.step==farm::home::Step::Sow && shop_.GetNotice()==FarmSeedShopSystem::Notice::Purchased;
+                Execute(s,{shop_.GetPhase()==FarmSeedShopSystem::Phase::Confirming ? Action::ShopConfirm :
+                    paid ? Action::ShopClose : Action::ShopReview});
+            }
         }
         BuildView(s); frameCaptured_ = true; return true;
     }
@@ -1635,7 +1924,8 @@ bool FarmRuntimeController::Update(const FarmRuntimeContext& s, const Input& inp
         if (input.TriggerKey(InputKey::K)) {
             for (std::size_t i = 0; i < view_.count; ++i) {
                 const auto request = view_.items[i].request;
-                if (request.action != Action::PestFocus && request.action != Action::PestCure) continue;
+                if (request.action != Action::PestFocus && request.action != Action::PestCure &&
+                    request.action != Action::MoldFocus && request.action != Action::MoldStop) continue;
                 Execute(s, request);
                 BuildView(s);
                 frameCaptured_ = true;
@@ -1650,6 +1940,15 @@ bool FarmRuntimeController::Update(const FarmRuntimeContext& s, const Input& inp
         if (action != Action::None) { Execute(s, {action}); BuildView(s); frameCaptured_ = true; return true; }
     }
     if (s.farmTimeAdvance.Read().status.active) return true;
+    const bool sellAll = input.TriggerKey(InputKey::F);
+    if ((sellAll || input.TriggerKey(InputKey::V)) && !s.host.IsTimelineScrubbing() &&
+        !s.farmProgressionSystem.IsCleared() && !s.farmCropSelectionSystem.IsOpen()) {
+        Execute(s, {sellAll ? Action::SellAll : Action::Sell});
+        Execute(s, {Action::SaleReview});
+        BuildView(s);
+        frameCaptured_ = true;
+        return true;
+    }
     if (UpdatePondHoe(s,input,pondStroke,insideViewport,click)) return true;
     if (UpdateFieldClick(s, input, press, click, candidate)) return true;
     UpdateToolWheel(s, input, previousWheel, insideViewport);
@@ -1663,10 +1962,9 @@ bool FarmRuntimeController::Update(const FarmRuntimeContext& s, const Input& inp
         const auto result = s.farmInputSystem.Update(input, context, s.farmGrid, s.farmToolSystem,
             s.farmCropSelectionSystem.GetSelectedCrop(), s.farmEconomySystem, s.farmToolActionSystem);
         if (result.contentChanged) s.farmDocumentSystem.MarkDirty();
+        ObserveFieldInput(s.farmGrid,s.farmIrrigationSystem,s.farmToolSystem.GetCurrentTool(),result);
         s.host.RouteFarmToolFeedback(result.toolAction);
         if (result.buySeedRequested) Execute(s, {Action::Buy});
-        if (result.sellSelectedRequested) Execute(s, {Action::Sell});
-        else if (result.sellRequested) Execute(s, {Action::SellAll});
         BuildView(s);
         return true;
     }

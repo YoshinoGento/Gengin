@@ -15,7 +15,8 @@ inline void BuildExhibitionView(View& view, const FarmExhibitionSystem& system) 
                 back.label = system.ClearGallery() ? Label::ClearGalleryHome : Label::ExhibitionHome;
                 back.request = {Action::ExhibitionHome};
             }
-            view.Add(Label::ExhibitionAgain, {48,654,300,46}, {Action::ExhibitionWatch});
+            // Keep the footer available for commentary and previous-entry comparisons.
+            view.Add(Label::ExhibitionAgain, {630,100,300,46}, {Action::ExhibitionWatch});
         }
         return;
     }

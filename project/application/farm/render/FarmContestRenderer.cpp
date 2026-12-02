@@ -60,7 +60,8 @@ InitializationTask FarmContestRenderer::InitializeIncrementally(Object3dCommon* 
         if (i<PartCount) {
             auto& object=ceremony_[i]; object.Initialize(common); object.SetModel(mesh);
             object.SetTexture(i==Review ? review : i==Sign ? signs_[0] : i==NameFace ? cropNames_[0] : palette);
-            object.SetEnableLighting(i!=Glints); object.SetCullMode(0);
+            // Keep the printed review legible under the verdict board's shadow.
+            object.SetEnableLighting(i!=Glints && i!=Review); object.SetCullMode(0);
             object.SetOutdoorAmbient({.82f,.90f,1.f,1.f});
             object.SetShininess(i==Water ? 96.f : 32.f);
             object.SetSurfaceDetail({i==Water ? .22f : .025f,0,0,0});
@@ -122,10 +123,12 @@ void FarmContestRenderer::DrawComparison(const FarmContestPresentationSystem::Fr
     };
     draw(stage_[0],{0,0,4},{18,11,.1f},{.075f,.09f,.10f,1});
     if (frame.page == FarmContestPresentationSystem::Page::Quality) return;
-    const float largest = (std::max)({1.0f, comparison.quality.harvestSize.multiplier, comparison.referenceSize});
+    const float right = frame.ShowsPreviousSize() ? comparison.previousSize->multiplier : comparison.referenceSize;
+    const float largest = (std::max)({1.0f, comparison.quality.harvestSize.multiplier, right});
     for (int side=0; side<2; ++side) {
-        if (side==1 && (frame.page != FarmContestPresentationSystem::Page::Size || !comparison.referenceAvailable)) continue;
-        const float multiplier = side==0 ? comparison.quality.harvestSize.multiplier : comparison.referenceSize;
+        if (side==1 && (frame.page != FarmContestPresentationSystem::Page::Size ||
+            (!frame.ShowsPreviousSize() && !comparison.referenceAvailable))) continue;
+        const float multiplier = side==0 ? comparison.quality.harvestSize.multiplier : right;
         const auto pose = FarmContestStageLayout::Specimen(comparison.quality.crop,multiplier,largest,side,frame.page);
         draw(stage_[side+1],{pose.position.x,pose.position.y-.12f,0},{1.35f,.09f,.65f},side==0 ?
             Vector4{.55f,.42f,.19f,1} : Vector4{.19f,.44f,.46f,1});
@@ -188,7 +191,8 @@ void FarmContestRenderer::PrepareCeremony(const FarmContestPresentationSystem::F
             draw(ceremony_[Award],position,{1,1,1},{},{1,1,1,award});
         } else {
             visible_[Review]=true;
-            draw(ceremony_[Review],{-1.14f,.60f+(1-award)*.40f,-1.23f},{1,1,1},{-.12f,0,0},{1,1,1,award});
+            draw(ceremony_[Review],FarmContestStageLayout::PaperPosition(award),FarmContestStageLayout::kPaperScale,
+                {FarmContestStageLayout::kPaperTilt,0,0},{1,1,1,award});
         }
     }
 }

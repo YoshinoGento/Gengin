@@ -194,7 +194,7 @@ void ConfigureIcon(Sprite& sprite, farmui::HUDIcon icon, Rect bounds) {
     ConfigurePanel(sprite, bounds, {1, 1, 1, 1});
 }
 void ConfigureSurface(Sprite& sprite,Rect bounds,fieldsign::Region uv) {
-    sprite.SetTextureRect({uv.x,uv.y},{uv.w,uv.h});
+    sprite.SetTextureRect({uv.x,uv.y},{uv.w,uv.h},fieldsign::Border(uv));
     ConfigurePanel(sprite,bounds,fieldsign::kWhite);
 }
 void SetLocalizedTexture(Sprite& sprite, Texture2DHandle handle, Rect bounds, float maximumScale = 0.8f) {

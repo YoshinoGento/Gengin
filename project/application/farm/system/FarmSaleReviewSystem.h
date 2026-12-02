@@ -1,5 +1,6 @@
 #pragma once
 #include "farm/system/FarmEconomySystem.h"
+#include "farm/system/FarmContestEntrySystem.h"
 
 // Owns sale confirmation, not pricing. Economy remains the mutation authority.
 class FarmSaleReviewSystem final {
@@ -19,6 +20,24 @@ public:
     }
     [[nodiscard]] farm::CropType Selected() const noexcept { return selected_; }
     [[nodiscard]] bool Confirming() const noexcept { return confirming_; }
+    struct ContestHold { int id=0; bool held=false; int choices=0; };
+    [[nodiscard]] ContestHold InspectHold(const FarmEconomySystem& economy, int day) const noexcept {
+        ContestHold best{};
+        int score=-1;
+        for (std::size_t i=0;i<economy.GetHarvestRecordCount();++i) {
+            const auto* row=economy.GetHarvestRecord(i);
+            if (!row) continue;
+            auto candidate=*row;
+            candidate.saleProtected=true; // Check eligibility after protection, without modifying the real record.
+            if (!FarmContestEntrySystem::CanNominate(day,candidate,economy.GetContestResults())) continue;
+            if (row->saleProtected) return {row->id,true};
+            if (selected_==farm::CropType::None || row->quality.crop==selected_) {
+                ++best.choices;
+                if (row->quality.score>score) { score=row->quality.score; best.id=row->id; }
+            }
+        }
+        return best;
+    }
     [[nodiscard]] Notice GetNotice() const noexcept { return notice_; }
     [[nodiscard]] Quote Current(const FarmEconomySystem& economy) const noexcept {
         const auto preview=economy.PreviewSale(selected_);

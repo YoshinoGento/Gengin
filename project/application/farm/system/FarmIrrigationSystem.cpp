@@ -26,7 +26,7 @@ void FarmIrrigationSystem::Initialize(const FarmRules& rules,SoilIntake intake,C
     intake_=intake;
 	lastStep_ = {};
 	lastTileFlows_.clear();
-	measuredTiles_.clear();
+	measuredTopology_ = 0;
 	measuredGrid_ = nullptr;
 	const FarmRules defaults{};
 	auto rate = [](float value, float fallback) {
@@ -303,16 +303,8 @@ FarmWaterStatus FarmIrrigationSystem::GetWaterStatus(const FarmGrid& grid, int t
 
 bool FarmIrrigationSystem::MeasurementMatches(const FarmGrid& grid) const noexcept
 {
-	if (!lastStep_.valid || measuredGrid_ != &grid || measuredGeneration_ != grid.GetGeneration() ||
-		measuredTiles_.size() != static_cast<std::size_t>(grid.GetTileCount())) { return false; }
-	for (int i = 0; i < grid.GetTileCount(); ++i) {
-		const auto* tile = grid.GetTile(i);
-		const auto& identity = measuredTiles_[i];
-		if (!tile || tile->heightLevel != identity.height || tile->feature != identity.feature ||
-			tile->state != identity.state || tile->crop != identity.crop ||
-			tile->irrigationEnabled != identity.irrigationEnabled || tile->retainsPondBank != identity.retainsPondBank) { return false; }
-	}
-	return true;
+	return lastStep_.valid && measuredGrid_==&grid && measuredGeneration_==grid.GetGeneration() &&
+		measuredTopology_==grid.GetIrrigationRevision() && lastTileFlows_.size()==static_cast<std::size_t>(grid.GetTileCount());
 }
 
 FarmIrrigationStepSummary FarmIrrigationSystem::GetLastStep(const FarmGrid& grid) const noexcept
@@ -374,7 +366,6 @@ bool FarmIrrigationSystem::UpdateWater(FarmGrid& grid, float deltaTime, float ti
 		flow={};
 		flow.firstInflowRevision=receipt;
 	}
-	measuredTiles_.resize(size);
 	measuredGrid_ = &grid;
 	measuredGeneration_ = grid.GetGeneration();
 	lastStep_.simulatedSeconds = dt;
@@ -398,7 +389,6 @@ bool FarmIrrigationSystem::UpdateWater(FarmGrid& grid, float deltaTime, float ti
 			lastStep_.rainDelivered += lastTileFlows_[i].rainReceived;
 			changed |= tile.moisture != previous;
 		}
-		measuredTiles_[i] = { tile.heightLevel, tile.feature, tile.state, tile.crop, tile.irrigationEnabled, tile.retainsPondBank };
 		measurable &= std::isfinite(oldWater) && oldWater >= 0.0f && oldWater <= 1.0f &&
 			std::isfinite(tile.moisture) && tile.moisture >= 0.0f && tile.moisture <= 1.0f &&
 			IsValidFarmTileFeature(tile.feature) &&
@@ -484,6 +474,7 @@ bool FarmIrrigationSystem::UpdateWater(FarmGrid& grid, float deltaTime, float ti
 	lastStep_.balanceError = lastStep_.stockBefore + lastStep_.sourceRefill -
 		lastStep_.soilDelivered - lastStep_.stockAfter;
 	lastStep_.valid = measurable;
+	measuredTopology_ = grid.GetIrrigationRevision();
 	if (measurable) ++measurementRevision_;
 	return changed;
 }

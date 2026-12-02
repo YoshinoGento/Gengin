@@ -6,11 +6,52 @@ enum class FarmContestSubmissionStatus { Ready, NotContestDay, AlreadySubmitted,
 
 class FarmContestSubmissionSystem {
 public:
+    enum class EntryStage { None, Held, Nominated, Submitted };
+    struct Desk {
+        EntryStage stage = EntryStage::None;
+        FarmContestEntryResult entry{};
+        int recordId = 0;
+        int previousFiledDay = 0;
+    };
+    [[nodiscard]] static Desk InspectDesk(const FarmEconomySystem& economy, int day) noexcept {
+        const auto* reserved = economy.GetContestReservation();
+        Desk desk{EntryStage::None,FarmContestEntrySystem::Evaluate(day,reserved)};
+        // On filing day the desk can already hold a later harvest for the next event.
+        if (!reserved) for (std::size_t i=0;i<economy.GetHarvestRecordCount();++i) {
+            const auto* row=economy.GetHarvestRecord(i);
+            if (row && row->saleProtected && row->afterSubmission && row->harvestedDay==day) {
+                desk.entry=FarmContestEntrySystem::Evaluate(day,row); break;
+            }
+        }
+        for (const auto& result : economy.GetContestResults()) {
+            if (result.contestDay<=0 || result.contestDay>day) continue;
+            if (result.contestDay!=desk.entry.contestDay)
+                desk.previousFiledDay=(std::max)(desk.previousFiledDay,result.contestDay);
+            if (result.contestDay != desk.entry.contestDay) continue;
+            desk.stage=EntryStage::Submitted;
+            desk.entry.crop=result.harvest.quality.crop;
+            desk.entry.harvestedDay=result.harvest.harvestedDay;
+            desk.entry.size=result.harvest.quality.harvestSize;
+            return desk;
+        }
+        if (!desk.entry.HasContest()) return desk;
+        if (reserved && desk.entry.issue==FarmContestEntryIssue::Eligible)
+            return {EntryStage::Nominated,desk.entry,reserved->id,desk.previousFiledDay};
+        for (std::size_t i=0;i<economy.GetHarvestRecordCount();++i) {
+            const auto* row=economy.GetHarvestRecord(i);
+            if (!row || !row->saleProtected) continue;
+            auto entry=FarmContestEntrySystem::Evaluate(day,row);
+            if (entry.contestDay==desk.entry.contestDay && entry.issue==FarmContestEntryIssue::Eligible)
+                return {EntryStage::Held,entry,row->id,desk.previousFiledDay};
+        }
+        return desk;
+    }
     [[nodiscard]] static FarmContestSubmissionStatus Evaluate(const FarmEconomySystem& economy, int day) noexcept {
         const int slot = Slot(day);
         if (slot < 0) return FarmContestSubmissionStatus::NotContestDay;
         if (economy.GetContestResults()[slot].contestDay != 0) return FarmContestSubmissionStatus::AlreadySubmitted;
-        return FarmContestEntrySystem::Evaluate(day, economy.GetContestReservation()).issue == FarmContestEntryIssue::Eligible
+        const auto entry=FarmContestEntrySystem::Evaluate(day,economy.GetContestReservation());
+        return entry.contestDay==day && entry.issue == FarmContestEntryIssue::Eligible
             ? FarmContestSubmissionStatus::Ready : FarmContestSubmissionStatus::Ineligible;
     }
 

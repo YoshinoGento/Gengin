@@ -27,7 +27,11 @@ void Layout(const FarmExhibitionSystem& system) {
         for (std::size_t j=i+1; j<view.count; ++j) {
             if(item.opacity==0 || view.items[j].opacity==0) continue;
             const auto& b=view.items[j].rect;
-            Check(r.x+r.width<=b.x || b.x+b.width<=r.x || r.y+r.height<=b.y || b.y+b.height<=r.y, "no overlapping labels");
+            if (!(r.x+r.width<=b.x || b.x+b.width<=r.x || r.y+r.height<=b.y || b.y+b.height<=r.y)) {
+                std::cerr<<"phase "<<int(system.GetPhase())<<" label "<<int(item.label)<<" at "<<r.x<<','<<r.y
+                    <<" versus "<<int(view.items[j].label)<<" at "<<b.x<<','<<b.y<<'\n';
+                Check(false,"no overlapping labels");
+            }
         }
     }
 }

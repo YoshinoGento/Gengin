@@ -1,0 +1,15 @@
+farm_exhibition_test.cpp
+FarmExhibitionSystem.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmEconomySystem.cpp
+FarmCropQualitySystem.cpp
+FarmProgressionSystem.cpp
+FarmDocumentSystem.cpp
+FarmCropSelectionSystem.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+JsonFile::Load failed. Parse error in generated/codex_checks/exhibition_test\enabled.json: [json.exception.parse_error.101] parse error at line 1, column 1: syntax error while parsing value - invalid literal; last read: 'i'
+JsonFile::Load failed. Parse error in generated/codex_checks/exhibition_test\enabled.json: [json.exception.parse_error.101] parse error at line 1, column 1: syntax error while parsing value - invalid literal; last read: 'i'
+PASS exhibition: 27635 layouts, three genuine cases, replay/skip/cues, isolation and malformed data

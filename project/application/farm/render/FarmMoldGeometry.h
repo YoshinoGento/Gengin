@@ -16,6 +16,31 @@ inline constexpr std::array<Lobe,7> kMat{{
 inline constexpr std::size_t kFanVertices = kRim.size()*3;
 inline constexpr std::size_t kVertexCount = FarmMoldFrame::kBeds*(kMat.size()+kPuffs)*kFanVertices;
 
+inline constexpr std::array<Vector2,8> kShieldEdge{{{0,1},{.84f,.70f},{.76f,-.24f},{.46f,-.69f},
+                                                    {0,-1},{-.46f,-.69f},{-.76f,-.24f},{-.84f,.70f}}};
+inline constexpr std::size_t kShieldVertices=2*kShieldEdge.size()*3+6;
+static_assert(kShieldVertices<=kMat.size()*kFanVertices);
+inline void Shield(std::span<Vertex> out, const FarmMoldFrame::Bed& b, Vector3 right, Vector3 up) noexcept {
+    // A camera-facing sign to the right of the plant, away from the moisture dial.
+    const auto point=[&](float x,float y) {
+        const float dx=(.52f+.25f*x)*b.unit, dy=.25f*y*b.unit;
+        return Vector3{b.root.x+right.x*dx+up.x*dy,b.root.y+.55f*b.unit+right.y*dx+up.y*dy,
+            b.root.z+right.z*dx+up.z*dy};
+    };
+    std::size_t n=0;
+    const auto face=[&](float factor,Vector4 ink) {
+        for (std::size_t i=0;i<kShieldEdge.size();++i) {
+            const auto a=kShieldEdge[i], c=kShieldEdge[(i+1)%kShieldEdge.size()];
+            out[n++]={point(0,0),ink}; out[n++]={point(a.x*factor,a.y*factor),ink};
+            out[n++]={point(c.x*factor,c.y*factor),ink};
+        }
+    };
+    face(1.f,{1.f,.97f,.76f,1}); face(.77f,{.025f,.24f,.20f,1});
+    constexpr Vector4 leaf{.91f,1.f,.78f,1};
+    for (auto p:std::array<Vector2,6>{{{-.35f,-.27f},{-.18f,.22f},{.39f,.38f},
+                                      {-.35f,-.27f},{.39f,.38f},{.10f,-.18f}}}) out[n++]={point(p.x,p.y),leaf};
+}
+
 // Feather to transparent at the edges using vertex alpha; no texture or billboard descriptor.
 inline void Fan(std::span<Vertex> out, std::size_t& n, Vector3 center, Vector3 u, Vector3 v, float opacity) noexcept {
     const Vector4 ivory{.94f,.93f,.85f,opacity};
@@ -33,8 +58,13 @@ inline std::size_t Build(std::span<Vertex> out, const FarmMoldFrame& frame, Vect
     std::size_t n = 0;
     for (std::size_t i=0; i<frame.count; ++i) {
         const auto& b = frame.beds[i];
-        if (!rain::Finite(b.root) || !std::isfinite(b.unit) || b.unit <= 0 ||
-            !std::isfinite(b.stain) || b.stain <= 0 || b.stain > 1) continue;
+        if (!rain::Finite(b.root) || !std::isfinite(b.unit) || b.unit <= 0) continue;
+        if (b.shield) {
+            if (out.size()-n<kShieldVertices) break;
+            Shield(out.subspan(n,kShieldVertices),b,right,up); n+=kShieldVertices;
+            continue;
+        }
+        if (!std::isfinite(b.stain) || b.stain <= 0 || b.stain > 1) continue;
         const bool puff = b.puff >= 0 && b.puff < 1;
         if (out.size()-n < (kMat.size()+(puff?kPuffs:0))*kFanVertices) break;
         const float hand = b.index%2 ? 1.f : -1.f;

@@ -762,7 +762,7 @@ void GamePlaySessionSystem::Update() {
     if (!practice && frameInput) farmRuntimeController_.UpdateFieldWheelHint(RuntimeContext(), *frameInput, farmHoveredTile_);
 #endif
     const bool waterPlay=farmGameMode_ && farmRenderer_.IsVisible() && viewportFocused_ && !practice &&
-        !timelineScrubbing_ && !farmIrrigationPreviewSystem_.IsActive() && !farmRuntimeController_.ConsumesInput() &&
+        !timelineScrubbing_ && !farmIrrigationPreviewSystem_.IsActive() &&
         !farmRuntimeController_.HidesFarmHUD() && !farmProgressionSystem_.IsCleared();
     auto fieldSounds=UpdateFieldPointerFeedback(waterPlay) | farmActionParticles_.TakeSounds();
     if (farmRuntimeController_.TakeWalkHit()) farm::Mark(fieldSounds,farm::FieldCue::Hoe);
@@ -1699,8 +1699,7 @@ void GamePlaySessionSystem::Draw() {
 		objCommon->BeginObjectPass();
         const bool shop = farmRuntimeController_.ShowsSeedShop();
         const int selection = farmRuntimeController_.SeedShopSelection();
-        farmSeedShopRenderer_.Draw(shop ? selection % 2 : farmRuntimeController_.HarvestDisplaySelection(),
-            shop && selection / 2 == FarmSeedShopSystem::kFungicideProduct / 2);
+        farmSeedShopRenderer_.Draw(shop ? selection % 2 : farmRuntimeController_.HarvestDisplaySelection());
 		objCommon->EndObjectPass();
 		spriteCommon->PreDraw();
 		farmRuntimeController_.Draw();
@@ -1892,7 +1891,8 @@ void GamePlaySessionSystem::Draw() {
     const float rainPitch = rainLayout.tileSize + rainLayout.tileGap;
     const bool showFieldFeedback = farmRenderer_.IsVisible() && !irrigationPreviewActive && !timelineScrubbing_ &&
         (lesson || !farmRuntimeController_.PresentsIntroduction());
-    const auto moldFrame = showFieldFeedback && !lesson ? farmMoldVisual_.Frame(farmGrid_,farmVisualSystem_) : farm::FarmMoldFrame{};
+    const auto moldFrame = showFieldFeedback && !lesson ? farmMoldVisual_.Frame(farmGrid_,farmVisualSystem_,
+        farmRuntimeController_.ShowsSprayProtection(farmGrid_)) : farm::FarmMoldFrame{};
     farmFieldEffectRenderer_.Draw(farmRainPresentation_.GetFrame(), moldFrame, *camera_, rainLayout.center,
         farmGrid_.GetWidth()*rainPitch + 8.0f, farmGrid_.GetHeight()*rainPitch + 8.0f,
         showFieldFeedback ? farmActionParticles_.Read() : std::span<const farm::FieldParticle>{},
@@ -2123,10 +2123,12 @@ bool GamePlaySessionSystem::HandleFarmInput() {
 		farmDocumentSystem_.MarkDirty();
 	}
 	RouteFarmToolFeedback(result.toolAction);
+	farmRuntimeController_.ObserveFieldInput(farmGrid_,farmIrrigationSystem_,farmToolSystem_.GetCurrentTool(),result);
 	if (result.buySeedRequested) {
 		const FarmPurchaseResult purchaseResult = farmEconomySystem_.BuySeed(
 			farmCropSelectionSystem_.GetSelectedCrop());
 		if (purchaseResult.Succeeded()) {
+			farmRuntimeController_.ObserveSeedPurchase(purchaseResult);
 			farmDocumentSystem_.MarkDirty();
 			AddLog(
 				"Bought " + std::to_string(purchaseResult.purchasedCount) +
@@ -2140,12 +2142,15 @@ bool GamePlaySessionSystem::HandleFarmInput() {
 			AddLog("Seed purchase rejected by FarmEconomySystem.");
 		}
 	}
+#ifdef USE_IMGUI
+	// Only the editor uses immediate sale; Release opens a quote in the field controller.
 	if (result.sellRequested) {
 		RouteFarmSale(farmEconomySystem_.SellAll());
 	} else if (result.sellSelectedRequested) {
 		RouteFarmSale(farmEconomySystem_.SellCrop(
 			farmCropSelectionSystem_.GetSelectedCrop()));
 	}
+#endif
 
 	return result.navigationInputConsumed;
 }
@@ -2244,8 +2249,9 @@ bool GamePlaySessionSystem::ResetFarmSessionState()
 
 farm::FieldCues GamePlaySessionSystem::UpdateFieldPointerFeedback(bool active) {
     farm::FieldCues cues;
-    farmBrushPlay_.Update(farmGrid_,realDeltaTime_,active);
-    const bool allowed=active && farmRuntimeController_.AllowsFieldHover(RuntimeContext());
+    const bool pointerActive=active && !farmRuntimeController_.ConsumesInput();
+    farmBrushPlay_.Update(farmGrid_,realDeltaTime_,pointerActive);
+    const bool allowed=pointerActive && farmRuntimeController_.AllowsFieldHover(RuntimeContext());
     const auto motion=farmBrushPlay_.MovePointer(allowed?std::optional{viewportMousePosition_}:std::nullopt);
     std::optional<farm::WaterPointer> water;
     farm::WaterPointer ray{farmHoveredTile_,viewportMousePosition_,{},{}};
@@ -3076,7 +3082,7 @@ void GamePlaySessionSystem::ChangeAnimationModel(int index) {
 FarmSimulationStepSystem::Context GamePlaySessionSystem::SimulationContext() {
     static_assert(farm::FarmMoldFrame::kBeds == FarmDevelopmentSystem::kWidth * FarmDevelopmentSystem::kMaximumHeight);
     return {farmGrid_, farmIrrigationSystem_, farmGrowthSystem_, farmDateSystem_, farmContestDaySystem_,
-        farmEconomySystem_, farmProgressionSystem_, &farmGrowthComparisonSystem_, &farmMoldVisual_};
+        farmEconomySystem_, farmProgressionSystem_, &farmGrowthComparisonSystem_, &farmMoldVisual_, &farmRuntimeController_.DiseaseLessons()};
 }
 
 bool GamePlaySessionSystem::TimeAdvanceBlocked() const {

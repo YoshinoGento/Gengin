@@ -62,8 +62,24 @@ InitializationTask RuntimeUI::InitializeIncrementally(SpriteCommon* common) {
         co_await std::suspend_always{};
     }
     if (!names_.Initialize(common, "Resources/ui/hud_panel_fill.png")) co_return false;
+    demoCommon_=common;
+    demoChecked_=demoReady_=false;
     ready_ = true;
     co_return true;
+}
+bool RuntimeUI::PrepareWaterDemo() {
+    if(demoChecked_ || !ready_ || !demoCommon_) return demoReady_;
+    demoChecked_=true;
+    constexpr char path[]="Resources/ui/experiments/water_demo.png";
+    if(!std::ifstream(path,std::ios::binary)) return false; // No prototype asset in the shipping farm.
+    auto* tm=TextureManager::GetInstance();
+    if(!tm) return false;
+    auto tex=tm->LoadTexture2D(path,TextureManager::Lifetime::Scene,TextureManager::MipPolicy::PreserveFile);
+    if(!tex.IsValid() || tex==tm->GetFallback2D()) return false;
+    auto desc=tm->GetResourceDesc(tex);
+    if(desc.Width!=2568 || desc.Height!=1176) return false;
+    demoReady_=demoSprite_.Initialize(demoCommon_,tex.Index());
+    return demoReady_;
 }
 void RuntimeUI::PrepareNames(const View& view) {
     if (!ready_ || view.recordNames[0].empty() || cachedNames_ == view.recordNames) return;
@@ -121,7 +137,7 @@ void RuntimeUI::Panel(Rect r, Vector4 color, fieldsign::Region uv) {
     color.w *= opacity_;
     if (panelCount_ >= panels_.size()) return;
     auto& sprite = panels_[panelCount_++];
-    sprite.SetTextureRect({uv.x,uv.y},{uv.w,uv.h});
+    sprite.SetTextureRect({uv.x,uv.y},{uv.w,uv.h},fieldsign::Border(uv));
     sprite.SetPosition({r.x, r.y}); sprite.SetSize({r.width, r.height});
     sprite.SetColor(color); sprite.Update(); sprite.Draw();
 }
@@ -182,7 +198,10 @@ void RuntimeUI::IconQuad(HUDIcon icon, Rect rect, Vector4 color) {
     color.w *= opacity_;
     if (!IsValidIcon(icon) || iconCount_ >= icons_.size()) return;
     auto& sprite = icons_[iconCount_++];
-    sprite.SetTextureRect(IconUV(icon), {kHUDIconSize, kHUDIconSize});
+    // The shop uses a larger bake of the same bottle, packed beside its HUD thumbnail.
+    if (icon==HUDIcon::Fungicide && rect.height>kHUDIconSize)
+        sprite.SetTextureRect({kHUDIconSize,4*kHUDIconSize},{3*kHUDIconSize,3*kHUDIconSize});
+    else sprite.SetTextureRect(IconUV(icon), {kHUDIconSize, kHUDIconSize});
     sprite.SetPosition({rect.x, rect.y}); sprite.SetSize({rect.width, rect.height});
     sprite.SetColor(color); sprite.Update(); sprite.Draw();
 }
@@ -254,15 +273,54 @@ void RuntimeUI::DrawFieldWheelHint(const View& view, Vector2 pointer) {
     if (item) row(box.y+kWheelHintRowHeight, item->icon, item->label, textWidth(item->label, itemScale), {1,1,1,1});
 }
 
+void RuntimeUI::DrawBedMark(const View::BedMark& mark) {
+    const auto& r = mark.rect;
+    constexpr float screenWidth = 1280.f, screenHeight = 720.f, baseSize = 25.f;
+    if (!(r.x >= 0 && r.y >= 0 && r.width > 0 && r.height > 0 &&
+          r.width <= screenWidth - r.x && r.height <= screenHeight - r.y)) return;
+
+    const bool basket = mark.icon == HUDIcon::HarvestBasket;
+    const bool dial = mark.focusMeter || (!mark.seedHeight && !basket);
+    const bool growth = mark.growthStep >= 0 && mark.growthStep <= kGrowthSteps;
+    const bool outer = mark.focusMeter && (growth || mark.harvestable);
+    constexpr float dialSize = baseSize + 6.f;
+    constexpr float outerSize = baseSize + 2.f * View::BedMark::kMaxPadding;
+    constexpr float iconSize = baseSize - 4.f;
+    const float extent = outer ? outerSize : dial ? dialSize : baseSize;
+    const float cx = r.x + r.width * .5f, cy = r.y + r.height * .5f;
+    // Shrink all layers together at a viewport edge; never move the mark to another tile.
+    const float fitted = (std::min)({extent, (std::min)(r.width,r.height) * (extent/baseSize),
+        2.f*cx, 2.f*(screenWidth-cx), 2.f*cy, 2.f*(screenHeight-cy)});
+    if (fitted <= 0) return;
+    const auto square = [&](float size) -> Rect {
+        const float side = fitted * (size / extent);
+        return {cx - side*.5f, cy - side*.5f, side, side};
+    };
+
+    if (outer) AtlasQuad(GrowthRingUV(mark.growthStep, mark.harvestable), square(outerSize), fieldsign::kWhite);
+    if (dial) {
+        AtlasQuad(MoistureDialUV(mark.Percent(), mark.excess), square(dialSize), fieldsign::kWhite);
+        if (mark.excess) return; // Keep the central !; the harvest star is outside the moisture face.
+    } else {
+        Panel(square(baseSize), mark.seedHeight ? Vector4{.76f,.89f,.62f,1} : Vector4{.96f,.77f,.36f,1});
+        Panel(square(iconSize), mark.seedHeight ? Vector4{.17f,.28f,.19f,.97f} : Vector4{.28f,.20f,.10f,.96f});
+    }
+    const auto icon = mark.focusMeter && mark.harvestable && mark.icon == HUDIcon::None
+        ? HUDIcon::HarvestBasket : mark.icon;
+    IconQuad(icon, square(iconSize), fieldsign::kWhite);
+}
+
 void RuntimeUI::Draw(const View& view, Vector2 pointer) {
     if (!ready_) return;
     panelCount_ = labelCount_ = digitCount_ = iconCount_ = 0;
     radarLineCount_ = 0;
     opacity_ = view.starting ? std::clamp(view.cinematicBars, 0.0f, 1.0f) : 1.0f;
+    for (std::size_t i = 0; i < (std::min)(view.bedMarkCount, view.bedMarks.size()); ++i)
+        DrawBedMark(view.bedMarks[i]);
     const Item* tooltip = nullptr;
     const Item* selectedTool = nullptr;
     const Item* focusedSlot = nullptr;
-    if (view.compactHUD && view.hotbarVisible) InfoPanel(HUDLayout::tools);
+    if (view.compactHUD && view.hotbarVisible) InfoPanel(HUDLayout::ToolTray(view.fungicideSlot));
     if (view.audioSettings) {
         Panel({0,0,1280,720},{.01f,.015f,.02f,.75f});
         const auto& box=title::kAudioSettingsPanel;
@@ -290,8 +348,8 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
         Panel({0, 0, 1280, height}, {0.015f, 0.025f, 0.026f, 0.90f});
         Panel({0, 720-height, 1280, height}, {0.015f, 0.025f, 0.026f, 0.90f});
     } else if (view.briefing) {
-        InfoPanel({0, 0, 1280, 96},.96f);
-        InfoPanel({0, 496, 1280, 224},.97f);
+        InfoPanel(View::kBriefingTop,.96f);
+        InfoPanel(View::kBriefingBottom,.97f);
     } else if (view.seedShop || view.harvestDisplay) {
         InfoPanel({24,16,1232,60});
         InfoPanel(view.seedShop ? SeedShopLayout::shopReceipt : SeedShopLayout::receipt);
@@ -344,7 +402,24 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
             }
         }
     } else if (view.controlGuide) {
-        DrawGuideBoard();
+        const bool watching = view.demoFrame >= 0;
+        if (watching) {
+            Panel({0,0,1280,720}, {.012f,.024f,.019f,1});
+        } else {
+            DrawGuideBoard();
+        }
+        if(view.demoAvailable && demoReady_) {
+            const int n=view.demoFrame;
+            if(n>=-1 && n<16) {
+                const Rect dest=n<0 ? GuideLayout::demoEntry : GuideLayout::demoBoard;
+                const Vector2 origin=n<0 ? Vector2{1,1129} : Vector2{1.f+(n%4)*642,1.f+(n/4)*282};
+                const Vector2 size=n<0 ? Vector2{718,46} : Vector2{640,280};
+                demoSprite_.SetTextureRect(origin,size); demoSprite_.SetPosition({dest.x,dest.y});
+                demoSprite_.SetSize({dest.width,dest.height}); demoSprite_.SetColor({1,1,1,1});
+                demoSprite_.Update(); demoSprite_.Draw();
+            }
+        }
+        if (watching) return; // The film owns the screen; field hints and guide chrome stay behind it.
     } else if (view.modal) {
         Panel({0, 0, 1280, 720}, {0.01f, 0.015f, 0.02f, 0.75f});
         InfoPanel(view.menuShell ? Rect{130,24,1020,688} : Rect{130,32,1020,656});
@@ -393,10 +468,27 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
         const auto& item = view.items[i];
         opacity_ = viewOpacity * std::clamp(item.opacity, 0.0f, 1.0f);
         if (opacity_ <= 0) continue;
+        if (item.label==Label::ReadContestPaper) {
+            if (item.focused || item.rect.Contains(pointer))
+                Panel({item.rect.x,item.rect.y+item.rect.height-3,item.rect.width,3},{1.f,.80f,.32f,1.f});
+            continue; // The physical sheet already supplies the label and background.
+        }
+        if (item.label == Label::HomeMark || (item.label==Label::GoalBuy && view.simpleField && !view.hotbarVisible) ||
+            item.label==Label::FungicideActive || (view.fungicideSlot && item.request.action==Action::None &&
+             (item.label==Label::FungicidePick ||
+              item.label==Label::FungicideSick || item.label==Label::PracticalFungicideAim)))
+            InfoPanel(item.rect);
         if (item.request.action == Action::HarvestDisplaySelect) continue;
         // The physical packet is the button. Do not paint a menu rectangle over it.
         if (item.request.action == Action::ShopSelect && item.rect.y < 544) {
             const int index = item.request.argument;
+            if (index==FarmSeedShopSystem::kFungicideProduct) {
+                const auto& stand=SeedShopLayout::products[index%2];
+                constexpr float size=208.f;
+                IconQuad(HUDIcon::Fungicide,{stand.x+(stand.width-size)*.5f,
+                    SeedShopLayout::SignBoard(index%2).y-size*60.f/64.f-(item.selected?5.f:0.f),size,size},{1,1,1,1});
+                continue;
+            }
             if (index < 0 || index >= farm::kPlayableCropCount) continue;
             const int crop = farm::ToCropSlot(farm::PlayableCrop(index));
             const auto front = SeedShopLayout::PacketFront(index % 2, item.selected);
@@ -409,6 +501,7 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
             continue;
         }
         const bool button = item.request.action != Action::None;
+        if(item.request.action>=Action::WaterDemoOpen && item.request.action<=Action::WaterDemoBack) continue;
         if (item.label==Label::WalkKeys) {
             Panel({item.rect.x-8,item.rect.y-2,item.rect.width+16,84},{.055f,.085f,.07f,.83f});
         }
@@ -424,6 +517,15 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
                 (item.request.action == Action::Tool || item.request.action == Action::Crop);
             Panel(item.rect,item.enabled ? fieldsign::kWhite : fieldsign::kDisabled,
                 fieldsign::Button(item.rect.width,item.rect.height,item.selected,barFocus || hover));
+            if (item.lessonOutline) {
+                constexpr float stroke=2.f;
+                constexpr Vector4 ink{1.f,.87f,.47f,1.f};
+                const auto& r=item.rect;
+                Panel({r.x,r.y,r.width,stroke},ink);
+                Panel({r.x,r.y+r.height-stroke,r.width,stroke},ink);
+                Panel({r.x,r.y+stroke,stroke,r.height-2*stroke},ink);
+                Panel({r.x+r.width-stroke,r.y+stroke,stroke,r.height-2*stroke},ink);
+            }
             const float size = (std::min)(item.rect.width, item.rect.height) - 12;
             IconQuad(item.icon, {item.rect.x + (item.rect.width-size)*0.5f, item.rect.y+5, size, size},
                 item.enabled ? Vector4{1,1,1,1} : Vector4{0.40f,0.43f,0.42f,1});
@@ -435,7 +537,7 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
                 Panel({x-2,y,width+4,36*scale}, {0.025f,0.03f,0.028f,0.94f});
                 ValueText(item.value,{x,y},item.rect.x+item.rect.width-3,{1,1,0.94f,1},scale);
             }
-            if (item.request.action == Action::Tool && item.selected) selectedTool = &item;
+            if ((item.request.action == Action::Tool || item.request.action == Action::AimFungicide) && item.selected) selectedTool = &item;
             if (barFocus) focusedSlot = &item;
             if (item.rect.Contains(pointer)) tooltip = &item;
             continue;
@@ -455,8 +557,12 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
             labelRect.y+=(item.rect.height-38)*.5f; labelRect.height=38;
         }
         if (item.label == Label::ShopPlus || item.label == Label::ShopMinus) {
-            const float width = kLabels[static_cast<std::size_t>(item.label)].width + 20.0f;
-            labelRect.x += (labelRect.width - width) * 0.5f; labelRect.width = width;
+            const float cx=item.rect.x+item.rect.width*.5f, cy=item.rect.y+item.rect.height*.5f;
+            constexpr float half=10.f, stroke=2.f;
+            const Vector4 ink=item.enabled ? Vector4{.96f,.98f,.96f,1} : Vector4{.48f,.51f,.50f,1};
+            Panel({cx-half,cy-stroke,2*half,2*stroke},ink);
+            if (item.label==Label::ShopPlus) Panel({cx-stroke,cy-half,2*stroke,2*half},ink);
+            continue;
         }
         if (!item.value.empty()) labelRect.width = item.valueOffset - 10 - (labelRect.x-item.rect.x);
         const Vector4 darkInk{0.015f, 0.025f, 0.02f, 1};
@@ -471,6 +577,8 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
         if (!item.value.empty()) ValueText(item.value, {item.rect.x + item.valueOffset,
             item.rect.y + (item.leadingIcon ? (item.rect.height-36)*.5f : 1)}, item.rect.x + item.rect.width,
             item.darkInk ? darkInk : Vector4{1.0f, 0.87f, 0.50f, 1});
+        if (item.label==Label::FungicideActive)
+            LabelQuad(Label::FungicideSecondUnit,{item.rect.x+item.valueOffset+14.f*static_cast<float>(item.value.size()),item.rect.y,52,item.rect.height},fieldsign::kWhite);
     }
     opacity_ = viewOpacity;
     // The notch points in the direction that transfers focus between the field and its bar.

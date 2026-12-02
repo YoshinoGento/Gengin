@@ -32,9 +32,20 @@ inline constexpr float kWheelHintRowHeight = 30.f;
     for (float y : {pointer.y + gapY, pointer.y - height - gapY}) {
         for (float x : {pointer.x + gapX, pointer.x - width - gapX}) {
             if (x < inset || y < inset || x + width > canvas.width - inset || y + height > canvas.height - inset) continue;
-            if (!view.AnyHUDRegion([=](Rect r) {
+            const auto overlaps=[=](Rect r) {
                     return x < r.x + r.width && x + width > r.x && y < r.y + r.height && y + height > r.y;
-                })) return {x, y, width, height};
+            };
+            if (view.AnyHUDRegion(overlaps)) continue;
+            bool hidesReading=false;
+            for (std::size_t i=0;i<view.bedMarkCount && i<view.bedMarks.size();++i) {
+                const auto& mark=view.bedMarks[i];
+                if (!mark.focusMeter) continue;
+                constexpr float pad=View::BedMark::kMaxPadding;
+                const auto& r=mark.rect;
+                hidesReading=overlaps({r.x-pad,r.y-pad,r.width+2*pad,r.height+2*pad});
+                break; // Only one bed can have focus.
+            }
+            if (!hidesReading) return {x, y, width, height};
         }
     }
     return {};

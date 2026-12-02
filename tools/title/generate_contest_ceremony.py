@@ -179,10 +179,20 @@ def signs():
         d.rectangle((9,9,502,246),outline=(123,84,46),width=3)
         d.text((256,124),text,font=font,anchor='mm',fill=(56,44,30))
         im.save(OUT/(name+'.png'),optimize=True)
-    im=Image.new('RGB',(384,288),(237,228,202)); d=ImageDraw.Draw(im)
-    d.rectangle((10,10,373,277),outline=(163,147,111),width=3)
-    d.text((192,55),'講評',font=ImageFont.truetype(font_path,42),anchor='mm',fill=(67,77,49))
-    for y in (125,165,205,245): d.line((36,y,348,y),fill=(173,162,135),width=2)
+    review_card()
+
+
+def review_card():
+    im=Image.new('RGB',(480,280),(249,240,210)); d=ImageDraw.Draw(im)
+    ink=(42,61,48)
+    d.rectangle((7,7,472,272),outline=ink,width=7)
+    d.rectangle((20,21,460,37),fill=ink)
+    title=ImageFont.truetype(str(ROOT/'project/Resources/fonts/NotoSansJP-VF.ttf'),122)
+    title.set_variation_by_axes([750])
+    d.text((240,137),'講評',font=title,anchor='mm',fill=ink)
+    caption=title.font_variant(size=56)
+    d.text((230,220),'読む',font=caption,anchor='mm',fill=ink)
+    d.polygon(((312,207),(330,220),(312,233)),fill=ink)
     im.save(OUT/'review.png',optimize=True)
 
 

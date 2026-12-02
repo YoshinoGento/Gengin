@@ -1,0 +1,5 @@
+gbv=1 game_frames=1237
+warnings=0 errors=0 discarded=0
+live: Live ID3D12Device at 0x000001991F1F8500, Refcount: 2
+live_child_messages=0
+PASS

@@ -13,6 +13,23 @@ void ValidateView(const FarmSeedShopSystem& shop, const FarmEconomySystem& econo
     Check(view.modal && view.seedShop && view.count < view.kCapacity, "shop owns input and bounded view");
     Check(view.Covers({1, 400}), "background consumes clicks");
     const bool browsing = shop.GetPhase() == FarmSeedShopSystem::Phase::Browsing;
+    for (int sign:{-1,1}) {
+        const auto atCenter=view.Hit({sign<0?966.f:1138.f,378.f});
+        const bool active=browsing && (sign<0 ? shop.Quantity()>1 : shop.Quantity()<shop.kMaxQuantity);
+        Check(active ? atCenter.action==farmui::Action::ShopQuantity && atCenter.argument==sign :
+            atCenter.action==farmui::Action::None,"drawn quantity centre matches enabled hit");
+    }
+    Check(view.Hit({1052,378}).action==farmui::Action::None,"gap between quantity buttons stays inert");
+    for (const auto visit:{farmui::SeedShopVisit::FirstSeed,farmui::SeedShopVisit::ReturnToBed}) {
+        farmui::View guide{};
+        farmui::BuildSeedShopView(guide,shop,economy,visit);
+        Check(guide.count==view.count,"guide reuses shop controls");
+        const auto& back=guide.items[guide.count-1];
+        const bool returning=browsing && visit==farmui::SeedShopVisit::ReturnToBed;
+        Check(back.label==(!browsing ? farmui::Label::Cancel : returning ? farmui::Label::HomeShopReturn : farmui::Label::Resume),
+            "checkout cancel is never replaced by return to bed");
+        Check(back.selected==returning && guide.Hit({1040,645}).action==view.Hit({1040,645}).action,"same exit target");
+    }
     for (int i=0;i<FarmSeedShopSystem::kProductCount;++i) {
         const auto hit=view.Hit({200.0f+220*i,112});
         Check(hit.action==(browsing?farmui::Action::ShopProduct:farmui::Action::None),"direct product tabs and confirmation lock");

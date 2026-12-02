@@ -20,7 +20,7 @@ public:
     void Update(float dt) noexcept;
     void Reveal() noexcept;
     void Back() noexcept;
-    bool SelectPage(int page) noexcept { return presentation_.SelectPage(page); }
+    bool SelectPage(int page,bool target=false) noexcept { return presentation_.SelectPage(page,target); }
     void ToggleExplanation() noexcept { presentation_.ToggleExplanation(); }
     [[nodiscard]] bool Active() const noexcept { return phase_ != Phase::Closed; }
     [[nodiscard]] bool Startup() const noexcept { return startup_; }

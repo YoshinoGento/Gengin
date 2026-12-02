@@ -1,5 +1,6 @@
 #pragma once
 #include "farm/ui/FarmRuntimeUI.h"
+#include "farm/system/FarmProgressLessons.h"
 
 namespace farmui {
 inline constexpr int kMenuPageCount = 5;
@@ -14,13 +15,17 @@ struct MenuOverviewState {
     int compareA = -1, compareB = -1;
     Label compareIssue = Label::Ready;
     bool contestSeason = false, freeFarming = false;
+    int nextEvent = 0;
     bool mainGameOnly = false;
+    farm::FarmProgressLessons::Note news = farm::FarmProgressLessons::Note::None;
+    std::uint64_t generation = 0;
 };
 namespace MenuLayout {
-inline constexpr Rect details{166,628,224,44};
-inline constexpr Rect status{166,676,964,32};
-inline constexpr Rect returnTitle{678,628,224,44};
-inline constexpr Rect resume{916,628,214,44};
+inline constexpr float footerY=622, buttonHeight=38;
+inline constexpr Rect details{166,footerY,224,buttonHeight};
+inline constexpr Rect status{166,660,964,38};
+inline constexpr Rect returnTitle{678,footerY,224,buttonHeight};
+inline constexpr Rect resume{916,footerY,214,buttonHeight};
 [[nodiscard]] constexpr Rect Cell(int column, float y) noexcept {
     return {176.0f+470*column,y,450,48};
 }
@@ -42,14 +47,25 @@ inline void BuildMenuOverview(View& view, const MenuOverviewState& s) {
     const auto button = [&](Label label, Action action, int column, float y, bool enabled=true, int argument=0, bool selected=false) {
         view.Add(label,MenuLayout::Cell(column,y),{action,argument},enabled,selected);
     };
+    if (s.page==0 || s.page==1) {
+        using N=farm::FarmProgressLessons::Note;
+        if (s.news==N::None) view.Add(s.page==0 ? Label::MenuWork : Label::MenuTerrainWork,{176,130,920,38});
+        else {
+            const auto label=s.news==N::Tomato ? Label::NewsTomato : s.news==N::Pumpkin ? Label::NewsPumpkin :
+                s.news==N::BothCrops ? Label::NewsCrops : s.news==N::Expansion ? Label::NewsExpand : Label::NewsRank;
+            view.Add(label,{176,130,752,38});
+            view.Add(Label::NewsDismiss,{940,130,156,38},{Action::DismissFarmNews,static_cast<int>(s.news),0,s.generation});
+        }
+    }
     if (s.page == 0) {
-        view.Add(Label::MenuWork,{176,130,920,38});
         button(Label::ShopTitle,Action::OpenSeedShop,0,188,s.unlocked);
         button(Label::HarvestDisplay,Action::HarvestDisplay,1,188);
         button(Label::SoilCare,Action::SoilCare,0,258);
         button(Label::QualityOpen,Action::Quality,1,258);
         button(Label::TradeOpen,Action::HarvestInventory,0,328);
-        button(Label::StageGuide,Action::StageGuide,1,328);
+        if (s.contestSeason && s.nextEvent>0)
+            view.Metric(Label::FairGuideNext,MenuLayout::Cell(1,328),305,"D"+std::to_string(s.nextEvent),{Action::StageGuide});
+        else button(Label::StageGuide,Action::StageGuide,1,328);
         view.Metric(Label::ShopMoney,{176,426,450,38},220,std::to_string(s.money)+"G");
         view.Metric(Label::MenuSeedCount,{646,426,450,38},260,std::to_string(s.seeds));
         button(Label::Development,Action::Development,0,500);
@@ -57,7 +73,6 @@ inline void BuildMenuOverview(View& view, const MenuOverviewState& s) {
         button(Label::Recovery,Action::Recovery,0,564);
         view.Add(Label::GuideOpen,{408,628,180,44},{Action::OpenControlGuide});
     } else if (s.page == 1) {
-        view.Add(Label::MenuTerrainWork,{176,130,920,38});
         button(Label::Overview,Action::TerrainField,0,188,s.unlocked);
         button(Label::StageGuide,Action::StageGuide,1,188);
         view.Metric(Label::StageHeight,{176,298,920,38},540,"H"+std::to_string(s.maximumHeight));

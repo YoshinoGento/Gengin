@@ -10,6 +10,13 @@ struct FarmNextGoalCopy {
     Label title;
     std::optional<Label> detail{};
 };
+inline constexpr float kWaterEntryAfter=8.f, kWaterOutlineAfter=16.f;
+[[nodiscard]] constexpr Label WaterRoutePrompt(float seconds) noexcept {
+    return seconds>=kWaterEntryAfter ? Label::PracticalWaterEntry : Label::PracticalWaterGoal;
+}
+[[nodiscard]] constexpr bool WaterRouteNeedsOutline(float seconds) noexcept {
+    return seconds>=kWaterOutlineAfter;
+}
 
 [[nodiscard]] inline std::optional<FarmNextGoalCopy> DescribeFarmNextGoal(FarmNextGoalKind kind) noexcept {
     using Kind = FarmNextGoalKind;
@@ -35,17 +42,22 @@ struct FarmNextGoalCopy {
     case Kind::ResumeGrowth: return FarmNextGoalCopy{Label::GoalResumeGrowth};
     case Kind::Harvest: return FarmNextGoalCopy{Label::GoalHarvest};
     case Kind::InventoryFull: return FarmNextGoalCopy{Label::GoalFull, Label::GoalWhyHarvest};
+    case Kind::StoredHarvest: return FarmNextGoalCopy{Label::StoreReceipt, Label::StoreHint};
     default: return std::nullopt;
     }
 }
 
-inline void BuildFarmNextGoalView(View& view, const FarmNextGoal& goal, bool details, bool firstDayGuide = false) {
+inline void BuildFarmNextGoalView(View& view, const FarmNextGoal& goal, bool details, bool firstDayGuide = false,
+    std::optional<Label> selectedBed = {}, bool firstBag = false, bool canOpenStore = false) {
     const auto copy = DescribeFarmNextGoal(goal.kind);
     if (!copy || goal.pestTile >= 0) return;
     view.shortGoal = true;
-    if (goal.contestDay > 0)
+    if (goal.contestDay > 0) {
+        const auto before=view.count;
         view.Metric(copy->title, HUDLayout::shortGoal, 316, "D" + std::to_string(goal.contestDay));
-    else {
+        if (view.count>before) view.items[before].request=goal.kind==FarmNextGoalKind::ProtectAndReserve ?
+            Request{Action::HarvestInventory} : Request{Action::ContestPreview,1};
+    } else {
         Label title = copy->title;
         if (firstDayGuide) switch (goal.kind) {
         case FarmNextGoalKind::Till: title = Label::MainTill; break;
@@ -55,8 +67,14 @@ inline void BuildFarmNextGoalView(View& view, const FarmNextGoal& goal, bool det
         case FarmNextGoalKind::Harvest: title = Label::MainHarvest; break;
         default: break;
         }
-        view.Add(title, HUDLayout::shortGoal,
-        {goal.kind == FarmNextGoalKind::NeedFunds ? Action::Recovery : Action::None});
+        if (firstBag && goal.kind==FarmNextGoalKind::Plant) title=Label::SowOwnBed;
+        if (selectedBed && (goal.kind == FarmNextGoalKind::CheckWater || goal.kind == FarmNextGoalKind::Water ||
+            goal.kind == FarmNextGoalKind::Grow)) title = *selectedBed;
+        if (goal.kind == FarmNextGoalKind::Harvest && selectedBed == Label::BedRipe) title = Label::BedRipe;
+        const bool buy=goal.kind==FarmNextGoalKind::BuySeed && canOpenStore;
+        view.Add(buy ? Label::PracticalSeedShop : title,HUDLayout::shortGoal,
+            {buy ? Action::OpenSeedShop : goal.kind==FarmNextGoalKind::StoredHarvest ? Action::HarvestInventory :
+                goal.kind==FarmNextGoalKind::NeedFunds ? Action::Recovery : Action::None});
     }
     if (details && copy->detail) {
         view.shortGoalDetail = true;

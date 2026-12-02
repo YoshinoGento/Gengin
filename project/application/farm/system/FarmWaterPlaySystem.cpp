@@ -7,7 +7,8 @@
 namespace farm {
 namespace {
 constexpr float pi=std::numbers::pi_v<float>;
-constexpr float kLifetime=.55f, kLeafFall=.62f, kLeafLifetime=12.f, kLift=.018f;
+constexpr float kLifetime=.55f, kLeafFall=.62f, kLift=.018f;
+constexpr float kOutletRadius=.078f, kOutletTurn=1.55f;
 float Distance(Vector3 a,Vector3 b) { return std::hypot(a.x-b.x,a.z-b.z); }
 Vector3 Mix(Vector3 a,Vector3 b,float t) { return {std::lerp(a.x,b.x,t),std::lerp(a.y,b.y,t),std::lerp(a.z,b.z,t)}; }
 // Normals of the six outer faces shared by bend_water.obj and bend_fillet.obj.
@@ -93,11 +94,16 @@ private:
 void FarmWaterPlaySystem::Update(const FarmGrid& grid,const FarmVisualSystem& visual,const FarmIrrigationSystem& water,
     const std::optional<WaterPointer>& pointer,float dt,bool active) {
     count_=0; pointerRipple_=false;
-    if (!active || binding_!=&grid || generation_!=grid.GetGeneration()) {
+    if (binding_!=&grid || generation_!=grid.GetGeneration()) {
         binding_=&grid; generation_=grid.GetGeneration(); anchor_.reset(); rings_={}; leaf_={};
         leafWait_=cooldown_=stale_=0; measurement_=water.MeasurementRevision();
     }
-    if (!active || !grid.GetTileCount() || !std::isfinite(dt) || dt<=0) return;
+    if (!active) {
+        // Hide during modal views; only a different board or a lost water surface ends the leaf.
+        anchor_.reset(); rings_={}; cooldown_=travel_=0;
+        return;
+    }
+    if (!grid.GetTileCount() || !std::isfinite(dt) || dt<=0) return;
     dt=(std::min)(dt,.1f);
     const float pitch=visual.GetLayout().tileSize+visual.GetLayout().tileGap;
     if (!(pitch>0)) return;
@@ -153,22 +159,27 @@ void FarmWaterPlaySystem::Update(const FarmGrid& grid,const FarmVisualSystem& vi
     }
     if (leaf_.tile>=0) {
         auto& l=leaf_; const auto c=center(l.tile);
-        const float lastAge=l.age; l.age+=dt;
+        const float lastAge=l.age; l.age=(std::min)(kLeafFall,l.age+dt);
+        l.phase=std::fmod(l.phase+dt*kOutletTurn,2*pi);
         if (l.next<0 && (l.t==0 || l.t>=1)) {
             l.next=child(l.tile);
             if (l.next>=0 && l.t>0) { l.previous=-1; l.t=0; }
         }
-        bool flowing=l.next>=0 ? static_cast<size_t>(l.next)<flows.size() &&
+        const bool terminal=l.previous>=0 && l.next<0 && water.GetDownstreamCanalCount(l.tile)==0;
+        const bool flowing=l.next>=0 ? static_cast<size_t>(l.next)<flows.size() &&
             water.GetUpstreamTileIndex(l.next)==l.tile && flows[l.next].incoming>0 :
             l.previous>=0 && static_cast<size_t>(l.tile)<flows.size() && flows[l.tile].incoming>0;
         const auto a=l.previous>=0?Mix(center(l.previous),c,.5f):c;
         const auto b=l.next>=0?Mix(c,center(l.next),.5f):c;
         const float length=Distance(a,c)+Distance(c,b);
-        if (flowing && l.age>=kLeafFall && length>.001f) l.t=(std::min)(1.f,l.t+dt*.55f*pitch/length);
+        if ((flowing || terminal) && l.age>=kLeafFall && length>.001f) l.t=(std::min)(1.f,l.t+dt*.55f*pitch/length);
         const auto p=Mix(a,c,l.t), q=Mix(c,b,l.t);
         l.position=Mix(p,q,l.t);
         if (Distance(p,q)>.001f) l.heading=std::atan2(q.z-p.z,q.x-p.x);
-        if (l.age>=kLeafLifetime || !surface.Place(l.position,kLift*1.4f)) { l={}; leafWait_=2.f; }
+        l.orbit=std::clamp(l.orbit+(terminal && l.t>=1 ? dt : -dt)*2.f,0.f,1.f);
+        l.position.x+=kOutletRadius*pitch*l.orbit*std::cos(l.phase);
+        l.position.z+=kOutletRadius*pitch*l.orbit*std::sin(l.phase);
+        if (!surface.Place(l.position,kLift*1.4f)) { l={}; leafWait_=2.f; }
         else {
             if (lastAge<kLeafFall && l.age>=kLeafFall) emit(l.position,0,false);
             if (l.age<kLeafFall) l.position.y+=.32f*pitch*(1-l.age/kLeafFall);
@@ -200,7 +211,9 @@ void FarmWaterPlaySystem::Update(const FarmGrid& grid,const FarmVisualSystem& vi
         }
     }
     if (leaf_.tile>=0) {
-        const auto& l=leaf_; const float angle=l.heading+.26f*std::sin(l.age*2.3f)+.25f;
+        const auto& l=leaf_;
+        const float driftAngle=l.heading+.26f*std::sin(l.phase)+.25f;
+        const float angle=driftAngle+l.orbit*std::remainder(l.phase+pi*.5f-driftAngle,2*pi);
         constexpr float leafScale=1.16f;
         const float cs=std::cos(angle)*pitch*leafScale,sn=std::sin(angle)*pitch*leafScale;
         auto point=[&](float x,float z,float y=0.f) {
@@ -208,8 +221,7 @@ void FarmWaterPlaySystem::Update(const FarmGrid& grid,const FarmVisualSystem& vi
         };
         const auto tip=point(.117f,0),base=point(-.069f,0),mid=point(.015f,0,.015f);
         const auto left=point(.025f,-.052f),right=point(-.006f,.050f);
-        const float alpha=std::clamp(kLeafLifetime-l.age,0.f,1.f);
-        const Vector4 gold{.97f,.63f,.13f,alpha},ochre{.68f,.34f,.055f,alpha};
+        const Vector4 gold{.97f,.63f,.13f,1},ochre{.68f,.34f,.055f,1};
         triangle(tip,mid,left,gold); triangle(left,mid,base,gold);
         triangle(tip,right,mid,ochre); triangle(mid,right,base,ochre);
         triangle(base,point(-.105f,-.008f),point(-.061f,.012f),ochre);

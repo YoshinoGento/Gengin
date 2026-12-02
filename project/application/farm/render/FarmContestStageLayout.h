@@ -1,6 +1,7 @@
 #pragma once
 #include "farm/core/FarmTypes.h"
 #include "farm/render/FarmMeshLayout.h"
+#include "farm/ui/FarmUIRect.h"
 #include "farm/system/FarmContestPresentationSystem.h"
 #include "math/Struct.h"
 #include "title/TitlePresentationSystem.h"
@@ -32,6 +33,11 @@ struct FarmContestStageLayout {
     // Rigid plaque on the table front, left of the rosette; shared by wood and printed face.
     static constexpr Vector3 kNamePosition{-3.85f,.60f,-1.28f};
     static constexpr Vector3 kNameScale{1.5f,.6f,1.f};
+    static constexpr Vector3 kPaperScale{1.50f,1.15f,1.f};
+    static constexpr float kPaperTilt=-.12f;
+    [[nodiscard]] static constexpr Vector3 PaperPosition(float reveal) noexcept {
+        return {-1.06f,.60f+(1-reveal)*.40f,-1.23f};
+    }
     [[nodiscard]] static title::Frame CeremonySky(const FarmContestPresentationSystem::Frame& frame) noexcept {
         title::Frame sky;
         sky.skyTop = {.10f,.43f,.75f,1};
@@ -48,6 +54,26 @@ struct FarmContestStageLayout {
         const float distance = 14.f - 4.5f * frame.specimenReveal + .4f * settle;
         const float clear=frame.finalClear ? 1-frame.resultReveal : 0;
         return {{-1.3f-1.6f*clear,4.1f-.5f*frame.specimenReveal+.1f*settle+.12f*clear,-distance-.4f*clear}, kCeremonyPitch};
+    }
+    // Project the printed quad into the same logical viewport used for mouse and focus.
+    [[nodiscard]] static farmui::Rect PaperBounds(const FarmContestPresentationSystem::Frame& frame) noexcept {
+        const auto camera=CeremonyView(frame);
+        const auto center=PaperPosition(frame.adviceReveal);
+        const float focal=kHeight*.5f/std::tan(kFovY*.5f);
+        float left=kWidth, right=0, top=kHeight, bottom=0;
+        for (const float edgeY:{-.34f,.34f}) {
+            const float y=center.y-camera.position.y+edgeY*kPaperScale.y*std::cos(kPaperTilt);
+            const float z=center.z-camera.position.z+edgeY*kPaperScale.y*std::sin(kPaperTilt);
+            const float depth=z*std::cos(camera.pitch)-y*std::sin(camera.pitch);
+            if (!(depth>0)) return {};
+            const float pixels=focal/depth;
+            const float py=kHeight*.5f-(y*std::cos(camera.pitch)+z*std::sin(camera.pitch))*pixels;
+            top=(std::min)(top,py); bottom=(std::max)(bottom,py);
+            const float px=kWidth*.5f+(center.x-camera.position.x)*pixels;
+            left=(std::min)(left,px-.45f*kPaperScale.x*pixels);
+            right=(std::max)(right,px+.45f*kPaperScale.x*pixels);
+        }
+        return {left,top,right-left,bottom-top};
     }
     [[nodiscard]] static Pose CeremonySpecimen(farm::CropType crop, float multiplier) noexcept {
         auto pose = Specimen(crop,multiplier,(std::max)(3.f,multiplier),0,Page::Result);

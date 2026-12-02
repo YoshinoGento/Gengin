@@ -53,6 +53,7 @@ public:
 		int id = 0;
 		bool saleProtected = false;
 		int harvestedDay = 0; // 0 means unknown, including legacy saves.
+		bool afterSubmission = false; // Harvested after filing on this intermediate deadline.
 	};
 	using HarvestRecords = std::array<HarvestRecord, kMaxHarvestRecords>;
 	struct ContestResult {
@@ -92,6 +93,8 @@ public:
 
 	[[nodiscard]] bool AddHarvest(farm::CropType crop, int quantity = 1) noexcept;
 	[[nodiscard]] bool RemoveHarvest(farm::CropType crop, int quantity = 1) noexcept;
+	[[nodiscard]] bool CanAddHarvest(
+		const FarmCropQualityResult& quality, int quantity = 1, int harvestedDay = 0) const noexcept;
 	[[nodiscard]] bool AddHarvest(
 		const FarmCropQualityResult& quality, int quantity = 1, int harvestedDay = 0) noexcept;
 	[[nodiscard]] bool RemoveHarvest(
@@ -141,6 +144,16 @@ public:
 	[[nodiscard]] std::size_t GetHarvestRecordCount() const noexcept { return harvestRecordCount_; }
 	[[nodiscard]] const HarvestRecord* GetHarvestRecord(std::size_t index) const noexcept {
 		return index < harvestRecordCount_ ? &harvestRecords_[index] : nullptr;
+	}
+	// A sale or undo must not turn an older specimen into the last harvest.
+	[[nodiscard]] const HarvestRecord* GetLastStoredHarvest() const noexcept {
+		if (!harvestRecordCount_) return nullptr;
+		const auto& record = harvestRecords_[harvestRecordCount_ - 1];
+		return record.id == nextHarvestRecordId_ - 1 ? &record : nullptr;
+	}
+	[[nodiscard]] bool LastHarvestFollowedSameDayContest() const noexcept {
+		const auto* last = GetLastStoredHarvest();
+		return last && last->afterSubmission;
 	}
 	[[nodiscard]] int GetUnrecordedCropCount() const noexcept;
 	bool RestoreSnapshot(const Snapshot& snapshot) noexcept;

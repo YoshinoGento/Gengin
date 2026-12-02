@@ -299,9 +299,11 @@ inline FarmTileMeshParts BuildFarmTileMeshParts(
 	if (visual.feature == FarmTileFeature::None) {
         const bool uncultivated=tile->state==FarmTileState::Empty || (awaitingHoe && tile->state==FarmTileState::Tilled);
 		const float wetness = visual.soilWetness;
+		// Early moisture changes should read from the overview without making fully wet soil black.
+		const float dampTone = wetness * (2.f - wetness);
 		const Vector4 soil = uncultivated
 			? Vector4{0.27f - 0.08f * wetness, 0.57f - 0.15f * wetness, 0.13f, 1.0f}
-			: Vector4{0.52f - 0.28f * wetness, 0.32f - 0.18f * wetness, 0.16f - 0.09f * wetness, 1.0f};
+			: Vector4{0.58f - 0.37f * dampTone, 0.36f - 0.24f * dampTone, 0.18f - 0.11f * dampTone, 1.0f};
 		const Vector4 earth{0.43f - 0.16f * wetness, 0.24f - 0.10f * wetness, 0.10f, 1.0f};
 		const auto topSurface = uncultivated ? FarmMeshSurface::Grass : FarmMeshSurface::Soil;
 		const auto surface = BuildFarmSoilSurface(grid, index, visualSystem);

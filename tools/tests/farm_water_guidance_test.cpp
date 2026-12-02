@@ -71,6 +71,29 @@ int main() try {
     Require(growth.AnalyzeWater(&tile, forecast, FarmWaterStatus::None).advice == FarmWaterAdvice::Unknown, "mismatched forecast");
     tile.crop = farm::CropType::None;
     Require(growth.AnalyzeWater(&tile, forecast, FarmWaterStatus::None).advice == FarmWaterAdvice::Unknown, "invalid planted crop");
+    using Bed = FarmBedWater;
+    using Supply = FarmWaterStatus;
+    tile.crop = farm::CropType::Carrot;
+    tile.moisture = 0.f;
+    auto bed = [&](Supply supply, float received, float rain, double seconds) {
+        return growth.ReadBedWater(growth.Evaluate(tile),supply,received,rain,seconds);
+    };
+    for (float dt : {.016f,.064f}) {
+        Require(bed(Supply::Available,.2f*dt,0,dt)==Bed::Canal,"delivery measured in simulation time");
+        Require(bed(Supply::Retained,.2f*dt,0,dt)==Bed::Retained,"remaining canal stock");
+        Require(bed(Supply::None,0,.2f*dt,dt)==Bed::Rain,"rain is not canal water");
+        Require(bed(Supply::Available,.0001f*dt,0,dt)==Bed::Supplement,"insufficient flow");
+        Require(bed(Supply::None,0,0,dt)==Bed::HandWater,"dry and isolated");
+        Require(bed(Supply::Available,0,0,dt)==Bed::HandWater,"connected but no actual intake");
+        Require(bed(Supply::Waiting,0,0,dt)==Bed::Waiting,"empty connected canal");
+    }
+    Require(bed(Supply::Available,1,0,0)==Bed::Waiting,"stale volume after edit");
+    tile.moisture = growth.Evaluate(tile).goodMoistureMinimum;
+    Require(bed(Supply::None,0,0,.016)==Bed::Moist,"hand-watered bed needs no refill");
+    tile.moisture = 1;
+    Require(bed(Supply::Available,1,0,.016)==Bed::Excess,"excess has priority");
+    tile.state = FarmTileState::ReadyToHarvest;
+    Require(bed(Supply::Available,1,0,.016)==Bed::None,"do not cover harvest guidance");
     std::cout << "PASS water guidance: " << cases << " crop/speed/intake/supply/moisture cases and guards\n";
     return 0;
 } catch (const std::exception& error) {

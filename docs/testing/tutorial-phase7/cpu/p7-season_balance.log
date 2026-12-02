@@ -1,0 +1,326 @@
+farm_season_balance_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmEconomySystem.cpp
+FarmCropQualitySystem.cpp
+FarmGrowthSystem.cpp
+FarmIrrigationSystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmProgressionSystem.cpp
+FarmDocumentSystem.cpp
+FarmCropSelectionSystem.cpp
+JsonFile.cpp
+CommandHistory.cpp
+Logger.cpp
+コードを生成中...
+crop,care,speed,end,money,points,rating,watering,harvests,growing_seconds,excess_seconds,running_seconds,intake_changes,observations,low_dry_seconds,growing_real_seconds,idle_real_seconds,irrigation_received,supplied_harvests,retained_harvests,minimum_money,seed_spent,sale_earned,quality_points,size_points,size_capped_entries,mean_harvest_size
+RUN: TestCrop/managed/1/submit
+TestCrop,managed,1,submit,600,300,S,26,6,60.10,0.00,1740.05,0,0,0.00,60.10,1679.95,0.00,0,0,220,240,540,180,120,0,2.00
+RUN: TestCrop/managed/2/submit
+TestCrop,managed,2.00,submit,600,300,S,26,6,60.20,0.00,870.05,0,0,0.00,30.10,839.95,0.00,0,0,220,240,540,180,120,0,2.00
+RUN: TestCrop/managed/4/submit
+TestCrop,managed,4.00,submit,600,300,S,26,6,60.40,0.00,435.05,0,0,0.00,15.10,419.95,0.00,0,0,220,240,540,180,120,0,2.00
+RUN: TestCrop/managed/1/deadline
+TestCrop,managed,1.00,deadline,600,200,B,26,6,60.10,0.00,1800.07,0,0,0.00,60.10,1739.97,0.00,0,0,220,240,540,120,80,0,2.00
+RUN: TestCrop/managed/2/deadline
+TestCrop,managed,2.00,deadline,600,200,B,26,6,60.20,0.00,900.07,0,0,0.00,30.10,869.97,0.00,0,0,220,240,540,120,80,0,2.00
+RUN: TestCrop/managed/4/deadline
+TestCrop,managed,4.00,deadline,600,200,B,26,6,60.40,0.00,450.07,0,0,0.00,15.10,434.97,0.00,0,0,220,240,540,120,80,0,2.00
+RUN: TestCrop/dry/1/submit
+RUN: TestCrop/dry/2/submit
+TestCrop,dry,1.00,submit,449,127,C,0,6,150.00,0.00,1740.05,0,0,150.00,150.00,1590.05,0.00,0,0,220,240,389,112,15,0,0.63
+TestCrop,dry,2.00,submit,449,127,C,0,6,150.00,0.00,870.05,0,0,150.00,75.00,795.05,0.00,0,0,220,240,389,112,15,0,0.62
+RUN: TestCrop/dry/4/submit
+TestCrop,dry,4.00,submit,449,127,C,0,6,150.40,0.00,435.05,0,0,150.40,37.60,397.45,0.00,0,0,220,240,389,112,15,0,0.62
+RUN: TestCrop/dry/1/deadline
+RUN: TestCrop/dry/2/deadline
+TestCrop,dry,1.00,deadline,449,93,D,0,6,150.00,0.00,1800.07,0,0,150.00,150.00,1650.07,0.00,0,0,220,240,389,78,15,0,0.63
+RUN: TestCrop/dry/4/deadline
+TestCrop,dry,2.00,deadline,449,93,D,0,6,150.00,0.00,900.07,0,0,150.00,75.00,825.07,0.00,0,0,220,240,389,78,15,0,0.62
+TestCrop,dry,4.00,deadline,449,93,D,0,6,150.40,0.00,450.07,0,0,150.40,37.60,412.47,0.00,0,0,220,240,389,78,15,0,0.62
+RUN: TestCrop/canal/1/submit
+TestCrop,canal,1.00,submit,583,227,B,0,6,85.25,56.20,1740.05,0,0,10.25,85.25,1654.80,0.00,0,0,220,240,523,153,74,0,1.62
+RUN: TestCrop/canal/2/submit
+TestCrop,canal,2.00,submit,583,227,B,0,6,85.30,56.27,870.05,0,0,10.23,42.65,827.40,0.00,0,0,220,240,523,153,74,0,1.62
+RUN: TestCrop/canal/4/submit
+TestCrop,canal,4.00,submit,583,227,B,0,6,85.53,56.53,435.05,0,0,10.13,21.38,413.67,0.00,0,0,220,240,523,153,74,0,1.62
+RUN: TestCrop/canal/1/deadline
+TestCrop,canal,1.00,deadline,583,157,C,0,6,85.25,56.20,1800.07,0,0,10.25,85.25,1714.82,0.00,0,0,220,240,523,104,53,0,1.62
+RUN: TestCrop/canal/2/deadline
+RUN: TestCrop/canal/4/deadline
+TestCrop,canal,2.00,deadline,583,157,C,0,6,85.30,56.27,900.07,0,0,10.23,42.65,857.42,0.00,0,0,220,240,523,104,53,0,1.62
+TestCrop,canal,4.00,deadline,583,157,C,0,6,85.53,56.53,450.07,0,0,10.13,21.38,428.68,0.00,0,0,220,240,523,104,53,0,1.62
+RUN: TestCrop/intake_0.5s/1/submit
+TestCrop,intake_0.5s,1.00,submit,597,287,S,0,6,63.43,0.00,1740.05,13,132,11.82,63.43,1676.62,2.85,6,0,220,240,537,175,112,0,1.93
+RUN: TestCrop/intake_0.5s/2/submit
+TestCrop,intake_0.5s,2.00,submit,597,287,S,0,6,63.47,0.00,870.05,13,68,11.80,31.73,838.32,2.86,6,0,220,240,537,175,112,0,1.93
+RUN: TestCrop/intake_0.5s/4/submit
+RUN: TestCrop/intake_0.5s/1/deadline
+TestCrop,intake_0.5s,4.00,submit,597,287,S,0,6,63.60,0.00,435.05,13,37,11.60,15.90,419.15,2.86,6,0,220,240,537,175,112,0,1.93
+TestCrop,intake_0.5s,1.00,deadline,597,187,B,0,6,63.43,0.00,1800.07,13,132,11.82,63.43,1736.63,2.85,6,0,220,240,537,115,72,0,1.93
+RUN: TestCrop/intake_0.5s/2/deadline
+TestCrop,intake_0.5s,2.00,deadline,597,187,B,0,6,63.47,0.00,900.07,13,68,11.80,31.73,868.33,2.86,6,0,220,240,537,115,72,0,1.93
+RUN: TestCrop/intake_0.5s/4/deadline
+TestCrop,intake_0.5s,4.00,deadline,597,187,B,0,6,63.60,0.00,450.07,13,37,11.60,15.90,434.17,2.86,6,0,220,240,537,115,72,0,1.93
+RUN: TestCrop/intake_1s/1/submit
+TestCrop,intake_1s,1.00,submit,597,287,S,0,6,63.43,0.00,1740.05,13,68,11.82,63.43,1676.62,2.85,6,0,220,240,537,175,112,0,1.93
+RUN: TestCrop/intake_1s/2/submit
+RUN: TestCrop/intake_1s/4/submit
+TestCrop,intake_1s,2.00,submit,597,287,S,0,6,63.47,0.00,870.05,13,37,11.80,31.73,838.32,2.86,6,0,220,240,537,175,112,0,1.93
+TestCrop,intake_1s,4.00,submit,597,287,S,0,6,63.60,0.00,435.05,13,19,11.60,15.90,419.15,2.86,6,0,220,240,537,175,112,0,1.93
+RUN: TestCrop/intake_1s/1/deadline
+TestCrop,intake_1s,1.00,deadline,597,187,B,0,6,63.43,0.00,1800.07,13,68,11.82,63.43,1736.63,2.85,6,0,220,240,537,115,72,0,1.93
+RUN: TestCrop/intake_1s/2/deadline
+TestCrop,intake_1s,2.00,deadline,597,187,B,0,6,63.47,0.00,900.07,13,37,11.80,31.73,868.33,2.86,6,0,220,240,537,115,72,0,1.93
+RUN: TestCrop/intake_1s/4/deadline
+TestCrop,intake_1s,4.00,deadline,597,187,B,0,6,63.60,0.00,450.07,13,19,11.60,15.90,434.17,2.86,6,0,220,240,537,115,72,0,1.93
+RUN: TestCrop/intake_2s/1/submit
+TestCrop,intake_2s,1.00,submit,597,287,S,0,6,63.43,0.00,1740.05,13,37,11.82,63.43,1676.62,2.85,6,0,220,240,537,175,112,0,1.93
+RUN: TestCrop/intake_2s/2/submit
+TestCrop,intake_2s,2.00,submit,597,287,S,0,6,63.47,0.00,870.05,13,19,11.80,31.73,838.32,2.86,6,0,220,240,537,175,112,0,1.93
+RUN: TestCrop/intake_2s/4/submit
+RUN: TestCrop/intake_2s/1/deadline
+TestCrop,intake_2s,4.00,submit,597,287,S,0,6,63.60,0.00,435.05,13,12,11.60,15.90,419.15,2.86,6,0,220,240,537,175,112,0,1.93
+TestCrop,intake_2s,1.00,deadline,597,187,B,0,6,63.43,0.00,1800.07,13,37,11.82,63.43,1736.63,2.85,6,0,220,240,537,115,72,0,1.93
+RUN: TestCrop/intake_2s/2/deadline
+RUN: TestCrop/intake_2s/4/deadline
+TestCrop,intake_2s,2.00,deadline,597,187,B,0,6,63.47,0.00,900.07,13,19,11.80,31.73,868.33,2.86,6,0,220,240,537,115,72,0,1.93
+TestCrop,intake_2s,4.00,deadline,597,187,B,0,6,63.60,0.00,450.07,13,12,11.60,15.90,434.17,2.86,6,0,220,240,537,115,72,0,1.93
+RUN: Carrot/managed/1/submit
+Carrot,managed,1.00,submit,702,297,S,34,6,90.10,0.00,1740.05,0,0,0.00,90.10,1649.95,0.00,0,0,180,360,762,180,117,0,1.97
+RUN: Carrot/managed/2/submit
+Carrot,managed,2.00,submit,702,297,S,34,6,90.00,0.00,870.05,0,0,0.00,45.00,825.05,0.00,0,0,180,360,762,180,117,0,1.97
+RUN: Carrot/managed/4/submit
+Carrot,managed,4.00,submit,702,297,S,34,6,90.40,0.00,435.05,0,0,0.00,22.60,412.45,0.00,0,0,180,360,762,180,117,0,1.97
+RUN: Carrot/managed/1/deadline
+Carrot,managed,1.00,deadline,702,198,B,34,6,90.10,0.00,1800.07,0,0,0.00,90.10,1709.97,0.00,0,0,180,360,762,120,78,0,1.97
+RUN: Carrot/managed/2/deadline
+RUN: Carrot/managed/4/deadline
+Carrot,managed,2.00,deadline,702,198,B,34,6,90.00,0.00,900.07,0,0,0.00,45.00,855.07,0.00,0,0,180,360,762,120,78,0,1.97
+RUN: Carrot/dry/1/submit
+Carrot,managed,4.00,deadline,702,198,B,34,6,90.40,0.00,450.07,0,0,0.00,22.60,427.47,0.00,0,0,180,360,762,120,78,0,1.97
+RUN: Carrot/dry/2/submit
+Carrot,dry,1.00,submit,434,101,D,0,6,216.10,0.00,1740.05,0,0,216.10,216.10,1523.95,0.00,0,0,180,360,494,91,10,0,0.56
+Carrot,dry,2.00,submit,434,101,D,0,6,216.20,0.00,870.05,0,0,216.20,108.10,761.95,0.00,0,0,180,360,494,91,10,0,0.56
+RUN: Carrot/dry/4/submit
+RUN: Carrot/dry/1/deadline
+Carrot,dry,4.00,submit,434,101,D,0,6,216.00,0.00,435.05,0,0,216.00,54.00,381.05,0.00,0,0,180,360,494,91,10,0,0.56
+Carrot,dry,1.00,deadline,434,73,D,0,6,216.10,0.00,1800.07,0,0,216.10,216.10,1583.97,0.00,0,0,180,360,494,63,10,0,0.56
+RUN: Carrot/dry/2/deadline
+Carrot,dry,2.00,deadline,434,73,D,0,6,216.20,0.00,900.07,0,0,216.20,108.10,791.97,0.00,0,0,180,360,494,63,10,0,0.56
+RUN: Carrot/dry/4/deadline
+Carrot,dry,4.00,deadline,434,73,D,0,6,216.00,0.00,450.07,0,0,216.00,54.00,396.07,0.00,0,0,180,360,494,63,10,0,0.56
+RUN: Carrot/canal/1/submit
+Carrot,canal,1.00,submit,697,242,A,0,6,109.28,55.60,1740.05,0,0,15.72,109.28,1630.77,0.00,0,0,180,360,757,158,84,0,1.75
+RUN: Carrot/canal/2/submit
+Carrot,canal,2.00,submit,697,242,A,0,6,109.43,55.87,870.05,0,0,15.67,54.72,815.33,0.00,0,0,180,360,757,158,84,0,1.74
+RUN: Carrot/canal/4/submit
+Carrot,canal,4.00,submit,698,242,A,0,6,109.60,56.13,435.05,0,0,15.60,27.40,407.65,0.00,0,0,180,360,758,158,84,0,1.74
+RUN: Carrot/canal/1/deadline
+Carrot,canal,1.00,deadline,697,163,C,0,6,109.28,55.60,1800.07,0,0,15.72,109.28,1690.78,0.00,0,0,180,360,757,106,57,0,1.75
+RUN: Carrot/canal/2/deadline
+Carrot,canal,2.00,deadline,697,163,C,0,6,109.43,55.87,900.07,0,0,15.67,54.72,845.35,0.00,0,0,180,360,757,106,57,0,1.74
+RUN: Carrot/canal/4/deadline
+Carrot,canal,4.00,deadline,698,163,C,0,6,109.60,56.13,450.07,0,0,15.60,27.40,422.67,0.00,0,0,180,360,758,106,57,0,1.74
+RUN: Carrot/intake_0.5s/1/submit
+Carrot,intake_0.5s,1.00,submit,701,282,S,0,6,94.95,0.00,1740.05,13,195,16.07,94.95,1645.10,3.62,6,0,180,360,761,174,108,0,1.91
+RUN: Carrot/intake_0.5s/2/submit
+Carrot,intake_0.5s,2.00,submit,701,282,S,0,6,94.90,0.00,870.05,13,96,15.67,47.45,822.60,3.64,6,0,180,360,761,174,108,0,1.91
+RUN: Carrot/intake_0.5s/4/submit
+Carrot,intake_0.5s,4.00,submit,702,282,S,0,6,95.20,0.00,435.05,13,50,15.60,23.80,411.25,3.64,6,0,180,360,762,174,108,0,1.91
+RUN: Carrot/intake_0.5s/1/deadline
+Carrot,intake_0.5s,1.00,deadline,701,183,B,0,6,94.95,0.00,1800.07,13,195,16.07,94.95,1705.12,3.62,6,0,180,360,761,114,69,0,1.91
+RUN: Carrot/intake_0.5s/2/deadline
+Carrot,intake_0.5s,2.00,deadline,701,183,B,0,6,94.90,0.00,900.07,13,96,15.67,47.45,852.62,3.64,6,0,180,360,761,114,69,0,1.91
+RUN: Carrot/intake_0.5s/4/deadline
+Carrot,intake_0.5s,4.00,deadline,702,183,B,0,6,95.20,0.00,450.07,13,50,15.60,23.80,426.27,3.64,6,0,180,360,762,114,69,0,1.91
+RUN: Carrot/intake_1s/1/submit
+Carrot,intake_1s,1.00,submit,701,282,S,0,6,94.95,0.00,1740.05,13,100,15.72,94.95,1645.10,3.64,6,0,180,360,761,174,108,0,1.91
+RUN: Carrot/intake_1s/2/submit
+RUN: Carrot/intake_1s/4/submit
+Carrot,intake_1s,2.00,submit,701,282,S,0,6,94.90,0.00,870.05,13,50,15.67,47.45,822.60,3.64,6,0,180,360,761,174,108,0,1.91
+RUN: Carrot/intake_1s/1/deadline
+Carrot,intake_1s,4.00,submit,702,282,S,0,6,95.20,0.00,435.05,13,25,15.60,23.80,411.25,3.68,6,0,180,360,762,174,108,0,1.91
+Carrot,intake_1s,1.00,deadline,701,183,B,0,6,94.95,0.00,1800.07,13,100,15.72,94.95,1705.12,3.64,6,0,180,360,761,114,69,0,1.91
+RUN: Carrot/intake_1s/2/deadline
+Carrot,intake_1s,2.00,deadline,701,183,B,0,6,94.90,0.00,900.07,13,50,15.67,47.45,852.62,3.64,6,0,180,360,761,114,69,0,1.91
+RUN: Carrot/intake_1s/4/deadline
+RUN: Carrot/intake_2s/1/submit
+Carrot,intake_1s,4.00,deadline,702,183,B,0,6,95.20,0.00,450.07,13,25,15.60,23.80,426.27,3.68,6,0,180,360,762,114,69,0,1.91
+Carrot,intake_2s,1.00,submit,701,282,S,0,6,94.95,0.00,1740.05,13,50,15.72,94.95,1645.10,3.63,6,0,180,360,761,174,108,0,1.91
+RUN: Carrot/intake_2s/2/submit
+Carrot,intake_2s,2.00,submit,701,282,S,0,6,94.90,0.00,870.05,13,25,15.67,47.45,822.60,3.68,6,0,180,360,761,174,108,0,1.91
+RUN: Carrot/intake_2s/4/submit
+Carrot,intake_2s,4.00,submit,702,282,S,0,6,95.20,0.00,435.05,13,13,16.73,23.80,411.25,3.51,6,0,180,360,762,174,108,0,1.91
+RUN: Carrot/intake_2s/1/deadline
+Carrot,intake_2s,1.00,deadline,701,183,B,0,6,94.95,0.00,1800.07,13,50,15.72,94.95,1705.12,3.63,6,0,180,360,761,114,69,0,1.91
+RUN: Carrot/intake_2s/2/deadline
+Carrot,intake_2s,2.00,deadline,701,183,B,0,6,94.90,0.00,900.07,13,25,15.67,47.45,852.62,3.68,6,0,180,360,761,114,69,0,1.91
+RUN: Carrot/intake_2s/4/deadline
+Carrot,intake_2s,4.00,deadline,702,183,B,0,6,95.20,0.00,450.07,13,13,16.73,23.80,426.27,3.51,6,0,180,360,762,114,69,0,1.91
+RUN: Tomato/managed/1/submit
+RUN: Tomato/managed/2/submit
+Tomato,managed,1.00,submit,921,291,S,40,6,144.00,0.00,1740.05,0,0,0.00,144.00,1596.05,0.00,0,0,120,540,1161,177,114,0,1.91
+RUN: Tomato/managed/4/submit
+Tomato,managed,2.00,submit,921,291,S,40,6,144.00,0.00,870.05,0,0,0.00,72.00,798.05,0.00,0,0,120,540,1161,177,114,0,1.91
+RUN: Tomato/managed/1/deadline
+Tomato,managed,4.00,submit,921,291,S,40,6,144.40,0.00,435.05,0,0,0.00,36.10,398.95,0.00,0,0,120,540,1161,177,114,0,1.91
+Tomato,managed,1.00,deadline,921,194,B,40,6,144.00,0.00,1800.07,0,0,0.00,144.00,1656.07,0.00,0,0,120,540,1161,118,76,0,1.91
+RUN: Tomato/managed/2/deadline
+Tomato,managed,2.00,deadline,921,194,B,40,6,144.00,0.00,900.07,0,0,0.00,72.00,828.07,0.00,0,0,120,540,1161,118,76,0,1.91
+RUN: Tomato/managed/4/deadline
+Tomato,managed,4.00,deadline,921,194,B,40,6,144.40,0.00,450.07,0,0,0.00,36.10,413.97,0.00,0,0,120,540,1161,118,76,0,1.91
+RUN: Tomato/dry/1/submit
+RUN: Tomato/dry/2/submit
+Tomato,dry,1.00,submit,460,83,D,0,6,600.10,0.00,1740.05,0,0,600.14,600.10,1139.95,0.00,0,0,120,540,700,78,5,0,0.53
+RUN: Tomato/dry/4/submit
+Tomato,dry,2.00,submit,460,83,D,0,6,600.20,0.00,870.05,0,0,600.19,300.10,569.95,0.00,0,0,120,540,700,78,5,0,0.53
+RUN: Tomato/dry/1/deadline
+Tomato,dry,4.00,submit,460,83,D,0,6,600.00,0.00,435.05,0,0,599.99,150.00,285.05,0.00,0,0,120,540,700,78,5,0,0.53
+Tomato,dry,1.00,deadline,460,59,D,0,6,600.10,0.00,1800.07,0,0,600.14,600.10,1199.97,0.00,0,0,120,540,700,54,5,0,0.53
+RUN: Tomato/dry/2/deadline
+RUN: Tomato/dry/4/deadline
+Tomato,dry,2.00,deadline,460,59,D,0,6,600.20,0.00,900.07,0,0,600.19,300.10,599.97,0.00,0,0,120,540,700,54,5,0,0.53
+RUN: Tomato/canal/1/submit
+Tomato,dry,4.00,deadline,460,59,D,0,6,600.00,0.00,450.07,0,0,599.99,150.00,300.07,0.00,0,0,120,540,700,54,5,0,0.53
+Tomato,canal,1.00,submit,769,198,B,0,6,305.32,279.76,1740.05,0,0,15.18,305.32,1434.73,0.00,0,0,120,540,1009,142,56,0,1.22
+RUN: Tomato/canal/2/submit
+Tomato,canal,2.00,submit,769,198,B,0,6,305.80,280.33,870.05,0,0,15.17,152.90,717.15,0.00,0,0,120,540,1009,142,56,0,1.22
+RUN: Tomato/canal/4/submit
+Tomato,canal,4.00,submit,769,198,B,0,6,306.93,281.53,435.05,0,0,15.13,76.73,358.32,0.00,0,0,120,540,1009,142,56,0,1.21
+RUN: Tomato/canal/1/deadline
+RUN: Tomato/canal/2/deadline
+Tomato,canal,1.00,deadline,769,138,C,0,6,305.32,279.76,1800.07,0,0,15.18,305.32,1494.75,0.00,0,0,120,540,1009,97,41,0,1.22
+RUN: Tomato/canal/4/deadline
+Tomato,canal,2.00,deadline,769,138,C,0,6,305.80,280.33,900.07,0,0,15.17,152.90,747.17,0.00,0,0,120,540,1009,97,41,0,1.22
+Tomato,canal,4.00,deadline,769,138,C,0,6,306.93,281.53,450.07,0,0,15.13,76.73,373.33,0.00,0,0,120,540,1009,97,41,0,1.21
+RUN: Tomato/intake_0.5s/1/submit
+Tomato,intake_0.5s,1.00,submit,915,271,S,0,6,154.17,0.00,1740.05,25,311,38.20,154.17,1585.88,4.15,6,0,120,540,1155,170,101,0,1.83
+RUN: Tomato/intake_0.5s/2/submit
+Tomato,intake_0.5s,2.00,submit,912,275,S,0,6,154.17,0.00,870.05,25,156,38.17,77.08,792.97,4.18,6,0,120,540,1152,172,103,0,1.83
+RUN: Tomato/intake_0.5s/4/submit
+Tomato,intake_0.5s,4.00,submit,911,275,S,0,6,154.00,0.93,435.05,23,81,36.13,38.50,396.55,4.20,6,0,120,540,1151,172,103,0,1.83
+RUN: Tomato/intake_0.5s/1/deadline
+Tomato,intake_0.5s,1.00,deadline,915,177,C,0,6,154.17,0.00,1800.07,25,311,38.20,154.17,1645.90,4.15,6,0,120,540,1155,112,65,0,1.83
+RUN: Tomato/intake_0.5s/2/deadline
+Tomato,intake_0.5s,2.00,deadline,912,179,C,0,6,154.17,0.00,900.07,25,156,38.17,77.08,822.98,4.18,6,0,120,540,1152,113,66,0,1.83
+RUN: Tomato/intake_0.5s/4/deadline
+Tomato,intake_0.5s,4.00,deadline,911,179,C,0,6,154.00,0.93,450.07,23,81,36.13,38.50,411.57,4.20,6,0,120,540,1151,113,66,0,1.83
+RUN: Tomato/intake_1s/1/submit
+RUN: Tomato/intake_1s/2/submit
+Tomato,intake_1s,1.00,submit,912,275,S,0,6,154.13,0.00,1740.05,25,156,38.22,154.13,1585.92,4.18,6,0,120,540,1152,172,103,0,1.83
+RUN: Tomato/intake_1s/4/submit
+Tomato,intake_1s,2.00,submit,911,275,S,0,6,153.87,0.93,870.05,23,81,36.30,76.93,793.12,4.19,6,0,120,540,1151,172,103,0,1.83
+RUN: Tomato/intake_1s/1/deadline
+Tomato,intake_1s,4.00,submit,915,271,S,0,6,155.53,16.00,435.05,19,43,37.73,38.88,396.17,4.21,6,0,120,540,1155,170,101,0,1.82
+Tomato,intake_1s,1.00,deadline,912,179,C,0,6,154.13,0.00,1800.07,25,156,38.22,154.13,1645.93,4.18,6,0,120,540,1152,113,66,0,1.83
+RUN: Tomato/intake_1s/2/deadline
+Tomato,intake_1s,2.00,deadline,911,179,C,0,6,153.87,0.93,900.07,23,81,36.30,76.93,823.13,4.19,6,0,120,540,1151,113,66,0,1.83
+RUN: Tomato/intake_1s/4/deadline
+Tomato,intake_1s,4.00,deadline,915,177,C,0,6,155.53,16.00,450.07,19,43,37.73,38.88,411.18,4.21,6,0,120,540,1155,112,65,0,1.82
+RUN: Tomato/intake_2s/1/submit
+Tomato,intake_2s,1.00,submit,911,275,S,0,6,153.83,0.82,1740.05,23,81,36.42,153.83,1586.22,4.19,6,0,120,540,1151,172,103,0,1.83
+RUN: Tomato/intake_2s/2/submit
+Tomato,intake_2s,2.00,submit,912,271,S,0,6,156.03,19.30,870.05,19,43,39.50,78.02,792.03,4.17,6,0,120,540,1152,170,101,0,1.82
+RUN: Tomato/intake_2s/4/submit
+RUN: Tomato/intake_2s/1/deadline
+Tomato,intake_2s,4.00,submit,899,272,S,0,6,159.67,41.40,435.05,17,24,35.07,39.92,395.13,4.29,6,0,120,540,1139,171,101,0,1.79
+Tomato,intake_2s,1.00,deadline,911,179,C,0,6,153.83,0.82,1800.07,23,81,36.42,153.83,1646.23,4.19,6,0,120,540,1151,113,66,0,1.83
+RUN: Tomato/intake_2s/2/deadline
+Tomato,intake_2s,2.00,deadline,912,177,C,0,6,156.03,19.30,900.07,19,43,39.50,78.02,822.05,4.17,6,0,120,540,1152,112,65,0,1.82
+RUN: Tomato/intake_2s/4/deadline
+RUN: Pumpkin/managed/1/submit
+Tomato,intake_2s,4.00,deadline,899,179,C,0,6,159.67,41.40,450.07,17,24,35.07,39.92,410.15,4.29,6,0,120,540,1139,113,66,0,1.79
+Pumpkin,managed,1.00,submit,1302,294,S,49,6,240.00,0.00,1740.05,0,0,0.00,240.00,1500.05,0.00,0,0,20,840,1842,174,120,3,2.51
+RUN: Pumpkin/managed/2/submit
+Pumpkin,managed,2.00,submit,1302,294,S,49,6,240.20,0.00,870.05,0,0,0.00,120.10,749.95,0.00,0,0,20,840,1842,174,120,3,2.51
+RUN: Pumpkin/managed/4/submit
+Pumpkin,managed,4.00,submit,1302,294,S,49,6,240.40,0.00,435.05,0,0,0.00,60.10,374.95,0.00,0,0,20,840,1842,174,120,3,2.51
+RUN: Pumpkin/managed/1/deadline
+Pumpkin,managed,1.00,deadline,1302,196,B,49,6,240.00,0.00,1800.07,0,0,0.00,240.00,1560.07,0.00,0,0,20,840,1842,116,80,2,2.51
+RUN: Pumpkin/managed/2/deadline
+Pumpkin,managed,2.00,deadline,1302,196,B,49,6,240.20,0.00,900.07,0,0,0.00,120.10,779.97,0.00,0,0,20,840,1842,116,80,2,2.51
+RUN: Pumpkin/managed/4/deadline
+Pumpkin,managed,4.00,deadline,1302,196,B,49,6,240.40,0.00,450.07,0,0,0.00,60.10,389.97,0.00,0,0,20,840,1842,116,80,2,2.51
+RUN: Pumpkin/dry/1/submit
+Pumpkin,dry,1.00,submit,705,97,D,0,6,1080.20,0.00,1740.05,0,0,1080.20,1080.20,659.85,0.00,0,0,20,840,1245,92,5,0,0.53
+RUN: Pumpkin/dry/2/submit
+Pumpkin,dry,2.00,submit,705,97,D,0,6,1080.00,0.00,870.05,0,0,1080.06,540.00,330.05,0.00,0,0,20,840,1245,92,5,0,0.53
+RUN: Pumpkin/dry/4/submit
+Pumpkin,dry,4.00,submit,705,97,D,0,6,1080.00,0.00,435.05,0,0,1079.99,270.00,165.05,0.00,0,0,20,840,1245,92,5,0,0.53
+RUN: Pumpkin/dry/1/deadline
+RUN: Pumpkin/dry/2/deadline
+Pumpkin,dry,1.00,deadline,705,68,D,0,6,1080.20,0.00,1800.07,0,0,1080.20,1080.20,719.87,0.00,0,0,20,840,1245,63,5,0,0.53
+Pumpkin,dry,2.00,deadline,705,68,D,0,6,1080.00,0.00,900.07,0,0,1080.06,540.00,360.07,0.00,0,0,20,840,1245,63,5,0,0.53
+RUN: Pumpkin/dry/4/deadline
+Pumpkin,dry,4.00,deadline,705,68,D,0,6,1080.00,0.00,450.07,0,0,1079.99,270.00,180.07,0.00,0,0,20,840,1245,63,5,0,0.53
+RUN: Pumpkin/canal/1/submit
+Pumpkin,canal,1.00,submit,1152,248,A,0,6,377.70,332.93,1740.05,0,0,15.37,377.70,1362.35,0.00,0,0,20,840,1692,146,102,0,1.85
+RUN: Pumpkin/canal/2/submit
+Pumpkin,canal,2.00,submit,1149,248,A,0,6,378.23,333.56,870.05,0,0,15.37,189.12,680.93,0.00,0,0,20,840,1689,146,102,0,1.85
+RUN: Pumpkin/canal/4/submit
+Pumpkin,canal,4.00,submit,1149,248,A,0,6,379.40,335.00,435.05,0,0,15.33,94.85,340.20,0.00,0,0,20,840,1689,146,102,0,1.84
+RUN: Pumpkin/canal/1/deadline
+Pumpkin,canal,1.00,deadline,1152,168,C,0,6,377.70,332.93,1800.07,0,0,15.37,377.70,1422.37,0.00,0,0,20,840,1692,98,70,0,1.85
+RUN: Pumpkin/canal/2/deadline
+Pumpkin,canal,2.00,deadline,1149,168,C,0,6,378.23,333.56,900.07,0,0,15.37,189.12,710.95,0.00,0,0,20,840,1689,98,70,0,1.85
+RUN: Pumpkin/canal/4/deadline
+Pumpkin,canal,4.00,deadline,1149,168,C,0,6,379.40,335.00,450.07,0,0,15.33,94.85,355.22,0.00,0,0,20,840,1689,98,70,0,1.84
+RUN: Pumpkin/intake_0.5s/1/submit
+RUN: Pumpkin/intake_0.5s/2/submit
+Pumpkin,intake_0.5s,1.00,submit,1294,288,S,0,6,250.42,0.00,1740.05,25,504,37.72,250.42,1489.63,4.98,6,0,20,840,1834,168,120,3,2.44
+Pumpkin,intake_0.5s,2.00,submit,1295,289,S,0,6,250.03,0.00,870.05,25,253,35.57,125.02,745.03,4.99,6,0,20,840,1835,169,120,3,2.44
+RUN: Pumpkin/intake_0.5s/4/submit
+Pumpkin,intake_0.5s,4.00,submit,1298,289,S,0,6,249.00,0.00,435.05,25,129,29.47,62.25,372.80,5.03,6,0,20,840,1838,169,120,3,2.45
+RUN: Pumpkin/intake_0.5s/1/deadline
+RUN: Pumpkin/intake_0.5s/2/deadline
+Pumpkin,intake_0.5s,1.00,deadline,1294,191,B,0,6,250.42,0.00,1800.07,25,504,37.72,250.42,1549.65,4.98,6,0,20,840,1834,111,80,2,2.44
+Pumpkin,intake_0.5s,2.00,deadline,1295,191,B,0,6,250.03,0.00,900.07,25,253,35.57,125.02,775.05,4.99,6,0,20,840,1835,111,80,2,2.44
+RUN: Pumpkin/intake_0.5s/4/deadline
+Pumpkin,intake_0.5s,4.00,deadline,1298,191,B,0,6,249.00,0.00,450.07,25,129,29.47,62.25,387.82,5.03,6,0,20,840,1838,111,80,2,2.45
+RUN: Pumpkin/intake_1s/1/submit
+Pumpkin,intake_1s,1.00,submit,1295,289,S,0,6,250.00,0.00,1740.05,25,253,35.63,250.00,1490.05,4.99,6,0,20,840,1835,169,120,3,2.44
+RUN: Pumpkin/intake_1s/2/submit
+RUN: Pumpkin/intake_1s/4/submit
+Pumpkin,intake_1s,2.00,submit,1298,289,S,0,6,248.90,0.00,870.05,25,129,29.67,124.45,745.60,5.03,6,0,20,840,1838,169,120,3,2.45
+Pumpkin,intake_1s,4.00,submit,1302,290,S,0,6,247.67,0.00,435.05,25,67,18.67,61.92,373.13,5.04,6,0,20,840,1842,170,120,3,2.46
+RUN: Pumpkin/intake_1s/1/deadline
+Pumpkin,intake_1s,1.00,deadline,1295,191,B,0,6,250.00,0.00,1800.07,25,253,35.63,250.00,1550.07,4.99,6,0,20,840,1835,111,80,2,2.44
+RUN: Pumpkin/intake_1s/2/deadline
+Pumpkin,intake_1s,2.00,deadline,1298,191,B,0,6,248.90,0.00,900.07,25,129,29.67,124.45,775.62,5.03,6,0,20,840,1838,111,80,2,2.45
+RUN: Pumpkin/intake_1s/4/deadline
+Pumpkin,intake_1s,4.00,deadline,1302,192,B,0,6,247.67,0.00,450.07,25,67,18.67,61.92,388.15,5.04,6,0,20,840,1842,112,80,2,2.46
+RUN: Pumpkin/intake_2s/1/submit
+Pumpkin,intake_2s,1.00,submit,1298,289,S,0,6,248.83,0.00,1740.05,25,129,29.75,248.83,1491.22,5.02,6,0,20,840,1838,169,120,3,2.45
+RUN: Pumpkin/intake_2s/2/submit
+Pumpkin,intake_2s,2.00,submit,1302,290,S,0,6,247.47,0.00,870.05,25,67,18.77,123.73,746.32,5.04,6,0,20,840,1842,170,120,3,2.46
+RUN: Pumpkin/intake_2s/4/submit
+Pumpkin,intake_2s,4.00,submit,1291,288,S,0,6,252.13,7.20,435.05,25,36,41.13,63.03,372.02,4.93,6,0,20,840,1831,168,120,3,2.42
+RUN: Pumpkin/intake_2s/1/deadline
+Pumpkin,intake_2s,1.00,deadline,1298,191,B,0,6,248.83,0.00,1800.07,25,129,29.75,248.83,1551.23,5.02,6,0,20,840,1838,111,80,2,2.45
+RUN: Pumpkin/intake_2s/2/deadline
+Pumpkin,intake_2s,2.00,deadline,1302,192,B,0,6,247.47,0.00,900.07,25,67,18.77,123.73,776.33,5.04,6,0,20,840,1842,112,80,2,2.46
+RUN: Pumpkin/intake_2s/4/deadline
+Pumpkin,intake_2s,4.00,deadline,1291,191,B,0,6,252.13,7.20,450.07,25,36,41.13,63.03,387.03,4.93,6,0,20,840,1831,111,80,2,2.42
+PASS: 144 full-season System scenarios; automated evidence, not a human playthrough
+stage_care,sample_seconds,speed,day10,day20,day30,minimum_money
+stage_managed,1,1.00,99,97,98,180
+stage_managed,1,2.00,99,97,98,180
+stage_managed,1,4.00,99,97,98,180
+stage_dry,1,1.00,45,24,29,119
+stage_dry,1,2.00,45,24,29,119
+stage_dry,1,4.00,45,24,29,119
+stage_canal,1,1.00,84,60,80,180
+stage_canal,1,2.00,84,60,80,180
+stage_canal,1,4.00,84,60,80,180
+stage_intake_1s,1,1.00,84,97,97,180
+stage_intake_1s,1,2.00,84,97,97,180
+stage_intake_1s,1,4.00,84,97,97,180
+stage_intake_1s,2,1.00,84,97,97,180
+stage_intake_1s,2,2.00,84,97,97,180
+stage_intake_1s,2,4.00,84,97,96,180
+stage_intake_1s,3,1.00,84,97,98,180
+stage_intake_1s,3,2.00,84,97,97,180
+stage_intake_1s,3,4.00,84,93,96,180
+PASS: 18 restricted mixed-crop seasons

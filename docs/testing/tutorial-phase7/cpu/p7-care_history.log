@@ -1,0 +1,17 @@
+farm_care_history_test.cpp
+FarmGrid.cpp
+FarmCropSelectionSystem.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropQualitySystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+CommandHistory.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+FarmDocumentSystem: Invalid farm tile occupancy or state.
+FarmDocumentSystem: Invalid farm tile occupancy or state.
+PASS: schema 25 soil/history round trip, invalid input, schema 5/6 migration

@@ -16,6 +16,7 @@ enum class FarmMoistureStatus {
 };
 
 enum class FarmRainIntakeAdvice { None, CanClose, RainOnly };
+enum class FarmBedWater { None, Canal, Retained, Waiting, HandWater, Supplement, Moist, Rain, Excess };
 
 struct FarmGrowthForecast {
 	FarmRainIntakeAdvice rainAdvice = FarmRainIntakeAdvice::None;
@@ -69,8 +70,17 @@ struct FarmWaterGuidance {
 	}
 }
 
+// Output from committed growth only, not an inference from successive frames or saved tiles.
+struct FarmMoldTransitions {
+    bool easing=false;
+    int recovered=-1;
+};
+
 class FarmGrowthSystem final {
 public:
+	// Input volumes and crop demand refer to the same simulation step, regardless of playback speed.
+	[[nodiscard]] static FarmBedWater ReadBedWater(const FarmGrowthForecast& perSimSecond,
+		farm::FarmWaterStatus supply, float canalReceived, float rainReceived, double simSeconds) noexcept;
 	// Advice describes the current state; availability is not measured delivery.
 	[[nodiscard]] static FarmWaterGuidance AnalyzeWater(
 		const farm::FarmTile* tile, const FarmGrowthForecast& forecast,
@@ -81,7 +91,7 @@ public:
 	bool Update(
 		farm::FarmGrid& grid,
 		float deltaTime,
-		float timeScale) const;
+		float timeScale, FarmMoldTransitions* changes=nullptr) const;
 	[[nodiscard]] FarmGrowthForecast Evaluate(
 		const farm::FarmTile& tile,
 		farm::CropType previewCrop = farm::CropType::None,

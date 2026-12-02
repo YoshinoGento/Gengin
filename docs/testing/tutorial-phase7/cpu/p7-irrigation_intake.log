@@ -1,0 +1,17 @@
+farm_irrigation_intake_test.cpp
+FarmGrid.cpp
+FarmIrrigationSystem.cpp
+FarmIrrigationPreviewSystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmEconomySystem.cpp
+FarmCropQualitySystem.cpp
+FarmGrowthComparisonSystem.cpp
+CommandHistory.cpp
+FarmCanalLessonSystem.cpp
+コードを生成中...
+PASS: alternate canal, uphill, undo, actual receipts, rain/manual exclusions, intake close/reopen 1x/4x
+PASS: seed handoff, cancelled sale, chosen crop, original bed, single debit, stale and unaffordable targets
+PASS: forecast branch gain/loss, closed intake, height, retained water, prefix, parity
+Canal lesson: preview, cancel, disconnected route and two watered crops passed
+PASS: intake delivery/conservation 1x2x4x, manual water, history, migration state, stale preview and comparison

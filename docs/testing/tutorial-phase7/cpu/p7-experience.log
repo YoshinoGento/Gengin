@@ -1,0 +1,98 @@
+farm_experience_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmEconomySystem.cpp
+FarmCropQualitySystem.cpp
+FarmGrowthSystem.cpp
+FarmGrowthComparisonSystem.cpp
+FarmIrrigationSystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmProgressionSystem.cpp
+FarmDocumentSystem.cpp
+FarmCropSelectionSystem.cpp
+JsonFile.cpp
+CommandHistory.cpp
+Logger.cpp
+コードを生成中...
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: plant
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: harvest
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: soil
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: trade
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: water
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: rain
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: pests
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: repellent
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: time
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: judging
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: results
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: development
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: book
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: compare
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: recovery
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: records
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: campaign_start
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: final_submission
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: final_failure
+FarmDocumentSystem: Use Save As to name this Farm document first.
+FarmDocumentSystem: Prepared farm is missing or too large.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: final_missed
+PASS: 20 experiences, production actions, immutable originals, save-copy/load

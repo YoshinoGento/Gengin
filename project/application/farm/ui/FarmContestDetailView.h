@@ -1,6 +1,7 @@
 #pragma once
 #include "farm/ui/FarmQualityView.h"
 #include "farm/ui/FarmContestCheerView.h"
+#include "farm/render/FarmContestStageLayout.h"
 
 namespace farmui {
 namespace contestdetail {
@@ -18,26 +19,114 @@ inline Label Hint(FarmQualityFocus focus) noexcept {
     default: return Label::ContestHintUnknown;
     }
 }
-inline void Advice(View& view, const FarmQualityAdvice& advice, float y) {
-    Label label = Label::ContestHintTitle;
-    switch (advice.focus) {
-    case FarmQualityFocus::Maturity: label = Label::ContestReviewMaturity; break;
-    case FarmQualityFocus::Water: label = Label::ContestReviewWater; break;
-    case FarmQualityFocus::Terrain: label = Label::ContestReviewTerrain; break;
-    case FarmQualityFocus::Nutrients: label = Label::ContestReviewNutrients; break;
-    default: break;
+inline Label ReviewAxis(FarmQualityFocus focus) noexcept {
+    switch (focus) {
+    case FarmQualityFocus::Maturity: return Label::ContestReviewMaturity;
+    case FarmQualityFocus::Water: return Label::ContestReviewWater;
+    case FarmQualityFocus::Terrain: return Label::ContestReviewTerrain;
+    case FarmQualityFocus::Nutrients: return Label::ContestReviewNutrients;
+    default: return Label::ContestHintTitle;
     }
+}
+inline void Advice(View& view, const FarmQualityAdvice& advice, float y) {
+    const Label label=ReviewAxis(advice.focus);
     if (label != Label::ContestHintTitle && advice.lowestPercent >= 0)
         view.Metric(label, {680,y,552,38}, 350, std::to_string(advice.lowestPercent)+"%");
     else view.Add(Label::ContestHintTitle, {680,y,552,38});
     view.Add(Hint(advice.focus), {680,y+48,552,38});
 }
+inline void ReviewHistoryRow(View& view, const FarmContestReviewComparison& comparison) {
+    const int change=comparison.Change();
+    const bool height=comparison.focus==FarmQualityFocus::Terrain;
+    const bool day10=comparison.previousDay==FarmContestEntrySystem::kContestDays[0];
+    view.Metric(height ? (day10 ? Label::HeightReviewDay10 : Label::HeightReviewDay20) :
+        (day10 ? Label::WaterReviewDay10 : Label::WaterReviewDay20),
+        {42,650,368,32},239,std::to_string(comparison.previousPercent)+"%");
+    view.Metric(height ? Label::HeightReviewCurrent : Label::WaterReviewCurrent,{419,650,445,32},194,
+        std::to_string(comparison.currentPercent)+"% ("+(change>0 ? "+" : "")+std::to_string(change)+"pt)");
+}
+inline Label NextCrop(const FarmContestComparison& data) noexcept {
+    if (data.quality.pestPenalty>0) return Label::ResultNextPest;
+    switch (data.qualityAdvice.focus) {
+    case FarmQualityFocus::Maturity: return Label::ResultNextRipe;
+    case FarmQualityFocus::Water: return Label::ResultNextWater;
+    case FarmQualityFocus::Terrain: return Label::ResultNextHeight;
+    case FarmQualityFocus::Nutrients: return Label::ResultNextSoil;
+    case FarmQualityFocus::Balanced: return Label::ResultNextKeep;
+    default: return Label::ResultNextUnknown;
+    }
+}
 inline void Summary(View& view, const FarmContestPresentationSystem::Frame& frame) {
     const auto& data = frame.comparison;
     view.Metric(Label::ContestTargetShort, {944,346,288,42}, 166, data.staged ? std::to_string(data.target)+" pt" : "--");
+    if (!frame.complete) return;
+    const auto& advice=data.qualityAdvice;
+    Label best=Label::ResultStrengthUnknown;
+    switch (advice.strongest) {
+    case FarmQualityFocus::Maturity: best=Label::ResultStrengthMaturity; break;
+    case FarmQualityFocus::Water: best=Label::ResultStrengthWater; break;
+    case FarmQualityFocus::Terrain: best=Label::ResultStrengthTerrain; break;
+    case FarmQualityFocus::Nutrients: best=Label::ResultStrengthSoil; break;
+    default: break;
+    }
+    constexpr Rect evidence{42,650,384,32}, review{444,650,414,32}, next{42,683,814,32};
+    if (data.previousReview) ReviewHistoryRow(view,*data.previousReview);
+    else {
+        if (advice.highestPercent>=0) view.Metric(best,evidence,292,std::to_string(advice.highestPercent)+"%");
+        else view.Add(best,evidence);
+        if (data.quality.pestPenalty>0)
+            view.Metric(Label::PestPenalty,review,268,"-"+std::to_string(data.quality.pestPenalty)+" pt");
+        else if (advice.lowestPercent>=0 && advice.lowestPercent!=advice.highestPercent)
+            view.Metric(ReviewAxis(advice.focus),review,268,std::to_string(advice.lowestPercent)+"%");
+    }
+    if (data.previousSize)
+        view.Add(Label::CompareEntrySize,next,{Action::ContestTab,static_cast<int>(Page::Size)});
+    else view.Add(NextCrop(data),next);
+    if (data.valid && data.staged && !data.passed)
+        view.Add(Label::ReadContestPaper,FarmContestStageLayout::PaperBounds(frame),
+            {Action::ContestTab,static_cast<int>(Page::Quality)});
+}
+inline void FailedReview(View& view, const FarmContestComparison& data) {
+    view.Metric(Label::PaperShortfall,{680,249,552,40},250,std::to_string(data.shortfall)+" pt");
+    view.Metric(Label::ContestTabQuality,{680,304,258,40},106,std::to_string(data.qualityPoints)+" / 60");
+    view.Metric(Label::ContestTabSize,{949,304,283,40},117,std::to_string(data.sizePoints)+" / 40");
+    const auto& advice=data.qualityAdvice;
+    const bool weightGoal=data.sizeAdvice==FarmContestSizeAdvice::MoreSize;
+    if (data.metWeightGoal) {
+        const auto& goal=*data.metWeightGoal;
+        view.Metric(Label::PaperPriorGoalMet,{680,352,552,38},340,std::to_string(goal.grams)+" g");
+        view.Metric(Label::PaperLines,{680,395,552,38},338,
+            std::to_string(goal.previousLine)+" / "+std::to_string(data.target)+" pt");
+        view.Add(weightGoal && data.qualityGoal ? Label::PaperRetryChoice :
+            weightGoal || data.qualityGoal ? Label::PaperRetryOne : Label::PaperBothNeeded,{680,438,552,38});
+        if (weightGoal) view.Metric(Label::PaperWeightRoute,{680,483,552,40},292,
+            std::to_string(data.referenceGrams)+" g (+"+std::to_string(data.additionalGrams)+" g)",
+            {Action::ContestSizeTarget,static_cast<int>(Page::Size)});
+        if (data.qualityGoal) view.Metric(Label::PaperQualityRoute,{680,weightGoal ? 528.f : 483.f,552,40},308,
+            std::to_string(*data.qualityGoal)+" / 100 (+"+std::to_string(*data.qualityGoal-data.quality.score)+")");
+        view.Add(advice.partial ? Label::ContestPartialShort : NextCrop(data),{680,572,552,32});
+        return;
+    }
+    if (data.quality.pestPenalty>0)
+        view.Metric(Label::PestPenalty,{680,375,552,38},320,"-"+std::to_string(data.quality.pestPenalty)+" pt");
+    else if (advice.lowestPercent>=0)
+        view.Metric(ReviewAxis(advice.focus),{680,375,552,38},350,std::to_string(advice.lowestPercent)+"%");
+    view.Add(NextCrop(data),{680,421,552,42});
+    if (weightGoal) {
+        view.Metric(Label::SizeActualGrams,{680,478,256,38},143,std::to_string(data.grams)+" g");
+        view.Metric(Label::SizeTargetGrams,{948,478,284,38},176,std::to_string(data.referenceGrams)+" g");
+        view.Metric(Label::SizeCompareGoal,{680,525,552,42},330,"+"+std::to_string(data.additionalGrams)+" g",
+            {data.previousSize ? Action::ContestSizeTarget : Action::ContestTab,static_cast<int>(Page::Size)});
+    } else if (data.sizeAdvice==FarmContestSizeAdvice::ImproveQuality)
+        view.Add(Label::ContestQualityNeeded,{680,490,552,38});
+    if (advice.partial) view.Add(Label::ContestPartialShort,{680,weightGoal ? 571.f : 542.f,552,32});
+    if (data.previousReview && data.previousReview->focus==FarmQualityFocus::Terrain &&
+        data.previousReview->currentPercent==100 && data.previousReview->Change()>0)
+        view.Add(Label::PaperKeepHeight,{42,683,814,32});
 }
 inline void Quality(View& view, const FarmContestComparison& data) {
     const auto& q = data.quality;
+    if (data.previousReview) ReviewHistoryRow(view,*data.previousReview);
     view.radar.visible = true; view.radar.numberedAxes = false;
     view.radar.offset = {-46,68}; view.radar.scale = 1.1f;
     const std::array<float,4> values{{q.maturity,q.waterBalance,q.terrainFit,q.nutrientBalance}};
@@ -52,6 +141,10 @@ inline void Quality(View& view, const FarmContestComparison& data) {
             std::to_string(static_cast<int>(std::lround(view.radar.values[i]*100)))+"%" : "--");
     }
     view.Add(Label::ContestRadarScaleShort, {220,548,240,32});
+    if (data.valid && data.staged && !data.passed) {
+        FailedReview(view,data);
+        return;
+    }
     view.Metric(Label::ContestQualityScoreShort, {680,260,552,42}, 300, std::to_string(data.qualityPoints)+" / 60");
     Advice(view,data.qualityAdvice,332);
     if (q.pestPenalty > 0) {
@@ -61,17 +154,34 @@ inline void Quality(View& view, const FarmContestComparison& data) {
     } else view.Add(Label::ContestAxesShort, {680,440,552,38});
     if (data.qualityAdvice.partial) view.Add(Label::ContestPartialShort, {680,q.pestPenalty > 0 ? 540.f : 496.f,552,38});
 }
-inline void Size(View& view, const FarmContestComparison& data) {
+inline void Size(View& view, const FarmContestPresentationSystem::Frame& frame) {
+    const auto& data=frame.comparison;
     view.Add(Label::ContestActual, {80,248,500,38});
     view.Add(CropLabel(data.quality.crop), {80,292,500,38});
-    view.Add(data.referenceAvailable ? Label::ContestExampleShort : Label::ContestNoReference, {720,248,512,38});
-    if (data.referenceAvailable) view.Add(Label::ContestExampleCondition, {720,292,512,38});
+    if (frame.ShowsPreviousSize()) {
+        const auto& previous=*data.previousSize;
+        view.Add(Label::PreviousWeight,{720,248,512,38});
+        view.Add(CropLabel(data.quality.crop),{720,292,512,38});
+        view.Metric(Label::ContestWeightShort,{80,500,500,38},220,std::to_string(data.grams)+" g");
+        view.Metric(Label::ContestWeightShort,{720,500,512,38},220,std::to_string(previous.grams)+" g");
+        view.Metric(Label::ContestSizeScoreShort,{80,550,500,38},260,std::to_string(data.sizePoints)+" / 40");
+        view.Metric(Label::ContestSizeScoreShort,{720,550,512,38},260,std::to_string(previous.points)+" / 40");
+        const int change=data.sizePoints-previous.points;
+        view.Metric(Label::SizePointChange,{42,650,816,38},350,(change>0 ? "+" : "")+std::to_string(change)+" pt");
+        return;
+    }
+    const bool weightGoal=data.sizeAdvice==FarmContestSizeAdvice::MoreSize;
+    view.Add(weightGoal ? Label::SizeTargetGrams : data.referenceAvailable ? Label::ContestExampleShort : Label::ContestNoReference, {720,248,512,38});
+    if (data.referenceAvailable) view.Add(weightGoal ? Label::SizeSameContest : Label::ContestExampleCondition, {720,292,512,38});
     view.Metric(Label::ContestWeightShort, {80,500,500,38}, 220, std::to_string(data.grams)+" g");
     view.Metric(Label::ContestWeightShort, {720,500,512,38}, 220,
         data.referenceAvailable ? std::to_string(data.referenceGrams)+" g" : "--");
-    if (data.sizeAdvice == FarmContestSizeAdvice::MoreSize)
+    if (weightGoal) {
         view.Metric(Label::ContestMoreShort, {48,550,720,38}, 400, "+"+std::to_string(data.additionalGrams)+" g");
-    else view.Add(data.sizeAdvice == FarmContestSizeAdvice::ImproveQuality ? Label::ContestQualityNeeded :
+        view.Add(data.sizeCare==FarmQualityFocus::Water ? Label::SizeWaterCare :
+            data.sizeCare==FarmQualityFocus::Nutrients ? Label::SizeSoilCare : Label::SizeGeneralCare,
+            {42,655,818,45});
+    } else view.Add(data.sizeAdvice == FarmContestSizeAdvice::ImproveQuality ? Label::ContestQualityNeeded :
         data.staged ? Label::ContestPassedShort : Label::ContestLegacyShort, {48,550,720,38});
     view.Metric(Label::ContestSizeScoreShort, {800,550,432,38}, 240, std::to_string(data.sizePoints)+" / 40");
 }
@@ -89,7 +199,8 @@ inline void BuildContestDetailView(View& view, const FarmContestPresentationSyst
         view.Add(Label::FinalClearTitle, {startX+(48-startX)*settle,64-50*settle,
             width+(smallWidth-width)*settle,96-46*settle});
         view.items[view.count-1].opacity=frame.verdictReveal;
-    } else view.Add(Label::ContestDetailTitle, {48,20,500,42});
+    } else view.Add(frame.page==Page::Quality && data.valid && data.staged && !data.passed ?
+        Label::ExperienceResults : Label::ContestDetailTitle, {48,20,500,42});
     view.Metric(Label::ContestEventDay, {680,20,220,42}, 128, std::to_string(data.day));
     if (frame.unsubmitted) {
         view.Add(frame.verdictVisible ? Label::ContestMissed : Label::ContestJudging, {680,174,552,52});
@@ -117,7 +228,7 @@ inline void BuildContestDetailView(View& view, const FarmContestPresentationSyst
     switch (frame.page) {
     case Page::Result: Summary(view,frame); break;
     case Page::Quality: Quality(view,data); break;
-    case Page::Size: Size(view,data); break;
+    case Page::Size: Size(view,frame); break;
     }
     if (frame.explanation && !summary) {
         view.Add(Label::ContestRuleShort, {48,606,600,32});
@@ -126,7 +237,7 @@ inline void BuildContestDetailView(View& view, const FarmContestPresentationSyst
     if(frame.finalClear) for(std::size_t i=1;i<view.count;++i) view.items[i].opacity*=frame.resultReveal;
     if(frame.finalClear && summary && !complete) contestcheer::Build(view,frame.cheer);
     view.Add(!complete ? (frame.finalClear ? Label::FinalClearSkip : Label::ContestReveal) : frame.page==Page::Result ?
-        (frame.finalClear ? Label::FinalClearContinue : Label::ContestDetailBack) : Label::ContestSummaryBack,
+        (frame.finalClear ? Label::FinalClearContinue : frame.returnToFarm ? Label::Resume : Label::ContestDetailBack) : Label::ContestSummaryBack,
         kBack, {!complete ? Action::ContestReveal : frame.page==Page::Result ? Action::ContestDetailClose : Action::ContestTab,0});
 }
 }

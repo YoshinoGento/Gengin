@@ -113,7 +113,13 @@ bool FarmGrid::IsValidTile(const FarmTile& tile) noexcept
 bool FarmGrid::SetTile(int index, const FarmTile& tile)
 {
     if (index < 0 || index >= GetTileCount() || !IsValidTile(tile)) return false;
-    tiles_[static_cast<std::size_t>(index)] = tile;
+    auto& old = tiles_[static_cast<std::size_t>(index)];
+    if (old.crop!=tile.crop || old.state!=tile.state || old.pests.warningDay!=tile.pests.warningDay ||
+        old.mold.Phase()!=tile.mold.Phase() || IsHarvestReady(old)!=IsHarvestReady(tile)) ++healthRevision_;
+    // Flow samples survive moisture/growth ticks, not a gate, crop, or channel edit (including Undo).
+    if (old.feature!=tile.feature || old.heightLevel!=tile.heightLevel || old.irrigationEnabled!=tile.irrigationEnabled ||
+        old.state!=tile.state || old.crop!=tile.crop || old.retainsPondBank!=tile.retainsPondBank) ++irrigationRevision_;
+    old = tile;
     return true;
 }
 

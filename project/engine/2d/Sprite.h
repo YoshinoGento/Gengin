@@ -45,7 +45,7 @@ public:
     void SetTexture(uint32_t textureHandle);
 
     // テクスチャ切り出し範囲（左上座標、サイズ）
-    void SetTextureRect(const Vector2& leftTop, const Vector2& size);
+    void SetTextureRect(const Vector2& leftTop, const Vector2& size, float frameBorder = 0.0f);
 
     // アンカーポイント（0.5, 0.5で中心、0,0で左上）
     void SetAnchorPoint(const Vector2& anchorPoint) { anchorPoint_ = anchorPoint; }
@@ -95,4 +95,5 @@ private:
     Texture2DHandle textureHandle_{};
     Vector2 textureLeftTop_ = { 0.0f, 0.0f }; // テクスチャの左上オフセット
     Vector2 textureSize_ = { 100.0f, 100.0f }; // テクスチャの切り出しサイズ
+    float frameBorder_ = 0.0f;
 };

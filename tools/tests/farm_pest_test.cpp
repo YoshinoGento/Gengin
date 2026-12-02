@@ -80,6 +80,23 @@ void CheckNextGoals() {
     }
     FarmEconomySystem economy;
     FarmNextGoalFacts reminder;
+    {
+        farmui::View view{};
+        FarmNextGoal goal{}; goal.kind=Kind::BuySeed;
+        farmui::BuildFarmNextGoalView(view,goal,false,false,{},false,true);
+        Check(view.Hit({700,44}).action==farmui::Action::OpenSeedShop,"field button opens the actual shop");
+        view={};
+        farmui::BuildFarmNextGoalView(view,goal,false);
+        Check(view.Hit({700,44}).action==farmui::Action::None,"unavailable shop leaves a noninteractive objective");
+        view.IconButton(farmui::Label::Terrain,farmui::HUDIcon::Terrain,{200,24,52,52},{farmui::Action::TerrainField});
+        view.IconButton(farmui::Label::Terrain,farmui::HUDIcon::Terrain,{260,24,52,52},{farmui::Action::TerrainField},false);
+        view.Outline(farmui::Action::TerrainField);
+        Check(view.items[1].lessonOutline && !view.items[2].lessonOutline &&
+            view.Hit({215,43}).action==farmui::Action::TerrainField,"outline follows the available control");
+        Check(farmui::WaterRoutePrompt(7.9f)==farmui::Label::PracticalWaterGoal &&
+            farmui::WaterRoutePrompt(8.f)==farmui::Label::PracticalWaterEntry &&
+            !farmui::WaterRouteNeedsOutline(15.9f) && farmui::WaterRouteNeedsOutline(16.f),"hint escalation");
+    }
     reminder.contest = {Status::Reserved, 20};
     reminder.field = FarmWaterAdvice::Harvest;
     Check(FarmNextGoalSystem::Evaluate(reminder).kind == Kind::Harvest, "reservation must not hide harvest");
@@ -112,6 +129,20 @@ void CheckNextGoals() {
     quality.basePrice = quality.salePrice = 170;
     quality.harvestSize = {1.5f, true};
     Check(economy.AddHarvest(quality, 1, 6), "contest fixture");
+    {
+        farm::FarmGrid field;
+        farm::FarmTile bed{}; bed.state=farm::FarmTileState::Tilled;
+        Check(field.Initialize(1,1) && field.SetTile(0,bed),"stored harvest bed");
+        FarmNextGoalContext c; c.selectedCrop=carrot; c.waterAdvice=FarmWaterAdvice::Plant;
+        auto next=[&]{return FarmNextGoalSystem::Evaluate(FarmNextGoalSystem::Inspect(field,economy,c)).kind;};
+        Check(next()==Kind::SellForSeeds,"no link to non-existent store in practice");
+        c.canOpenStore=true;
+        Check(next()==Kind::StoredHarvest,"learn storage after real harvest");
+        const auto id=economy.GetHarvestRecord(0)->id;
+        Check(economy.SetHarvestProtection(id,true,economy.GetInventoryGeneration()) && next()!=Kind::StoredHarvest,
+            "do not point to sale of the only protected crop");
+        Check(economy.SetHarvestProtection(id,false,economy.GetInventoryGeneration()),"restore fixture");
+    }
     Check(FarmNextGoalSystem::InspectSeeds(economy, carrot) == Access::CanSell, "funds through sale");
     Check(FarmNextGoalSystem::InspectContest(economy, 7).status == Status::None &&
         FarmNextGoalSystem::InspectContest(economy, 8).status == Status::ProtectAndReserve &&
@@ -342,6 +373,8 @@ int ScorePath(bool cured) {
         reloaded.harvest.quality.pestPenalty == result.harvest.quality.pestPenalty, "contest result changed after reload");
     FarmContestPresentationSystem::Frame frame;
     frame.comparison.quality = reloaded.harvest.quality;
+    frame.complete = true;
+    frame.page = decltype(frame.page)::Quality;
     frame.adviceReveal = 1.0f;
     view = {};
     farmui::BuildContestDetailView(view, frame);

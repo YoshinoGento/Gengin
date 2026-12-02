@@ -1,0 +1,19 @@
+{
+  "pid": 3004,
+  "sha256": "5DEC73057D580E27B6EBC9FBD159D152000B08CE91C53E42EBB0A498576D9572",
+  "utc": "2026-12-01T02:09:32.3292726Z",
+  "workingBytes": 270311424,
+  "privateBytes": 437923840,
+  "gpuMemory": [
+    {
+      "Name": "pid_3004_luid_0x00000000_0x00010C2D_phys_0",
+      "DedicatedUsage": 0,
+      "SharedUsage": 10715136
+    },
+    {
+      "Name": "pid_3004_luid_0x00000000_0x00011042_phys_0",
+      "DedicatedUsage": 215969792,
+      "SharedUsage": 66027520
+    }
+  ]
+}

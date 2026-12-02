@@ -25,7 +25,7 @@ PREVIEW_PATH = ROOT / "generated/codex_checks/farm_item_icons_20261019/icons_pre
 MANIFEST_PATH = ATLAS_PATH.with_suffix(".sources.json")
 CELL = 64
 COLUMNS = 8
-ROWS = 4
+ROWS = 7  # Four legacy rows plus the bottle thumbnail and 192px counter illustration.
 PADDING = 4
 OUTLINE = 2
 
@@ -370,6 +370,53 @@ def inventory_crate(draw):
     line(draw, [(18, 20), (28, 24), (45, 17)], PAPER)
 
 
+def spray_bottle(size):
+    # One original drawing for both viewing distances. The negative space below
+    # the nozzle and the curved trigger distinguish a sprayer from a seed packet.
+    s = 6
+    art = Image.new("RGBA", (64*s, 64*s))
+    d = ImageDraw.Draw(art)
+
+    def poly(points, color):
+        d.polygon([(x*s, y*s) for x, y in points], fill=color)
+
+    def path(points, color, width):
+        d.line([(x*s, y*s) for x, y in points], fill=color, width=round(width*s), joint="curve")
+
+    deep, teal, mint = "#19454a", "#227a75", "#71b6a5"
+    # Blow-moulded bottle: narrow indented grip, sloping shoulders and a broad foot.
+    shell=[(34,17),(44,17),(44,25),(42,27),(43,32),(49,37),(51,41),(51,54),
+           (49,58),(45,59),(23,59),(20,57),(19,54),(20,42),(22,38),
+           (27,34),(31,30),(33,25)]
+    poly(shell,INK)
+    poly([(35,19),(42,19),(42,25),(40,27),(41,33),(48,39),(49,42),(49,54),
+          (47,56),(44,57),(24,57),(22,55),(22,42),(25,38),(32,32),(35,26)],"#e6eee5")
+    poly([(40,26),(42,25),(40,29),(42,33),(48,39),(49,42),(49,54),
+          (46,57),(25,57),(23,55),(41,54),(45,52),(45,41),(37,34)],"#adbfba")
+    path([(24,42),(25,39),(32,33)],"#ffffff",1.4)
+    # Wrap label with a shield and a single white leaf; no brand or copied lettering.
+    poly([(21,40),(46,39),(50,41),(50,52),(45,54),(21,54)],teal)
+    poly([(44,39),(50,41),(50,52),(45,54)],deep)
+    path([(22,52),(44,52),(49,51)],"#f4c566",1.2)
+    poly([(27,42),(33,40),(39,42),(38,47),(34,51),(29,49)],"#f4ead0")
+    poly([(29,47),(31,43),(36,42),(35,46),(32,48)],teal)
+    # Pump with rear palm rest, adjustable nozzle and amber finger lever.
+    poly([(22,12),(32,12),(32,16),(28,17),(25,22),(20,24),(18,22),(22,18)],INK)
+    poly([(24,14),(30,14),(27,16),(24,21),(20,22),(24,17)],"#e6aa4f")
+    poly([(13,8),(22,8),(28,6),(40,5),(46,6),(49,9),(50,14),(44,13),
+          (42,18),(33,18),(31,13),(24,13),(20,15),(13,15)],deep)
+    poly([(19,9),(29,8),(39,6.5),(44,7.5),(47,9),(48,12),(42,11),(40,15),
+          (35,15),(33,11),(23,11),(20,13)],teal)
+    path([(24,9),(37,7.5),(42,7.5)],mint,1.1)
+    poly([(12,8),(18,8),(18,15),(12,15)],INK)
+    poly([(13,9),(16,9),(16,14),(13,14)],"#e8ad57")
+    poly([(32,17),(44,17),(44,22),(32,22)],deep)
+    path([(33,18),(43,18)],mint,1)
+    for x in (34,37,40):
+        path([(x,19),(x,21)],teal,1)
+    return art.resize((size,size),Image.Resampling.LANCZOS)
+
+
 # Append/reorder only with a coordinated runtime index change.
 ICONS = (
     ("hoe", hoe),
@@ -404,16 +451,21 @@ ICONS = (
     ("minus", minus),
     ("close", close),
     ("inventory_crate", inventory_crate),
+    ("fungicide", None),
 )
 
 
 def generate_atlas():
-    if len(ICONS) != COLUMNS * ROWS or len({name for name, _ in ICONS}) != len(ICONS):
-        raise ValueError("The atlas requires exactly 32 unique named icons")
+    if len(ICONS) != 33 or len({name for name, _ in ICONS}) != len(ICONS):
+        raise ValueError("Icon order or shelf-art region changed")
     atlas = Image.new("RGBA", (COLUMNS * CELL, ROWS * CELL))
     for index, (name, paint) in enumerate(ICONS):
         cell = Image.new("RGBA", (CELL, CELL))
-        if name in PARTS or name in PACKETS:
+        if name == "fungicide":
+            cell = spray_bottle(CELL)
+            # Remove invisible resampling tails at the edge of the cell.
+            cell.putalpha(cell.getchannel("A").point(lambda a: 0 if a < 8 else a))
+        elif name in PARTS or name in PACKETS:
             cell = item_icon(name)
         else:
             if paint is None:
@@ -426,6 +478,7 @@ def generate_atlas():
         ):
             raise ValueError(f"{index}:{name} violates the transparent gutter: {bounds}")
         atlas.paste(cell, (index % COLUMNS * CELL, index // COLUMNS * CELL))
+    atlas.paste(spray_bottle(3*CELL), (CELL,4*CELL))
     return atlas
 
 
@@ -434,7 +487,7 @@ def generate_preview(atlas):
     font = ImageFont.load_default_imagefont()
     margin, tile_width, tile_height, header = 20, 146, 122, 52
     width = margin * 2 + COLUMNS * tile_width
-    section_height = ROWS * tile_height + header
+    section_height = ((len(ICONS)+COLUMNS-1)//COLUMNS) * tile_height + header
     preview = Image.new("RGB", (width, section_height * 2), "#26383c")
     draw = ImageDraw.Draw(preview)
     for section, (background, foreground) in enumerate(
@@ -442,7 +495,7 @@ def generate_preview(atlas):
     ):
         top = section * section_height
         draw.rectangle((0, top, width - 1, top + section_height - 1), fill=background)
-        draw.text((margin, top + 17), "ITEM-DERIVED FARM HUD | 64px / 48px | fixed indices 00-31",
+        draw.text((margin, top + 17), "ITEM-DERIVED FARM HUD | 64px / 48px | fixed indices 00-32",
                   fill=foreground, font=font)
         for index, (name, _) in enumerate(ICONS):
             x = margin + index % COLUMNS * tile_width
@@ -500,7 +553,7 @@ def main():
         MANIFEST_PATH.write_text(provenance, encoding="utf-8")
     if args.preview:
         emit(PREVIEW_PATH, generate_preview(atlas), args.check)
-    print(f"PASS: 32 cells, {atlas.width}x{atlas.height} RGBA, {PADDING}px minimum transparent gutter")
+    print(f"PASS: {len(ICONS)} icons and shelf art, {atlas.width}x{atlas.height} RGBA")
 
 
 if __name__ == "__main__":

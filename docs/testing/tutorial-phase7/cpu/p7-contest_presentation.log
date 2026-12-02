@@ -1,0 +1,14 @@
+farm_contest_presentation_test.cpp
+FarmEconomySystem.cpp
+FarmCropQualitySystem.cpp
+コードを生成中...
+PASS: 2304 conditional cheer selections,16 reachable pairs,96 bubble layouts and lifecycle
+PASS: front/rear 48/144, touchdown 3.21..4.26 seconds, grounded fade and terminal descent for all pieces
+PASS: 501 particle frames, 192-piece cap, depth order, world bounds and guarded output
+PASS: 186852 particle vertices within moving-camera viewport
+PASS: final-clear anticipation/alternating cheers/results, all .05s skip points, phase cues, layout and immutable scores
+PASS: world nameplate projected width 165.717 -> 243.25; face inside rigid board
+ceremony bounds 294.921,213.338 .. 745.348,510.048, crop half-depth 1.57692
+PASS: 2127492 ceremony vertices across camera/size variants
+PASS: 286680 projected mesh vertices and shared scale
+PASS: 4545 comparisons, integer boundaries, advice, legacy, layout, reveal and missing ceremonies

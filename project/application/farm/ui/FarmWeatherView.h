@@ -7,7 +7,8 @@ namespace farmui {
 inline void BuildWeatherView(View& view, FarmWeatherSystem::View weather,
     FarmRainIntakeAdvice advice = FarmRainIntakeAdvice::None) {
     using P = FarmWeatherSystem::Phase;
-    if (weather.phase == P::Disabled) return;
+    // The harvest receipt owns this HUD slot until its feedback expires.
+    if (weather.phase == P::Disabled || view.feedback) return;
     const Label label = weather.phase == P::ForecastRain ? Label::WeatherForecast :
         weather.phase != P::Rain ? Label::WeatherClear :
         advice == FarmRainIntakeAdvice::CanClose ? Label::RainCanClose :

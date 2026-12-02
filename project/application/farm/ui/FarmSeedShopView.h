@@ -32,7 +32,9 @@ struct SeedShopLayout {
         return {(x - 640.0f) * unit, (360.0f - y) * unit, z};
     }
 };
-inline void BuildSeedShopView(View& view, const FarmSeedShopSystem& shop, const FarmEconomySystem& economy) {
+enum class SeedShopVisit { Normal, FirstSeed, ReturnToBed };
+inline void BuildSeedShopView(View& view, const FarmSeedShopSystem& shop, const FarmEconomySystem& economy,
+    SeedShopVisit visit=SeedShopVisit::Normal,bool newCrop=false) {
     if (!shop.IsOpen()) return;
     view.modal = true; view.seedShop = true;
     const auto quote = shop.Evaluate(economy);
@@ -75,12 +77,16 @@ inline void BuildSeedShopView(View& view, const FarmSeedShopSystem& shop, const 
         else if (shop.GetNotice() == FarmSeedShopSystem::Notice::Changed) notice = Label::ShopChanged;
         else if (shop.GetNotice() == FarmSeedShopSystem::Notice::Failed) notice = Label::Failure;
         else if (!quote.available) notice = quote.total > quote.money ? Label::ShopNoMoney : Label::ShopUnavailable;
+        if (visit==SeedShopVisit::FirstSeed && notice==Label::ShopChoose) notice=Label::HomeShopFirst;
+        if (visit==SeedShopVisit::Normal && newCrop && notice==Label::ShopChoose) notice=Label::NewCropUse;
+        if (visit==SeedShopVisit::ReturnToBed && notice==Label::ShopPurchased) notice=Label::HomeShopBought;
     }
     if (quote.unlockDay > 0) view.Metric(Label::StageUnlockDay, {48,620,810,42}, 200, std::to_string(quote.unlockDay));
     else view.Add(notice, {48, 620, 810, 42});
     view.Add(confirming ? Label::ShopPay : Label::ShopReview, {882, 518, 346, 50},
         {confirming ? Action::ShopConfirm : Action::ShopReview}, quote.available);
-    view.Add(confirming ? Label::Cancel : Label::Resume, {928, 620, 300, 52},
-        {confirming ? Action::ShopCancel : Action::ShopClose});
+    const bool toBed=!confirming && visit==SeedShopVisit::ReturnToBed;
+    view.Add(confirming ? Label::Cancel : toBed ? Label::HomeShopReturn : Label::Resume, {928, 620, 300, 52},
+        {confirming ? Action::ShopCancel : Action::ShopClose},true,toBed);
 }
 }

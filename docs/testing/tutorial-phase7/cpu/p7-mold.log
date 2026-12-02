@@ -1,0 +1,30 @@
+farm_mold_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropSelectionSystem.cpp
+FarmCropQualitySystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmIrrigationSystem.cpp
+FarmGrowthSystem.cpp
+FarmVisualSystem.cpp
+FarmGrowthComparisonSystem.cpp
+CommandHistory.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+FarmDocumentSystem: Farm document parse failed: [json.exception.out_of_range.403] key 'mold' not found
+FarmDocumentSystem: Invalid farm tile occupancy or state.
+FarmDocumentSystem: Invalid mold state.
+FarmDocumentSystem: Invalid farm tile occupancy or state.
+FarmDocumentSystem: Invalid or missing fungicide inventory.
+FarmDocumentSystem: Invalid mold protection duration.
+FarmDocumentSystem: Invalid farm tile occupancy or state.
+FarmDocumentSystem: Invalid or missing fungicide inventory.
+PASS fungicide: shop, selected bed, timer, expiry, no cure, pause, save and legacy. Initial file: generated/codex_checks\prevention_52140641992500\saves\farm_1796091084421_0.json
+Verified exhibition starting save: generated/codex_checks\mold_viewing_farm_52140764721400
+PASS mold effects: normal onset, 30 concurrent beds, bed bounds, no replay, fading and harvest
+PASS mold: timing, relief, forecast, normal rain, wait, HUD, harvest, save migration and rejection

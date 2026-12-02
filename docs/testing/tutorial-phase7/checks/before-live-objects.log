@@ -1,0 +1,8 @@
+gbv=1 game_frames=1231
+warnings=0 errors=0 discarded=0
+live: Live ID3D12Device at 0x0000020E9A28F8F0, Refcount: 6
+live: 	Live ID3D12Resource at 0x0000020EFEC482D0, Refcount: 1, IntRef: 0
+live: 	Live ID3D12Resource at 0x0000020EFEC469B0, Refcount: 1, IntRef: 0
+live: 	Live ID3D12RootSignature at 0x0000020EFEA66700, Refcount: 1, IntRef: 1
+live: 	Live ID3D12PipelineState at 0x0000020EF2564B90, Refcount: 1, IntRef: 0
+PASS execution diagnostics; inspect live-object list separately

@@ -1,0 +1,9 @@
+gpu=NVIDIA GeForce RTX 4060 Laptop GPU width=1280 height=720 gbv=1
+load_us=31764.6 reopen_us=0.1 extra_srv=1 extra_texture_bytes=12079872 process_private_delta=12681216 dxgi_local_delta=12582912
+cycle=0 active_srv=11 released_srv=2 textures=10 texture_bytes=106861336 adapter_process_local_bytes=163643392
+load_us=33334.4 reopen_us=0.2 extra_srv=1 extra_texture_bytes=12079872 process_private_delta=69632 dxgi_local_delta=12582912
+cycle=1 active_srv=11 released_srv=2 textures=10 texture_bytes=106861336 adapter_process_local_bytes=163643392
+load_us=34835.9 reopen_us=0.2 extra_srv=1 extra_texture_bytes=12079872 process_private_delta=0 dxgi_local_delta=12582912
+cycle=2 active_srv=11 released_srv=2 textures=10 texture_bytes=106861336 adapter_process_local_bytes=163643392
+warnings=0 errors=0 discarded=0
+PASS

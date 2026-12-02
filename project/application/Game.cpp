@@ -81,6 +81,9 @@ void Game::Update() {
 	ImGuiManager::GetInstance()->End();
 }
 
+#if defined(FARM_TEST_FRAME_TIMING)
+void EndFarmTestFrame(ID3D12GraphicsCommandList* list);
+#endif
 void Game::Draw() {
 	GetDxCommon()->PreDraw();
 	GetSrvManager()->PreDraw();
@@ -97,5 +100,8 @@ void Game::Draw() {
 	// ImGui is composited on the swapchain after the gamma-corrected game image.
 	ImGuiManager::GetInstance()->Draw();
 	GetDxCommon()->RestoreRenderTextureToRenderTarget();
+#if defined(FARM_TEST_FRAME_TIMING)
+	EndFarmTestFrame(GetDxCommon()->GetCommandList());
+#endif
 	GetDxCommon()->PostDraw();
 }

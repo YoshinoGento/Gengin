@@ -119,23 +119,29 @@ bool FarmEconomySystem::RemoveHarvest(farm::CropType crop, int quantity) noexcep
 	return true;
 }
 
-bool FarmEconomySystem::AddHarvest(
-	const FarmCropQualityResult& quality, int quantity, int harvestedDay) noexcept
+bool FarmEconomySystem::CanAddHarvest(
+	const FarmCropQualityResult& quality, int quantity, int harvestedDay) const noexcept
 {
 	const int slot = farm::ToCropSlot(quality.crop);
 	int addedValue = 0;
-	if (!IsRecordedQualityValid(quality) || slot < 0 || quantity <= 0 || harvestedDay < 0 ||
-		harvestRecordCount_ >= kMaxHarvestRecords ||
-		nextHarvestRecordId_ == (std::numeric_limits<int>::max)() ||
-		!TryMultiplyNonNegative(quality.salePrice, quantity, addedValue) ||
-		cropCounts_[slot] > (std::numeric_limits<int>::max)() - quantity ||
-		cropValues_[slot] > (std::numeric_limits<int>::max)() - addedValue) {
-		return false;
-	}
+	constexpr int limit = (std::numeric_limits<int>::max)();
+	return IsRecordedQualityValid(quality) && slot >= 0 && quantity > 0 && harvestedDay >= 0 &&
+		harvestRecordCount_ < kMaxHarvestRecords && nextHarvestRecordId_ != limit &&
+		TryMultiplyNonNegative(quality.salePrice, quantity, addedValue) &&
+		cropCounts_[slot] <= limit - quantity && cropValues_[slot] <= limit - addedValue;
+}
+
+bool FarmEconomySystem::AddHarvest(
+	const FarmCropQualityResult& quality, int quantity, int harvestedDay) noexcept
+{
+	if (!CanAddHarvest(quality, quantity, harvestedDay)) return false;
+	const int slot = farm::ToCropSlot(quality.crop);
 	cropCounts_[slot] += quantity;
-	cropValues_[slot] += addedValue;
+	cropValues_[slot] += quality.salePrice * quantity;
 	lastHarvestQuality_ = quality;
-	harvestRecords_[harvestRecordCount_++] = {quality, quantity, nextHarvestRecordId_++, false, harvestedDay};
+	const bool after = harvestedDay>0 && std::any_of(contestResults_.begin(),contestResults_.end()-1,
+		[harvestedDay](const auto& entry){ return entry.contestDay==harvestedDay; });
+	harvestRecords_[harvestRecordCount_++] = {quality, quantity, nextHarvestRecordId_++, false, harvestedDay, after};
 	return true;
 }
 
@@ -456,9 +462,14 @@ bool FarmEconomySystem::ValidateSnapshot(const Snapshot& snapshot) noexcept
 	}
 	std::array<long long, farm::kFarmCropTypeCount> counts{}, values{};
 	bool reservationValid = snapshot.contestReservationId == 0;
+	const auto validOrder=[&](const HarvestRecord& record) {
+		return !record.afterSubmission || std::any_of(snapshot.contestResults.begin(),snapshot.contestResults.end()-1,
+			[&](const auto& previous){ return previous.contestDay>0 && previous.contestDay==record.harvestedDay &&
+				previous.harvest.id<record.id; });
+	};
 	for (std::size_t i = 0; i < snapshot.harvestRecordCount; ++i) {
 		const auto& record = snapshot.harvestRecords[i];
-		if (record.quantity <= 0 || record.harvestedDay < 0 || !IsRecordedQualityValid(record.quality) ||
+		if (!validOrder(record) || record.quantity <= 0 || record.harvestedDay < 0 || !IsRecordedQualityValid(record.quality) ||
 			record.id <= 0 || record.id >= snapshot.nextHarvestRecordId) return false;
 		for (std::size_t j = 0; j < i; ++j) if (snapshot.harvestRecords[j].id == record.id) return false;
 		if (record.id == snapshot.contestReservationId) reservationValid = CanReserveForContest(record);
@@ -473,8 +484,10 @@ bool FarmEconomySystem::ValidateSnapshot(const Snapshot& snapshot) noexcept
 		const auto& result = snapshot.contestResults[i];
 		if (result.contestDay == 0) continue;
 		const auto& harvest = result.harvest;
-		if (result.contestDay != FarmContestEntrySystem::kContestDays[i] || harvest.id >= snapshot.nextHarvestRecordId ||
-			FarmContestEntrySystem::Evaluate(result.contestDay, &harvest).issue != FarmContestEntryIssue::Eligible) return false;
+		const auto entry=FarmContestEntrySystem::Evaluate(result.contestDay,&harvest);
+		if (!validOrder(harvest) || result.contestDay != FarmContestEntrySystem::kContestDays[i] ||
+			harvest.id >= snapshot.nextHarvestRecordId || entry.contestDay!=result.contestDay ||
+			entry.issue!=FarmContestEntryIssue::Eligible) return false;
 		const auto judge = FarmContestJudgeSystem::Evaluate(&harvest, kFarmContestSubmissionRulesV1);
 		if (!judge.IsValid() || result.qualityPoints != judge.qualityPoints || result.sizePoints != judge.sizePoints) return false;
 		for (std::size_t j = 0; j < snapshot.harvestRecordCount; ++j)

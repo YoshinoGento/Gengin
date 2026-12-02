@@ -278,6 +278,22 @@ FarmToolActionResult FarmToolActionSystem::EvaluateTool(
     return PlanTool(grid, tileIndex, tool, selectedCrop, economySystem).result;
 }
 
+FarmToolActionSystem::SeedBed FarmToolActionSystem::InspectSeedBed(const farm::FarmGrid& grid,int index,
+    farm::CropType crop,const FarmEconomySystem& economy) const noexcept
+{
+    const auto* tile=grid.GetTile(index);
+    const auto ideal=IdealSeedHeight(crop);
+    if (!tile || !ideal || tile->state==farm::FarmTileState::Planted) return SeedBed::Unavailable;
+    const auto seed=EvaluateTool(grid,index,FarmTool::Seed,crop,&economy).status;
+    SeedBed use;
+    if (seed==FarmToolActionStatus::Applied) use=SeedBed::Ready;
+    else if (seed==FarmToolActionStatus::NoSeed) use=SeedBed::NeedSeed;
+    else if (seed!=FarmToolActionStatus::Locked && tile->state==farm::FarmTileState::Empty &&
+        EvaluateTool(grid,index,FarmTool::Hoe,crop,&economy).status==FarmToolActionStatus::Applied) use=SeedBed::TillFirst;
+    else return SeedBed::Unavailable;
+    return tile->heightLevel==*ideal ? use : SeedBed::OtherHeight;
+}
+
 FarmToolPlan FarmToolActionSystem::PlanTool(
     const farm::FarmGrid& grid, int tileIndex, FarmTool tool,
     farm::CropType selectedCrop, const FarmEconomySystem* economy) const noexcept

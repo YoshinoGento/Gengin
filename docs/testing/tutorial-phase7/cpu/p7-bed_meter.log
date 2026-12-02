@@ -1,0 +1,17 @@
+farm_bed_meter_test.cpp
+FarmGrid.cpp
+FarmGrowthSystem.cpp
+FarmCanalLessonSystem.cpp
+FarmIrrigationSystem.cpp
+FarmIrrigationPreviewSystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmCropQualitySystem.cpp
+FarmEconomySystem.cpp
+CommandHistory.cpp
+コードを生成中...
+PASS: Phase 5 real growth and pest receipts, relapse, multi-bed warnings, Undo, deferred stock and stale targets.
+health_cached_selection_ns=6.154
+health_cached_selection_ns=6.18
+health_cached_selection_ns=6.148
+PASS: 4 profiles x 20 bins; bare soil, coach, removed targets and 10 invalid samples; watering and mold; ripe ring stays 20 across storage limits; dated harvest parity (4 crops x 4 days); live practice board: carrot 0, ripe tomato 20, picked bed -1.

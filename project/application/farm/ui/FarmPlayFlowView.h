@@ -30,11 +30,16 @@ inline void BuildPlayFlowView(View& view, FarmPlayFlow::Phase phase, const FarmH
         view.Add(data.freeFarming ? Label::FreeMode : data.contestSeason ? Label::SeasonMode : Label::TrialStart,
             {40, 28, 810, 44});
         view.Metric(Label::TrialDay, {900, 28, 332, 44}, 170, std::to_string(data.day));
-        if (canalLesson) view.Add(Label::LessonIntro,{40,544,1184,42});
-        else if (data.freeFarming || data.contestSeason)
+        view.Add(Label::LessonIntro,{40,493,1184,42});
+        if (data.freeFarming || data.contestSeason)
             view.Add(data.freeFarming ? Label::FreeGoal : staged ? Label::CampaignGoal : Label::SeasonGoal, {40,544,1184,42});
-        else view.Metric(Label::TrialGoal, {40, 510, 1184, 42}, 650, std::to_string(data.goalMoney) + "G");
-        view.Add(canalLesson ? Label::LessonBegin : Label::TrialBegin, {40,628,560,56}, {Action::FlowContinue},true,true);
+        else view.Metric(Label::TrialGoal, {40, 544, 1184, 42}, 650, std::to_string(data.goalMoney) + "G");
+        const bool practiceFirst = canalLesson && data.day==1;
+        if (canalLesson) view.Add(Label::PracticeDeviceScope,{40,587,1184,32});
+        view.Add(practiceFirst ? Label::LessonBegin : Label::TrialBegin, {40,628,560,56},
+            {practiceFirst ? Action::LessonStart : Action::FlowContinue},true,true);
+        if (canalLesson) view.Add(practiceFirst ? Label::TrialBegin : Label::PracticeStart,{710,628,520,56},
+            {practiceFirst ? Action::FlowContinue : Action::LessonStart});
         return;
     }
     view.Add(data.freeFarming ? Label::FreeMode : data.contestSeason ? Label::SeasonMode : result ? Label::TrialComplete : Label::TrialStart, {166, 66, 940, 52});

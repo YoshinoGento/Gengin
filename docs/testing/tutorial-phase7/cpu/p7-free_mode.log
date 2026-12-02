@@ -1,0 +1,17 @@
+farm_free_mode_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropSelectionSystem.cpp
+FarmCropQualitySystem.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+FarmDocumentSystem: Farm economy field has an invalid size: cropCounts
+FarmDocumentSystem: Farm economy field has an invalid size: cropCounts
+FarmDocumentSystem: Invalid or missing farm play mode.
+FarmDocumentSystem: Unsupported Farm document metadata.
+PASS: FreeFarming rules, money/day limits, notices, overflow, mode transitions, current schema roundtrip and legacy rejection
+Boundary fixture: generated/codex_checks\free_mode_52221898114400

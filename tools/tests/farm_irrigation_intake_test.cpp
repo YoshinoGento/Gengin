@@ -4,6 +4,10 @@
 #include "farm/core/FarmGrid.h"
 #include "farm/system/FarmIrrigationSystem.h"
 #include "farm/system/FarmCanalLessonSystem.h"
+#include "farm/system/FarmIrrigationLesson.h"
+#include "farm/system/FarmFieldInput.h"
+#include "farm/system/FarmHomeIntake.h"
+#include "farm/system/FarmSeedShopSystem.h"
 #include "farm/system/FarmIrrigationPreviewSystem.h"
 #include "farm/system/FarmToolActionSystem.h"
 #include "farm/system/FarmEconomySystem.h"
@@ -18,6 +22,135 @@ void Check(bool ok, const char* what) { if (!ok) throw std::runtime_error(what);
 }
 int main() try {
     using namespace farm;
+    {
+        FarmCanalLessonSystem l;
+        using P=FarmCanalLessonSystem::Phase;
+        const auto wait=[&] {
+            for(int n=0;n<1800 && l.State()==P::Flowing;++n) l.Tick(1.f/60);
+            Check(l.State()==P::Reached && l.Read().received>=l.kNoticeableGain,"receipt from target, not topology");
+        };
+        Check(l.Begin() && l.Preview(l.kGap) && l.Connect() && l.Read().received==0,"confirmation is not delivery");
+        wait();
+        Check(l.TrySecond() && l.Read().received==0 && !l.Read().moved,"second design starts without evidence from the first bed");
+        Check(l.Preview(18) && !l.Read().extension && !l.WillReach() && !l.Connect(),"connected neighbor but uphill");
+        l.Cancel();
+        Check(l.Preview(6) && l.Read().extension && !l.WillReach() && l.Connect() && l.State()==P::Choose,
+              "can commit a useful unfinished route");
+        Check(l.UndoExtension() && !l.UndoExtension() && l.Board().GetTile(6)->feature==FarmTileFeature::None,
+              "undo only own extension");
+        for(int i:{6,1,2,3,4}) Check(l.Preview(i) && l.Connect(),"alternate north route");
+        wait();
+        const float before=l.Moisture();
+        Check(l.ToggleTargetIntake() && !l.Read().intakeOpen,"close just the bed intake");
+        for(int n=0;n<60;++n) l.Tick(1.f/60);
+        Check(l.Moisture()==before && l.Read().received==0 && l.Board().GetTile(4)->waterAmount>0,"closed bed, wet ditch");
+        Check(l.ToggleTargetIntake() && l.Read().received==0,"opening not receipt");
+        for(int n=0;n<60;++n) l.Tick(1.f/60);
+        Check(l.Read().received>0 && l.Moisture()>before && l.BeginFieldWork(),"resumed and optional observation exits");
+    }
+    {
+        FarmGrid g; Check(g.Initialize(5,2),"remote bed fixture");
+        FarmTile c{}; c.feature=FarmTileFeature::WaterSource; c.waterAmount=1; Check(g.SetTile(0,c),"source");
+        c.feature=FarmTileFeature::Canal; c.waterAmount=0; Check(g.SetTile(2,c) && g.SetTile(3,c),"dry downstream canal");
+        FarmTile b{}; b.state=FarmTileState::Planted; b.crop=CropType::Carrot; Check(g.SetTile(8,b),"distant crop");
+        FarmIrrigationSystem w; w.Initialize(); FarmIrrigationLesson e;
+        FarmIrrigationPreviewSystem p; p.Initialize();
+        Check(p.Begin(g,1,FarmIrrigationPreviewOperation::ToggleCanal) && p.Forecast().NewlyConnectedCrop(g)==8,"upstream edit nominates downstream bed");
+        p.Cancel(); Check(p.Forecast().NewlyConnectedCrop(g)<0 && !e.Learned(g),"cancel clears nomination");
+        Check(g.SetTile(1,c),"confirm upstream gap"); e.Watch(g,w,8); e.Observe(g,w);
+        Check(!e.Learned(g),"no skill on topology alone");
+        for(int n=0;n<600 && !e.Learned(g);++n) { w.UpdateWater(g,1.f/60,1); e.Observe(g,w); }
+        Check(e.Learned(g),"remote actual receipt after upstream reconnection");
+    }
+    for(float speed:{1.f,4.f}) {
+        FarmGrid g; Check(g.Initialize(3,2),"observer board");
+        FarmIrrigationSystem w; w.Initialize(); FarmIrrigationLesson e;
+        FarmTile bed{}, ditch{}, source{};
+        bed.state=FarmTileState::Planted; bed.crop=CropType::Carrot;
+        ditch.feature=FarmTileFeature::Canal; source.feature=FarmTileFeature::WaterSource;
+        source.waterAmount=1;
+        Check(g.SetTile(1,ditch) && g.SetTile(4,bed),"dry disconnected");
+        e.Watch(g,w,1); w.UpdateWater(g,.1f,speed,.001f); e.Observe(g,w);
+        Check(w.GetLastTileFlows(g)[4].rainReceived>0 && !e.Learned(g),"rain is not canal delivery");
+        FarmEconomySystem economy; economy.Initialize(); FarmToolActionSystem tools; tools.Initialize();
+        Check(g.SelectTile(4) && tools.ApplyTool(g,FarmTool::Water,CropType::Carrot,economy),"water by hand");
+        e.Observe(g,w); Check(!e.Learned(g),"manual water is not irrigation");
+        Check(g.SetTile(0,source),"connect source");
+        e.Watch(g,w,1); e.Observe(g,w); Check(!e.Learned(g),"no receipt upon construction");
+        w.UpdateWater(g,.1f,speed);
+        Check(w.GetLastTileFlows(g)[4].soilReceived>0,"real receipt on planted neighbor");
+        Check(e.Observe(g,w) && e.Learned(g) && e.HasCurrentReceipt(g) && !e.Observe(g,w),
+            "ordinary design delivers once at tested speed");
+        FarmIrrigationLesson fresh; fresh.Watch(g,w,4); fresh.Observe(g,w);
+        Check(!fresh.Learned(g),"already wet bed and old step not skill");
+        Check(g.SelectTile(4) && tools.SetSelectedIrrigation(g,false) && tools.Undo(),"edit and undo");
+        Check(w.GetLastTileFlows(g).empty() && !e.HasCurrentReceipt(g),
+            "undo invalidates displayed receipt without clearing prior experience");
+        w.UpdateWater(g,.1f,speed); fresh.Observe(g,w); Check(!fresh.Learned(g),"old watch cancelled");
+        fresh.Watch(g,w,4); Check(g.SetTile(4,{}),"crop disappears");
+        w.UpdateWater(g,.1f,speed); fresh.Observe(g,w); Check(!fresh.Learned(g),"no credit for removed plant");
+        Check(g.Initialize(3,2) && !e.Learned(g),"document generation resets learning");
+    }
+    std::cout<<"PASS: alternate canal, uphill, undo, actual receipts, rain/manual exclusions, intake close/reopen 1x/4x\n";
+    {
+        FarmGrid grid; Check(grid.Initialize(3,2),"seed visit board");
+        FarmTile soil; soil.state=FarmTileState::Tilled;
+        constexpr int bed=4;
+        Check(grid.SetTile(0,soil) && grid.SetTile(bed,soil),"two indistinguishable beds");
+        const auto generation=grid.GetGeneration();
+        FarmToolActionSystem tools; tools.Initialize();
+        FarmEconomySystem economy; economy.Initialize();
+        auto next=[&](CropType crop) { return home::SeedForBed(grid,bed,generation,tools,economy,crop); };
+        const auto money=economy.GetMoney();
+        auto visit=next(CropType::Carrot);
+        Check(visit==home::Hint{home::Step::BuySeed,bed,CropType::Carrot,generation},"no seeds: offer shop for pinned bed");
+        FarmSeedShopSystem shop; shop.Open(visit.crop);
+        Check(shop.BeginConfirmation(economy),"review only");
+        shop.CancelConfirmation(); shop.Close();
+        Check(next(CropType::Carrot)==visit && economy.GetMoney()==money && !economy.GetTotalSeedCount(),"leave unpaid and retry");
+        shop.Open(CropType::Tomato); Check(shop.BeginConfirmation(economy),"review alternate crop");
+        auto paid=shop.Confirm(economy); Check(paid.Succeeded(),"buy selected seed");
+        auto sow=next(paid.crop);
+        Check(sow==home::Hint{home::Step::Sow,bed,CropType::Tomato,generation} && next(CropType::Carrot)==sow,
+            "use owned seed before suggesting another purchase");
+        Check(grid.SetSelectedIndex(bed) && tools.ApplyTool(grid,FarmTool::Seed,sow.crop,economy),"plant pinned bed");
+        Check(economy.GetMoney()==money-paid.spentMoney && economy.GetSeedCount(sow.crop)==0 &&
+            grid.GetTile(0)->state==FarmTileState::Tilled && grid.GetTile(bed)->crop==paid.crop &&
+            next(sow.crop).step==home::Step::None,"one seed once in original bed");
+        Check(grid.Initialize(3,2) && grid.SetTile(bed,soil) && next(sow.crop).step==home::Step::None,"discard replaced field");
+        FarmRules broke{}; broke.initialMoney=0; economy.Initialize(broke);
+        Check(home::SeedForBed(grid,bed,grid.GetGeneration(),tools,economy,CropType::Carrot).tile<0,"no unaffordable guide loop");
+        std::cout<<"PASS: seed handoff, cancelled sale, chosen crop, original bed, single debit, stale and unaffordable targets\n";
+    }
+    {
+        using home::Step;
+        FarmGrid g; FarmIrrigationSystem water; water.Initialize();
+        FarmToolActionSystem actions; actions.Initialize();
+        auto hint=[&]{water.Rebuild(g); return home::Inspect(g,water);};
+        Check(hint().step==Step::None,"no home target on empty grid");
+        Check(g.Initialize(5,4),"new home");
+        auto p=hint();
+        Check(p.step==Step::Source && p.tile%5==0 && g.GetSelectedIndex()==0,"read-only intake recommendation");
+        Check(g.SetSelectedIndex(p.tile) && actions.ToggleSelectedWaterSource(g),"home source");
+        auto q=hint();
+        Check(q.step==Step::Canal && q.tile==p.tile+1 && g.SetSelectedIndex(q.tile) && actions.ToggleSelectedCanal(g),"home ditch");
+        auto b=hint();
+        Check(b.step==Step::Till && water.GetSupplyingCanalIndex(b.tile)==q.tile,"home bed linked to real ditch");
+        FarmEconomySystem economy; economy.Initialize();
+        Check(g.SetSelectedIndex(b.tile) && actions.ApplyTool(g,FarmTool::Hoe,CropType::Carrot,economy),"home till");
+        Check(hint()==home::Hint{Step::Ready,b.tile},"existing bed is not tilled again");
+        Check(actions.SetSelectedIrrigation(g,false) && hint().tile!=b.tile,"never promise a closed bed water");
+        Check(pond::Start(g),"pond home");
+        p=hint();
+        Check(p.step==Step::Bank && pond::IsBank(g,p.tile) && g.GetTile(p.tile-1)->feature==FarmTileFeature::Canal,"real intake facing canal");
+        Check(g.SetSelectedIndex(p.tile) && actions.ToggleSelectedCanal(g) && pond::IsOpen(g,p.tile),"open actual pond");
+        b=hint(); Check(b.step==Step::Till && water.GetSupplyingCanalIndex(b.tile)>=0,"pond supplies bed");
+        Check(g.Initialize(1,2) && hint().step==Step::None,"no space for source ditch bed");
+        Check(g.Initialize(3,1),"steep field");
+        FarmTile source; source.feature=FarmTileFeature::WaterSource;
+        FarmTile hill; hill.heightLevel=1;
+        Check(g.SetTile(0,source) && g.SetTile(1,hill) && hint().step==Step::None,"no uphill or duplicate source suggestion");
+    }
     {
         FarmGrid g; assert(g.Initialize(5,4));
         FarmTile source{}, dry{}, crop{};
@@ -97,6 +230,27 @@ int main() try {
         }
         Check(!lesson.TrySecond(), "lesson ends after second crop");
         Check(lesson.Primary() == R::Exit && lesson.Back() == R::Exit, "completion exits");
+        Check(lesson.BeginFieldWork() && !lesson.BeginFieldWork(), "practice starts exactly once");
+        const int plot=lesson.Selection();
+        Check(!lesson.WorkAt(-1) && lesson.WorkAt(plot) && !lesson.WorkAt(plot), "till once at target");
+        FieldToolWheel wheel;
+        const auto scroll=[&](int delta){ if (const int turns=wheel.Sample(delta)) lesson.CycleFieldTool(turns); };
+        scroll(-60); scroll(0);
+        Check(lesson.Read().tool==FarmTool::Hoe, "partial notch does not change tool");
+        scroll(-60);
+        Check(lesson.Read().tool==FarmTool::Water, "one downward notch advances one tool");
+        scroll(240);
+        Check(lesson.Read().tool==FarmTool::Harvest, "upward wheel wraps across hoe");
+        scroll(-360);
+        Check(lesson.Read().tool==FarmTool::Seed && lesson.Read().work==FarmCanalLessonSystem::FieldStep::Sow &&
+            lesson.Selection()==plot, "scroll changes selection only");
+        Check(lesson.WorkAt(plot) && lesson.Board().GetTile(plot)->crop==CropType::Carrot, "sow practice seed");
+        const float dry=lesson.Board().GetTile(plot)->moisture;
+        lesson.CycleFieldTool(-1);
+        Check(lesson.WorkAt(plot) && lesson.Board().GetTile(plot)->moisture>dry, "water sown plot");
+        lesson.Equip(FarmTool::Harvest);
+        Check(!lesson.WorkAt(plot) && lesson.WorkAt(lesson.kFirst) && !lesson.WorkAt(lesson.Selection()) &&
+            lesson.Read().work==FarmCanalLessonSystem::FieldStep::Done, "only ripe practice plant is harvested");
         Check(lesson.Begin() && lesson.Target() == lesson.kFirst && lesson.Primary() == R::Handled &&
             lesson.Primary() == R::Handled && lesson.State() == P::Flowing, "restart and confirm by keyboard");
         Check(lesson.Primary() == R::Ignored && lesson.Back() == R::Exit, "flowing input policy");

@@ -19,6 +19,10 @@ inline constexpr std::array<Rect, 4> panels{{status, economy, selected, tools}};
 [[nodiscard]] constexpr Rect SeedSlot(int index) noexcept {
     return {682.0f + index * 68.0f, 628, 60, 60};
 }
+inline constexpr Rect fungicide = SeedSlot(3);
+[[nodiscard]] constexpr Rect ToolTray(bool withSpray) noexcept {
+    return {tools.x, tools.y, withSpray ? fungicide.x + fungicide.width + 8 - tools.x : tools.width, tools.height};
+}
 [[nodiscard]] constexpr Rect UtilitySlot(int index) noexcept {
     return {1204, 336.0f + index * 64.0f, 52, 52};
 }

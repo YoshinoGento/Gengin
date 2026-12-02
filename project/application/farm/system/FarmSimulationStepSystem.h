@@ -1,4 +1,5 @@
 #pragma once
+#include "farm/system/FarmDiseaseLessons.h"
 #include "farm/system/FarmContestDaySystem.h"
 #include "farm/system/FarmGrowthSystem.h"
 #include "farm/system/FarmGrowthComparisonSystem.h"
@@ -23,6 +24,7 @@ public:
         FarmProgressionSystem& progression;
         FarmGrowthComparisonSystem* comparison = nullptr;
         farm::FarmMoldVisualSystem* moldVisual = nullptr;
+        farm::FarmDiseaseLessons* diseaseLessons = nullptr;
     };
     struct Result {
         bool advanced = false, dayChanged = false, pestWarning = false, weatherChanged = false;
@@ -56,7 +58,10 @@ public:
         // Growth can change tile identity at maturity; capture flow while it is still valid.
         const auto water = c.irrigation.GetLastStep(c.grid);
         const auto beforeMold = c.moldVisual ? c.moldVisual->Capture(c.grid) : farm::FarmMoldVisualSystem::Cases{};
-        c.growth.Update(c.grid, delta, clock.timeScale);
+        FarmMoldTransitions moldChanges{};
+        c.growth.Update(c.grid, delta, clock.timeScale, c.diseaseLessons ? &moldChanges : nullptr);
+        if (c.diseaseLessons && (moldChanges.easing || moldChanges.recovered>=0))
+            c.diseaseLessons->AfterGrowth(c.grid,moldChanges);
         if (c.moldVisual) c.moldVisual->AfterGrowth(c.grid, beforeMold);
         const bool endedAfter = c.comparison && c.comparison->ObserveAfterStep(c.grid, delta, clock.timeScale);
         c.contest.Advance(c.date, delta, c.economy.GetContestResults(), boundary, !c.progression.IsFreeFarming());

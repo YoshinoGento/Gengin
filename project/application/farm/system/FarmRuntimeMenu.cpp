@@ -9,6 +9,9 @@
 #include "farm/ui/FarmObservationView.h"
 #include "farm/ui/FarmSaleView.h"
 #include "io/Input.h"
+#include "base/Framework.h"
+#include "base/FrameClock.h"
+#include "base/WinApp.h"
 #include <algorithm>
 #include <cmath>
 
@@ -19,7 +22,17 @@ bool FarmRuntimeController::UpdateControlGuide(const FarmRuntimeContext& s, cons
     const bool helpKey = input.TriggerKey(InputKey::H);
     const bool helpPad = input.TriggerGamepadButton(InputGamepadButton::Back);
     if (controlGuide_) {
-        if (helpKey || helpPad || hit.action == Action::GuideClose || input.TriggerKey(InputKey::Escape) ||
+        if (waterDemo_) {
+            if (helpKey || helpPad || hit.action==Action::WaterDemoBack || input.TriggerKey(InputKey::Escape) || input.TriggerGamepadButton(InputGamepadButton::B))
+                waterDemo_.reset();
+            else {
+                const auto* fw=Framework::GetInstance();
+                if(fw && fw->GetWinApp() && fw->GetFrameClock() && GetForegroundWindow()==fw->GetWinApp()->GetHwnd())
+                    waterDemo_->Tick(fw->GetFrameClock()->GetRealDeltaSeconds());
+            }
+        } else if (ui_.HasWaterDemo() && (hit.action==Action::WaterDemoOpen || input.TriggerKey(InputKey::Enter) || input.TriggerGamepadButton(InputGamepadButton::A))) {
+            waterDemo_.emplace();
+        } else if (helpKey || helpPad || hit.action == Action::GuideClose || input.TriggerKey(InputKey::Escape) ||
             input.TriggerGamepadButton(InputGamepadButton::B)) {
             controlGuide_.reset();
             open_ = guideFromMenu_;
@@ -41,6 +54,8 @@ bool FarmRuntimeController::UpdateControlGuide(const FarmRuntimeContext& s, cons
         const bool key = helpKey || (focused && input.TriggerKey(InputKey::Enter));
         if (!pad && !key && hit.action != Action::OpenControlGuide) return false;
         guideFromMenu_ = open_;
+        ui_.PrepareWaterDemo();
+        waterDemo_.reset();
         open_ = true;
         hotbarSlot_ = -1;
         controlGuide_ = pad ? GuideDevice::Pad : key ? GuideDevice::Keys : GuideDevice::Mouse;
@@ -56,6 +71,8 @@ void FarmRuntimeController::BuildSaleOverview(const FarmRuntimeContext& s) {
     const auto& economy=s.farmEconomySystem;
     state.confirming=saleReview_.Confirming(); state.notice=saleReview_.GetNotice();
     state.quote=state.confirming ? saleReview_.Frozen() : saleReview_.Current(economy);
+    state.hold=saleReview_.InspectHold(economy,s.farmDateSystem.GetDay());
+    state.desk=FarmContestSubmissionSystem::InspectDesk(economy,s.farmDateSystem.GetDay());
     state.owned[0]=economy.GetTotalCropCount();
     for (int i=0;i<farm::kPlayableCropCount;++i) state.owned[i+1]=economy.GetCropCount(farm::PlayableCrop(i));
     state.editable=!s.farmProgressionSystem.IsCleared() && !s.farmIrrigationPreviewSystem.IsActive() && !s.host.IsTimelineScrubbing();
@@ -73,6 +90,12 @@ bool FarmRuntimeController::HandleSaleRequest(const FarmRuntimeContext& s,farmui
     if (saleReview_.Confirming() && request.action!=Action::SaleConfirm && request.action!=Action::SaleCancel) return true;
     const bool editable=!s.farmProgressionSystem.IsCleared() && !s.farmIrrigationPreviewSystem.IsActive() && !s.host.IsTimelineScrubbing();
     switch (request.action) {
+    case Action::ProtectHarvest: {
+        const auto hold=saleReview_.InspectHold(s.farmEconomySystem,s.farmDateSystem.GetDay());
+        // A valid click continues to the same protection command as the detailed inventory.
+        return !editable || hold.held || hold.choices!=1 || hold.id<=0 || hold.id!=request.argument ||
+            request.inventoryGeneration!=s.farmEconomySystem.GetInventoryGeneration();
+    }
     case Action::SaleSelect:
         if (request.argument>=0 && request.argument<=farm::kPlayableCropCount)
             (void)saleReview_.Select(request.argument==0 ? farm::CropType::None : farm::PlayableCrop(request.argument-1));
@@ -100,6 +123,11 @@ void FarmRuntimeController::BuildMenuOverview(const FarmRuntimeContext& s) {
     farmui::MenuOverviewState state;
     state.mainGameOnly = mainGameOnly_;
     state.page=page_;
+    if (flow_.GetPhase()==FarmPlayFlow::Phase::Playing && !s.farmProgressionSystem.IsCleared() && !s.host.IsTimelineScrubbing()) {
+        state.news=progressLessons_.Next(HasBlockingContestNotice() ||
+            diseaseLessons_.Inspect(s.farmGrid).BlocksNews(s.farmProgressionSystem.PestsEnabled()));
+        state.generation=s.farmGrid.GetGeneration();
+    }
     state.unlocked=!s.farmProgressionSystem.IsCleared() && !s.farmIrrigationPreviewSystem.IsActive();
     state.money=hud.money; state.seeds=hud.seedCount;
     state.maximumHeight=s.farmToolActionSystem.MaximumAllowedHeight();
@@ -107,6 +135,7 @@ void FarmRuntimeController::BuildMenuOverview(const FarmRuntimeContext& s) {
     state.suppliedTiles=s.farmIrrigationSystem.GetIrrigationRangeTileCount();
     state.following=s.host.IsFollowingPlayer();
     state.contestSeason=hud.contestSeason; state.freeFarming=hud.freeFarming;
+    state.nextEvent=FarmContestSeasonSystem::Next(hud.day,contestOutcome_.GetFrame().season).day;
     if (page_==2) {
         const auto& docs=s.farmDocumentSystem.GetDocuments();
         documentIndex_=std::clamp(documentIndex_,0,(std::max)(0,static_cast<int>(docs.size())-1));

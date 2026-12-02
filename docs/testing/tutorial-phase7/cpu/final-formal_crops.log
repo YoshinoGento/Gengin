@@ -1,0 +1,27 @@
+farm_formal_crops_test.cpp
+FarmGrid.cpp
+FarmDateSystem.cpp
+FarmDocumentSystem.cpp
+FarmProgressionSystem.cpp
+FarmEconomySystem.cpp
+FarmCropSelectionSystem.cpp
+FarmCropQualitySystem.cpp
+FarmGrowthSystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+CommandHistory.cpp
+JsonFile.cpp
+Logger.cpp
+コードを生成中...
+FarmDocumentSystem: Farm economy field has an invalid size: seedCounts
+FarmDocumentSystem: Farm economy field has an invalid type: seedCounts
+FarmDocumentSystem: Farm economy field has an invalid type: seedCounts
+FarmDocumentSystem: Farm tile contains an unsupported state or crop.
+FarmDocumentSystem: Unsupported Farm document metadata.
+FarmDocumentSystem: Farm selected crop is invalid.
+FarmDocumentSystem: Legacy crop migration exceeds inventory limits or has invalid records.
+FarmDocumentSystem: Legacy crop migration exceeds inventory limits or has invalid records.
+FarmDocumentSystem: Legacy crop migration exceeds inventory limits or has invalid records.
+FarmDocumentSystem: Farm tile contains an unsupported state or crop.
+PASS: formal crop selection/water/soil/quality/size/mesh/trade/current schema and legacy15 migration
+Synthetic visual fixture: generated/codex_checks/formal_documents_53620608615900

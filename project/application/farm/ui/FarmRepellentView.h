@@ -4,9 +4,9 @@
 #include "farm/system/FarmRepellentSystem.h"
 
 namespace farmui {
-inline void BuildRepellentView(View& view, const FarmRepellentSystem::View& state) {
+inline void BuildRepellentView(View& view, const FarmRepellentSystem::View& state,bool introductory=false) {
     const auto request = [&](Action action, int index) { return Request{action, index, 0, state.generation}; };
-    view.Add(Label::Repellent, {176,130,920,38});
+    view.Add(introductory && state.pestsEnabled && !state.present ? Label::RepellentIntro : Label::Repellent, {176,130,920,38});
     view.Add(state.present ? Label::RepellentRemovePreview : Label::RepellentPlacePreview, {176,184,920,34});
     for (std::size_t i = 0; i < state.cells.size(); ++i) {
         const auto& cell = state.cells[i];

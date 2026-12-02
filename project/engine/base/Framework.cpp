@@ -12,6 +12,7 @@
 #include "2d/TextureManager.h"
 #include "3d/Object3dCommon.h"
 #include "3d/LightingSystem.h"
+#include "3d/LineDrawer.h"
 #include "3d/ModelManager.h"
 #include "effect/ParticleManager.h"
 #include <cassert>
@@ -116,6 +117,8 @@ void Framework::Initialize() {
 }
 
 void Framework::Finalize() {
+	// Last PostDraw completed the direct queue fence; release before the device owner.
+	LineDrawer::GetInstance()->Finalize();
 	ImGuiManager::GetInstance()->Finalize();
 	frameClock_.reset();
 	particleManager_.reset();

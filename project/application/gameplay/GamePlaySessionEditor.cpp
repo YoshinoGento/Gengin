@@ -675,6 +675,7 @@ bool GamePlaySessionSystem::Execute(const GamePlayEditorCommand& command) {
 		if (!farmToolActionSystem_.CanSetIrrigation(farmGrid_, command.farmTileIndex)) return false;
 		if (farmGrid_.GetTile(command.farmTileIndex)->irrigationEnabled == command.irrigationEnabled) return true;
 		if (!farmToolActionSystem_.SetSelectedIrrigation(farmGrid_, command.irrigationEnabled)) return false;
+		if (!command.irrigationEnabled) farmRuntimeController_.DiseaseLessons().Closed(farmGrid_,command.farmTileIndex);
 		farmIrrigationSystem_.Rebuild(farmGrid_);
 		farmDocumentSystem_.MarkDirty();
 		return true;

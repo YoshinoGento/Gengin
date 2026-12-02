@@ -1,6 +1,8 @@
 #include "farm/system/FarmDocumentSystem.h"
+#include "farm/system/FarmContestDaySystem.h"
 #include "farm/ui/FarmContestOutcomeView.h"
 #include "farm/core/FarmGrid.h"
+#include "farm/system/FarmDiseaseLessons.h"
 #include "io/JsonFile.h"
 #include <chrono>
 #include <filesystem>
@@ -60,6 +62,16 @@ void CheckCeremonyLifecycle() {
     };
     const auto due = outcome.SelectNotice({.dueToday = true});
     update(due);
+    farm::FarmGrid affected;
+    Check(affected.Initialize(1,1),"deadline farm");
+    farm::FarmTile tile{}; tile.state=farm::FarmTileState::Planted; tile.crop=farm::CropType::Carrot;
+    tile.pests.warningDay=6; tile.mold={farm::FarmMoldState::kOnsetSeconds,.95f,true,false};
+    Check(affected.SetTile(0,tile),"active diseases on deadline");
+    farm::FarmDiseaseLessons lessons;
+    Check(lessons.Inspect(affected).BlocksNews(true) && rebuild(due).modal &&
+        lessons.Inspect(affected).pests==1 && lessons.Inspect(affected).urgent==0 &&
+        !lessons.Learned().pestCured && !lessons.Learned().recoveryObserved,
+        "deadline owns modal without acknowledging either disease");
     Check(due == Notice::DueToday && rebuild(due).Hit({720,520}).action == farmui::Action::ContestDayResume &&
         !presentation.Active() && audioStarts == 0, "due date should only display a notice");
     for (int deadline : FarmContestEntrySystem::kContestDays) {
@@ -125,6 +137,63 @@ void CheckCeremonyLifecycle() {
 }
 
 void Run() {
+    using Calendar=FarmContestSeasonSystem;
+    FarmEconomySystem::ContestResults calendarRecords{};
+    for (int today=1; today<=31; ++today) {
+        const auto next=Calendar::Next(today,Calendar::Evaluate(today,calendarRecords));
+        const auto period=FarmContestEntrySystem::Evaluate(today,nullptr);
+        Check(next.day==period.contestDay && next.remaining==period.daysRemaining,"empty inventory must not hide the coming fair");
+        farmui::View guide{};
+        farmui::BuildStageGuideView(guide,FarmStageAccessSystem::Evaluate(today,true),next);
+        Check(guide.Hit({830,595}).action==farmui::Action::ContestResults,"history unreachable");
+        Check((guide.Hit({390,595}).action==farmui::Action::ContestPreview)==period.HasContest(),"desk hit");
+        if (today>FarmContestEntrySystem::kContestDays.back()) {
+            for (std::size_t j=0; j<guide.count; ++j)
+                Check(guide.items[j].label!=farmui::Label::FairPrepare && guide.items[j].label!=farmui::Label::StageDateUnlock,
+                    "season ended with active preparation");
+            FarmContestOutcomeSystem ended;
+            ended.Observe(today,calendarRecords,true,true);
+            farmui::View result{};
+            farmui::BuildContestOutcomeView(result,ended.GetFrame(),calendarRecords,false,false);
+            bool reason=false;
+            for (std::size_t j=0;j<result.count;++j) {
+                Check(result.items[j].label!=farmui::Label::OutcomeSubmitHint,"closed deadline displayed a live command");
+                reason |= result.items[j].label==farmui::Label::OutcomeNoScore;
+            }
+            Check(reason,"missing reason for unscored final");
+        }
+    }
+    for (std::size_t i=0;i<calendarRecords.size();++i) {
+        const int day=FarmContestEntrySystem::kContestDays[i];
+        calendarRecords[i].contestDay=day;
+        const auto hint=Calendar::Next(day,Calendar::Evaluate(day,calendarRecords));
+        const bool more=i+1<calendarRecords.size();
+        Check(hint.day==(more?FarmContestEntrySystem::kContestDays[i+1]:0),
+            "filed event offered again on the same day");
+        const auto tomorrow=Calendar::Next(day+1,Calendar::Evaluate(day+1,calendarRecords));
+        farmui::View guide{};
+        farmui::BuildStageGuideView(guide,FarmStageAccessSystem::Evaluate(day,true),hint);
+        Check((guide.Hit({390,595}).action==farmui::Action::ContestPreview)==more && tomorrow.day==hint.day,
+            "same-day late harvest must still have a route to the desk");
+    }
+    Check(!Calendar::Next(1,Calendar::Evaluate(1,calendarRecords)).season,"invalid future history");
+    for (int day : FarmContestEntrySystem::kContestDays) for (float speed : {1.f,2.f,4.f}) {
+        FarmDateSystem clock; clock.Initialize();
+        Check(clock.RestoreSnapshot({day-1,59.5f,speed}),"deadline clock fixture");
+        FarmContestDaySystem notices;
+        notices.Advance(clock,4.f,{});
+        Check(clock.GetDay()==day && notices.PendingDay()==day && clock.GetElapsedSecondsInDay()==0,"skipped deadline");
+        notices.Advance(clock,60.f,{});
+        Check(clock.GetDay()==day && notices.Acknowledge(day),"unread deadline elapsed");
+        notices.Advance(clock,60.f/speed,{});
+        Check(clock.GetDay()==day+1 && !notices.PendingDay(),"expired notification persisted");
+    }
+    for (auto warning : {farmui::Label::Ready,farmui::Label::FairPests,farmui::Label::FairMold,
+        farmui::Label::FairBoth,farmui::Label::FairRecovering}) {
+        farmui::View v{}; farmui::BuildContestDayNoticeView(v,30,warning);
+        Check(v.items[v.count-1].label==(warning==farmui::Label::Ready?farmui::Label::ContestDayResume:warning)
+            && v.Hit({700,520}).action==farmui::Action::ContestDayResume,"deadline/disease coexistence");
+    }
     CheckCeremonyLifecycle();
     FarmContestOutcomeSystem system;
     FarmEconomySystem::ContestResults results{};

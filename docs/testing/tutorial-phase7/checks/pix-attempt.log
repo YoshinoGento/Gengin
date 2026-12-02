@@ -1,0 +1,8 @@
+  0.0: Launching Device engine
+  0.0: Connecting to localhost
+  0.1: Attaching to pid: 26328
+  0.1: pixtool error: PIXTOOL17 - Process not launched for GPU Capture
+
+  0.1: GPU Capture is not supported for processes not launched for GPU Capture.
+
+  0.1: Use the 'launch' command without the --timing option to launch a process for GPU capture.

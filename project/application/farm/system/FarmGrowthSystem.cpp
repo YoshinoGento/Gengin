@@ -220,8 +220,9 @@ FarmWaterGuidance FarmGrowthSystem::AnalyzeWater(
 bool FarmGrowthSystem::Update(
 	farm::FarmGrid& grid,
 	float deltaTime,
-	float timeScale) const
+	float timeScale, FarmMoldTransitions* changes) const
 {
+    if (changes) *changes={};
 	if (!std::isfinite(deltaTime) || !std::isfinite(timeScale) ||
 		deltaTime <= 0.0f || timeScale <= 0.0f) {
 		return false;
@@ -289,7 +290,14 @@ bool FarmGrowthSystem::Update(
 		changed |= previousMoisture != tile->moisture ||
 			previousGrowth != tile->growth ||
 			!CareHistoriesEqual(previousCareHistory, tile->careHistory);
-        (void)grid.SetTile(tileIndex, candidate);
+        const auto previous=source->mold.Phase(), current=candidate.mold.Phase();
+        if (grid.SetTile(tileIndex,candidate) && changes && previous!=current) {
+            using P=farm::MoldPhase;
+            if (current==P::Recovering) changes->easing=true;
+            // A relapse below the visible warning threshold looks healthy but retains exposure.
+            if (previous!=P::Healthy && current==P::Healthy && candidate.mold.exposure==0.f &&
+                (changes->recovered<0 || tileIndex==grid.GetSelectedIndex())) changes->recovered=tileIndex;
+        }
 	}
 	return changed;
 }
@@ -367,4 +375,24 @@ FarmGrowthForecast FarmGrowthSystem::Evaluate(
 			(kNormalizedMaximum - growth) / result.growthPerSecond;
 	}
 	return result;
+}
+FarmBedWater FarmGrowthSystem::ReadBedWater(const FarmGrowthForecast& crop, farm::FarmWaterStatus supply,
+	float canalReceived, float rainReceived, double simSeconds) noexcept
+{
+	using Supply = farm::FarmWaterStatus;
+	if (!crop.growing || !crop.moistureValid) return FarmBedWater::None;
+	if (crop.moistureStatus == FarmMoistureStatus::Excess) return FarmBedWater::Excess;
+	const bool low = crop.moistureStatus == FarmMoistureStatus::Dry || crop.moistureStatus == FarmMoistureStatus::Low;
+	const bool measured = simSeconds > 0.0 && std::isfinite(simSeconds);
+	const double canal = measured && std::isfinite(canalReceived) && canalReceived > 0 ? canalReceived : 0;
+	const double rain = measured && std::isfinite(rainReceived) && rainReceived > 0 ? rainReceived : 0;
+	if (canal + rain > 0) {
+		if (low && canal + rain < simSeconds * crop.moistureDecayPerSecond) return FarmBedWater::Supplement;
+		if (canal > 0) return supply == Supply::Retained ? FarmBedWater::Retained : FarmBedWater::Canal;
+		return FarmBedWater::Rain;
+	}
+	if (!low) return FarmBedWater::Moist;
+	if (supply == Supply::Waiting || (!measured && (supply == Supply::Available || supply == Supply::Retained)))
+		return FarmBedWater::Waiting;
+	return FarmBedWater::HandWater;
 }

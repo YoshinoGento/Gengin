@@ -1,6 +1,7 @@
 #pragma once
 #include "farm/core/FarmGrid.h"
 #include "farm/system/FarmVisualSystem.h"
+#include "farm/system/FarmFungicideSystem.h"
 #include <array>
 #include <bitset>
 
@@ -8,7 +9,7 @@ namespace farm {
 // One entry per bed in the largest playable farm (5x6). Nothing here is serialized.
 struct FarmMoldFrame {
     static constexpr int kBeds = 30;
-    struct Bed { Vector3 root{}; float unit{}, stain{}, puff{}; int index{}; };
+    struct Bed { Vector3 root{}; float unit{}, stain{}, puff{}; int index{}; bool shield{}; };
     std::array<Bed, kBeds> beds{};
     std::size_t count{};
 };
@@ -38,10 +39,14 @@ public:
         for (auto& b : bursts_) b.remaining = (std::max)(0.f, b.remaining - seconds);
     }
 
-    [[nodiscard]] FarmMoldFrame Frame(const FarmGrid& grid, const FarmVisualSystem& visual) const noexcept {
+    [[nodiscard]] FarmMoldFrame Frame(const FarmGrid& grid, const FarmVisualSystem& visual, bool showProtection=false) const noexcept {
         FarmMoldFrame frame;
         for (int i = 0; i < Limit(grid); ++i) {
             const auto& tile = *grid.GetTile(i);
+            if (showProtection && FarmFungicideSystem::ProtectionRemaining(&tile)>0.f) {
+                frame.beds[frame.count++]={visual.GetTileCenter(grid,i),visual.GetLayout().tileSize*.5f,0.f,-1.f,i,true};
+                continue;
+            }
             if (!tile.mold.sick || !tile.mold.Valid() || tile.state != FarmTileState::Planted ||
                 tile.feature != FarmTileFeature::None || ToCropSlot(tile.crop) <= 0) continue;
             const auto& b = bursts_[i];

@@ -1,0 +1,27 @@
+farm_play_loop_test.cpp
+FarmGrid.cpp
+FarmEconomySystem.cpp
+FarmCropQualitySystem.cpp
+FarmGrowthSystem.cpp
+FarmToolActionSystem.cpp
+FarmToolBehavior.cpp
+FarmProgressionSystem.cpp
+CommandHistory.cpp
+FarmPlayFlow.cpp
+コードを生成中...
+PASS: all301 rating totals, next thresholds, no entry versus zero points, pending/invalid and expiry
+PASS: trial/season completion, mode changes, zero-score final submission, reset and invalid modes
+PASS: contest consumption, one result/event, stale requests, undo boundary and reset
+PASS: contest period boundaries, unknown/future dates, invalid records, repeat/restore read-only
+PASS: harvest dates, original-date Undo/Redo, sale, invalid day atomicity
+PASS: judging preview bounds, invalid inputs/rules, deterministic contributions, reservation replacement/cancel/restore
+PASS: contest reservation selection/replacement/cancel, sale retention, stale IDs, snapshots and history
+PASS: protection sale matrix, stable identity, stale requests, overflow, history commitment
+PASS: harvest records, legacy stock, LIFO removal, failed/type/all sale, capacity and snapshot guards
+PASS: size forecast history, care differences, invalid inputs and rule limits
+PASS: quality hints, displayed ties, unknown/invalid axes and read-only results
+PASS: soil crop profiles, timestep independence, shortage quality and compost undo/redo
+PASS: crop care history quality and harvest undo/redo
+PASS: buy/grow/harvest/sell/clear/restart x1, harvests=2
+PASS: buy/grow/harvest/sell/clear/restart x2, harvests=2
+PASS: buy/grow/harvest/sell/clear/restart x4, harvests=2
