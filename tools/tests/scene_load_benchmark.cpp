@@ -22,7 +22,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     try {
         game.Initialize();
         initialized = true;
-        auto* scenes = SceneManager::GetInstance();
+        auto* scenes = game.GetSceneManager();
         const auto started = Clock::now();
         unsigned requested = 0, completed = 0, settledFrames = 0;
         bool sawLoading = false;

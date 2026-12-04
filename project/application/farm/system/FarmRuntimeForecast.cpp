@@ -74,7 +74,7 @@ void FarmRuntimeController::AppendFocusBedMeter(const FarmRuntimeContext& s,int 
         const auto r=BedCorner(*camera,center,pitch,opposite);
         if (!r) continue;
         constexpr float margin=farmui::View::BedMark::kMaxPadding;
-        const auto overlaps=[&](farmui::Rect b) {
+        const auto overlaps=[&](const farmui::Rect& b) {
             return r->x-margin<b.x+b.width && r->x+r->width+margin>b.x &&
                 r->y-margin<b.y+b.height && r->y+r->height+margin>b.y;
         };

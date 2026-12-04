@@ -354,7 +354,7 @@ bool FarmVisualSystem::TryPickTile(
 	return outTileIndex >= 0;
 }
 
-int farm::FarmVisualSystem::PickWorkTarget(const FarmGrid& grid,Vector3 eye,Vector3 direction,float reach) const noexcept {
+int farm::FarmVisualSystem::PickWorkTarget(const FarmGrid& grid,const Vector3& eye,const Vector3& direction,float reach) const noexcept {
     if (!IsFinite(eye) || !IsFinite(direction) || !(reach>0.f)) return -1;
     int hit=-1; float distance=reach;
     if (!TryPickTile(grid,eye,direction,hit,&distance) || distance>reach) { hit=-1; distance=reach; }

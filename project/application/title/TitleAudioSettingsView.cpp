@@ -38,7 +38,7 @@ AudioSettingsInput TitleAudioSettingsView::ReadInput(const Input& input, const W
 #endif
     return result;
 }
-void TitleAudioSettingsView::Box(std::size_t index, Vector2 position, Vector2 size, Vector4 color, fieldsign::Region uv) {
+void TitleAudioSettingsView::Box(std::size_t index, Vector2 position, Vector2 size, const Vector4& color, const fieldsign::Region& uv) {
     auto& sprite = shapes_[index];
     sprite.SetTextureRect({uv.x,uv.y},{uv.w,uv.h},fieldsign::Border(uv));
     sprite.SetPosition(position); sprite.SetSize(size); sprite.SetColor(color); sprite.Update(); sprite.Draw();

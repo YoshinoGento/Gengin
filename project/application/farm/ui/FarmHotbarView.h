@@ -32,7 +32,7 @@ inline constexpr float kWheelHintRowHeight = 30.f;
     for (float y : {pointer.y + gapY, pointer.y - height - gapY}) {
         for (float x : {pointer.x + gapX, pointer.x - width - gapX}) {
             if (x < inset || y < inset || x + width > canvas.width - inset || y + height > canvas.height - inset) continue;
-            const auto overlaps=[=](Rect r) {
+            const auto overlaps=[=](const Rect& r) {
                     return x < r.x + r.width && x + width > r.x && y < r.y + r.height && y + height > r.y;
             };
             if (view.AnyHUDRegion(overlaps)) continue;
@@ -54,7 +54,7 @@ inline constexpr float kWheelHintRowHeight = 30.f;
     constexpr int count = farm::kPlayableCropCount;
     return 1 + (oneBasedSlot - 1 + steps % count + count) % count;
 }
-[[nodiscard]] inline int HotbarSlot(Request r) noexcept {
+[[nodiscard]] inline int HotbarSlot(const Request& r) noexcept {
     if (r.action == Action::Tool && r.argument >= 0 && r.argument < kFirstSeedSlot) return r.argument;
     if (r.action == Action::Crop && r.argument > 0 && r.argument <= farm::kPlayableCropCount)
         return kFirstSeedSlot + r.argument - 1;

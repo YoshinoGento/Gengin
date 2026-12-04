@@ -9,8 +9,8 @@ namespace {
 constexpr float pi=std::numbers::pi_v<float>;
 constexpr float kLifetime=.55f, kLeafFall=.62f, kLift=.018f;
 constexpr float kOutletRadius=.078f, kOutletTurn=1.55f;
-float Distance(Vector3 a,Vector3 b) { return std::hypot(a.x-b.x,a.z-b.z); }
-Vector3 Mix(Vector3 a,Vector3 b,float t) { return {std::lerp(a.x,b.x,t),std::lerp(a.y,b.y,t),std::lerp(a.z,b.z,t)}; }
+float Distance(const Vector3& a,const Vector3& b) { return std::hypot(a.x-b.x,a.z-b.z); }
+Vector3 Mix(const Vector3& a,const Vector3& b,float t) { return {std::lerp(a.x,b.x,t),std::lerp(a.y,b.y,t),std::lerp(a.z,b.z,t)}; }
 // Normals of the six outer faces shared by bend_water.obj and bend_fillet.obj.
 constexpr std::array<Vector2,6> kArcNormals{{{.991445f,.130526f},{.923880f,.382683f},{.793353f,.608761f},
     {.608761f,.793353f},{.382683f,.923880f},{.130526f,.991445f}}};
@@ -110,7 +110,7 @@ void FarmWaterPlaySystem::Update(const FarmGrid& grid,const FarmVisualSystem& vi
     Surface surface(grid,visual);
     for (auto& r:rings_) r.life=(std::max)(0.f,r.life-dt);
     cooldown_=(std::max)(0.f,cooldown_-dt);
-    auto emit=[&](Vector3 pos,float angle,bool wake) {
+    auto emit=[&](const Vector3& pos,float angle,bool wake) {
         rings_[slot_]={pos,angle,kLifetime,wake}; slot_=(slot_+1)%kRingCount;
     };
     auto hit=pointer && pointer->tile>=0 ? surface.Pick(*pointer) : std::nullopt;
@@ -186,7 +186,7 @@ void FarmWaterPlaySystem::Update(const FarmGrid& grid,const FarmVisualSystem& vi
             if (l.t>=1 && l.next>=0) { l.previous=l.tile; l.tile=l.next; l.next=-1; l.t=0; }
         }
     }
-    auto triangle=[&](Vector3 a,Vector3 b,Vector3 c,Vector4 color) {
+    auto triangle=[&](const Vector3& a,const Vector3& b,const Vector3& c,const Vector4& color) {
         vertices_[count_++]={a,color}; vertices_[count_++]={b,color}; vertices_[count_++]={c,color};
     };
     for (const auto& r:rings_) {

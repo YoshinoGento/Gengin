@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
-#include <new>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 
@@ -42,7 +42,7 @@ void Object3d::Initialize(Object3dCommon* object3dCommon) {
     const D3D12_RANGE noRead{0, 0};
     if (FAILED(buffer->Map(0, &noRead, &mapped)) || !mapped)
         throw std::runtime_error("Object3d constant buffer Map failed");
-    auto* data = ::new(mapped) graphics::ObjectBufferData{};
+    auto* data = std::construct_at(static_cast<graphics::ObjectBufferData*>(mapped));
     constantBuffer_ = std::move(buffer);
     materialData_ = &data->material;
     transformationMatrixData_ = &data->transform;

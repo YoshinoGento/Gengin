@@ -131,13 +131,8 @@ bool HasFeedbackCrop(const FarmHUDViewData& data) {
         farm::IsPlantableCrop(data.feedbackCrop);
 }
 std::size_t CropTextureIndex(farm::CropType crop) {
-    switch (crop) {
-    case farm::CropType::TestCrop: return 1;
-    case farm::CropType::Carrot: return 2;
-    case farm::CropType::Tomato: return 3;
-    case farm::CropType::Pumpkin: return 4;
-    default: return 0;
-    }
+    // Texture zero is the empty tile; the remaining textures follow the saved crop slots.
+    return static_cast<std::size_t>(farm::ToCropSlot(crop) + 1);
 }
 std::size_t TileStateTextureIndex(const FarmHUDViewData& data) {
     if (!data.selectedTileValid) return 0;
@@ -184,20 +179,20 @@ Vector4 MoistureColor(const FarmHUDViewData& data) {
     default: return kWaterColor;
     }
 }
-void ConfigurePanel(Sprite& sprite, Rect bounds, const Vector4& color) {
+void ConfigurePanel(Sprite& sprite, const Rect& bounds, const Vector4& color) {
     sprite.SetPosition({bounds.x, bounds.y});
     sprite.SetSize({bounds.width, bounds.height});
     sprite.SetColor(color);
 }
-void ConfigureIcon(Sprite& sprite, farmui::HUDIcon icon, Rect bounds) {
+void ConfigureIcon(Sprite& sprite, farmui::HUDIcon icon, const Rect& bounds) {
     sprite.SetTextureRect(farmui::IconUV(icon), {farmui::kHUDIconSize, farmui::kHUDIconSize});
     ConfigurePanel(sprite, bounds, {1, 1, 1, 1});
 }
-void ConfigureSurface(Sprite& sprite,Rect bounds,fieldsign::Region uv) {
+void ConfigureSurface(Sprite& sprite,const Rect& bounds,const fieldsign::Region& uv) {
     sprite.SetTextureRect({uv.x,uv.y},{uv.w,uv.h},fieldsign::Border(uv));
     ConfigurePanel(sprite,bounds,fieldsign::kWhite);
 }
-void SetLocalizedTexture(Sprite& sprite, Texture2DHandle handle, Rect bounds, float maximumScale = 0.8f) {
+void SetLocalizedTexture(Sprite& sprite, Texture2DHandle handle, const Rect& bounds, float maximumScale = 0.8f) {
     // SetTexture restores natural dimensions, preventing cumulative shrinking.
     sprite.SetTexture(handle);
     const auto natural = sprite.GetSize();
@@ -211,8 +206,13 @@ void SetLocalizedTexture(Sprite& sprite, Texture2DHandle handle, Rect bounds, fl
 
 InitializationTask FarmHUD::TextRun::Initialize(SpriteCommon* common, const BitmapFont& font, std::size_t maximum) {
     count = capacity = 0;
-    glyphs.reset(new (std::nothrow) Sprite[maximum]);
-    if (!glyphs || !font.GetTextureHandle().IsValid()) co_return false;
+    glyphs.reset();
+    if (!font.GetTextureHandle().IsValid()) co_return false;
+    try {
+        glyphs = std::make_unique<Sprite[]>(maximum);
+    } catch (const std::bad_alloc&) {
+        co_return false;
+    }
     for (std::size_t i = 0; i < maximum; ++i) {
         if (!glyphs[i].Initialize(common, font.GetTexturePath())) {
             glyphs.reset();
@@ -223,7 +223,7 @@ InitializationTask FarmHUD::TextRun::Initialize(SpriteCommon* common, const Bitm
     capacity = maximum;
     co_return true;
 }
-void FarmHUD::TextRun::Set(const BitmapFont& font, std::string_view value, Rect bounds,
+void FarmHUD::TextRun::Set(const BitmapFont& font, std::string_view value, const Rect& bounds,
     float maximumScale, const Vector4& color) {
     count = 0;
     if (value.empty() || !glyphs || value.size() > capacity || bounds.width <= 0 || bounds.height <= 0) return;
@@ -331,7 +331,7 @@ bool FarmHUD::InitializeLocalizedSprites(SpriteCommon* common) {
         localizedFeedbackCrop_.Initialize(common, kCropPaths[0]);
 }
 void FarmHUD::ApplyLayout() {
-    const auto info=[](Sprite& sprite,Rect r) { ConfigureSurface(sprite,r,fieldsign::Info(r.width,r.height)); };
+    const auto info=[](Sprite& sprite,const Rect& r) { ConfigureSurface(sprite,r,fieldsign::Info(r.width,r.height)); };
     info(statusPanel_,layout::status);
     info(economyPanel_,layout::economy);
     info(selectedTilePanel_,layout::selected);

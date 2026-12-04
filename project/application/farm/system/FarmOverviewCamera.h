@@ -16,9 +16,9 @@ inline constexpr float kOverviewPitch = 0.70f;
 inline constexpr float kFarmFollowPitch = 0.35f;
 struct OverviewPose { Vector3 position{}, rotation{}; };
 
-[[nodiscard]] inline bool FitOverviewCamera(Vector3 minimum, Vector3 maximum,
+[[nodiscard]] inline bool FitOverviewCamera(const Vector3& minimum, const Vector3& maximum,
     float projectionX, float projectionY, float nearClip, float farClip,
-    OverviewFrame frame, OverviewPose& output, float cameraPitch = kOverviewPitch) noexcept {
+    const OverviewFrame& frame, OverviewPose& output, float cameraPitch = kOverviewPitch) noexcept {
     const std::array values{minimum.x, minimum.y, minimum.z, maximum.x, maximum.y, maximum.z,
         projectionX, projectionY, nearClip, farClip, frame.left, frame.top, frame.right, frame.bottom, cameraPitch};
     for (float value : values) if (!std::isfinite(value)) return false;
@@ -65,9 +65,9 @@ struct OverviewPose { Vector3 position{}, rotation{}; };
 // Follow the player while keeping the whole work area out of the native HUD.
 // The collider margin includes small animation excursions; it is not a mesh-bound query.
 [[nodiscard]] inline bool FitFarmFollowCamera(Vector3 minimum, Vector3 maximum,
-    Vector3 playerCenter, Vector3 playerHalfExtents,
+    const Vector3& playerCenter, const Vector3& playerHalfExtents,
     float projectionX, float projectionY, float nearClip, float farClip,
-    OverviewFrame frame, OverviewPose& output) noexcept {
+    const OverviewFrame& frame, OverviewPose& output) noexcept {
     const std::array values{minimum.x, minimum.y, minimum.z, maximum.x, maximum.y, maximum.z,
         playerCenter.x, playerCenter.y, playerCenter.z,
         playerHalfExtents.x, playerHalfExtents.y, playerHalfExtents.z};

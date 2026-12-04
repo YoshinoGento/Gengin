@@ -1,4 +1,5 @@
 #include "farm/system/FarmExperienceSystem.h"
+#include "farm/data/FarmStartingSeeds.h"
 #include "farm/system/FarmDevelopmentSystem.h"
 #include "farm/system/FarmRecoverySystem.h"
 #include "farm/system/FarmToolActionSystem.h"
@@ -243,6 +244,29 @@ void ValidateAction(Fixture& f, int index) {
     default: break;
     }
 }
+void CheckStartingSeeds(const fs::path& temp) {
+    farm::FarmStartingSeeds seeds{};
+    Check(farm::FarmStartingSeeds::Load("project/Resources/farm/first_person_starting_seeds.json", seeds),
+        "shipped first-person seed settings");
+    fs::create_directories(temp);
+    const auto path = (temp / "seeds.json").string();
+    Check(JsonFile::Save(path, {{"carrot", 2}, {"tomato", 0}, {"pumpkin", 11}}) &&
+        farm::FarmStartingSeeds::Load(path, seeds), "custom seed settings");
+    farm::FarmRules rules;
+    seeds.Apply(rules);
+    FarmEconomySystem economy;
+    economy.Initialize(rules);
+    Check(economy.GetSeedCount(farm::CropType::Carrot) == 2 && economy.GetSeedCount(farm::CropType::Tomato) == 0 &&
+        economy.GetSeedCount(farm::CropType::Pumpkin) == 11, "custom settings reach actual inventory");
+    for (const nlohmann::json bad : {nlohmann::json(-1), nlohmann::json(3.5), nlohmann::json("7"),
+        nlohmann::json(2147483648ULL), nlohmann::json(nullptr)}) {
+        Check(JsonFile::Save(path, {{"carrot", 5}, {"tomato", 8}, {"pumpkin", bad}}) &&
+            !farm::FarmStartingSeeds::Load(path, seeds), "reject invalid seed count");
+        Check(seeds.carrot == 2 && seeds.tomato == 0 && seeds.pumpkin == 11, "no partial settings");
+    }
+    Check(JsonFile::Save(path, {{"carrot", 4}}) && !farm::FarmStartingSeeds::Load(path, seeds) &&
+        !farm::FarmStartingSeeds::Load((temp / "absent.json").string(), seeds), "missing seed settings");
+}
 int main(int argc, char** argv) {
     try {
         const bool generate = argc == 4 && std::string_view(argv[1]) == "--generate";
@@ -250,6 +274,7 @@ int main(int argc, char** argv) {
         const bool forecastReview = argc == 2 && std::string_view(argv[1]) == "--forecast-review";
         Check(generate || generateCampaign || forecastReview || argc == 1, "usage: farm_experience_test [--generate exportedRoot outputRoot | --generate-campaign | --forecast-review]");
         const auto temp = fs::path("generated/codex_checks") / ("experience_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        if (argc == 1) CheckStartingSeeds(temp);
         if (forecastReview) {
             const fs::path folder = temp / "forecast";
             Fixture f(folder);

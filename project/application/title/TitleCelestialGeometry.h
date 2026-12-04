@@ -11,7 +11,7 @@ struct CelestialLighting {
     float intensity = 0;
 };
 
-inline Vector3 UnitDirection(Vector3 direction, Vector3 fallback) noexcept {
+inline Vector3 UnitDirection(const Vector3& direction, const Vector3& fallback) noexcept {
     const float length = std::sqrt(direction.x*direction.x + direction.y*direction.y + direction.z*direction.z);
     if (!std::isfinite(length) || length < .000001f) return fallback;
     return {direction.x/length, direction.y/length, direction.z/length};

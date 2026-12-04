@@ -32,9 +32,9 @@ void Game::Initialize() {
 #endif
 
 	sceneFactory_ = std::make_unique<SceneFactory>();
-	SceneManager::GetInstance()->InitializeTransitions(GetDxCommon(),GetSrvManager(),GetAudio());
-	SceneManager::GetInstance()->SetSceneFactory(sceneFactory_.get());
-	SceneManager::GetInstance()->ChangeScene("TITLE");
+	sceneManager_ = std::make_unique<SceneManager>(*sceneFactory_);
+	sceneManager_->InitializeTransitions(GetDxCommon(),GetSrvManager(),GetAudio());
+	sceneManager_->ChangeScene("TITLE");
 }
 
 void Game::Finalize() {
@@ -45,7 +45,8 @@ void Game::Finalize() {
 	}
 #endif
 
-	SceneManager::DeleteInstance();
+	sceneManager_.reset();
+	sceneFactory_.reset();
 	if (postEffectSystem_) {
 		postEffectSystem_->Finalize();
 		postEffectSystem_.reset();
@@ -55,29 +56,28 @@ void Game::Finalize() {
 
 void Game::Update() {
 	Framework::Update();
-	SceneManager* sceneManager = SceneManager::GetInstance();
-	sceneManager->BeginFrame();
+	sceneManager_->BeginFrame();
 
 
 	postEffectSystem_->Update(GetFrameClock()->GetFrameDeltaSeconds());
 
 	ImGuiManager::GetInstance()->Begin();
-	sceneManager->PrepareFixedUpdate();
+	sceneManager_->PrepareFixedUpdate();
 	while (GetFrameClock()->ConsumeFixedStep()) {
-		sceneManager->FixedUpdate(GetFrameClock()->GetFixedDeltaSeconds());
+		sceneManager_->FixedUpdate(GetFrameClock()->GetFixedDeltaSeconds());
 	}
 
 #ifdef USE_IMGUI
 	if (editorShell_) {
 		editorShell_->Draw(
-			sceneManager->GetCurrentScene(),
+			sceneManager_->GetCurrentScene(),
 			GetInput(),
 			GetSrvManager(),
 			postEffectSystem_.get());
 	}
 #endif
 
-	sceneManager->Update();
+	sceneManager_->Update();
 	ImGuiManager::GetInstance()->End();
 }
 
@@ -88,11 +88,10 @@ void Game::Draw() {
 	GetDxCommon()->PreDraw();
 	GetSrvManager()->PreDraw();
 
-	SceneManager* sceneManager = SceneManager::GetInstance();
 	// The scene is rendered into the offscreen RenderTexture first.
-	sceneManager->Draw();
+	sceneManager_->Draw();
 
-	const BaseScene* currentScene = sceneManager->GetCurrentScene();
+	const BaseScene* currentScene = sceneManager_->GetCurrentScene();
 	const SceneClipPlanes clips = currentScene ? currentScene->GetPostEffectClipPlanes() : SceneClipPlanes{};
 	postEffectSystem_->Execute(clips.nearClip, clips.farClip);
 

@@ -55,8 +55,8 @@ private:
     arrival::Timeline arrivals_;
     FieldCues sounds_;
     float Random() noexcept;
-    FieldParticle* Emit(FieldGrain kind, Vector3 p, Vector3 v, float floor, float radius, float life);
-    void Scatter(FieldGrain kind, Vector3 origin, float floor, unsigned count, float spread, float lift,
+    FieldParticle* Emit(FieldGrain kind, const Vector3& p, const Vector3& v, float floor, float radius, float life);
+    void Scatter(FieldGrain kind, const Vector3& origin, float floor, unsigned count, float spread, float lift,
         float radius, float contactRadius=.075f);
     std::array<FieldParticle,kCapacity> particles_{};
     std::array<watering::Pour,4> pours_{};

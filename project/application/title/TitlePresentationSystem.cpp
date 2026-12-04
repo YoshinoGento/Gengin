@@ -48,7 +48,7 @@ float PromptAlpha(float seconds) noexcept {
     if (phase < fadeInStart) return 0;
     return Smooth((phase-fadeInStart)/kPromptFadeSeconds);
 }
-Vector4 Mix(Vector4 a, Vector4 b, float t) noexcept {
+Vector4 Mix(const Vector4& a, const Vector4& b, float t) noexcept {
     return {Mix(a.x,b.x,t), Mix(a.y,b.y,t), Mix(a.z,b.z,t), 1.0f};
 }
 CelestialBodyFrame MakeCelestialBody(float angle) noexcept {

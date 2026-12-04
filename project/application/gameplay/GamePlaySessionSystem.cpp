@@ -1,4 +1,5 @@
 #include "gameplay/GamePlaySessionSystem.h"
+#include "farm/data/FarmStartingSeeds.h"
 #include "farm/system/FarmDevelopmentSystem.h"
 #include "farm/system/FarmPondBank.h"
 #include "scene/SceneManager.h"
@@ -448,7 +449,10 @@ InitializationTask GamePlaySessionSystem::InitializeIncrementally() {
 	farmToolSystem_.Initialize();
 	farm::FarmRules startingRules{};
 	if (firstPersonEdition) {
-		startingRules.initialCarrotSeedCount=9; startingRules.initialTomatoSeedCount=6; startingRules.initialPumpkinSeedCount=6;
+		farm::FarmStartingSeeds seeds;
+		if (!farm::FarmStartingSeeds::Load("Resources/farm/first_person_starting_seeds.json", seeds))
+			Logger::Warning("Invalid or missing first-person seed configuration; using original starting stock.");
+		seeds.Apply(startingRules);
 	}
 	farmEconomySystem_.Initialize(startingRules);
 	farmGrowthSystem_.Initialize();

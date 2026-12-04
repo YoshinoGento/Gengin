@@ -34,7 +34,7 @@ public:
     void Cancel() noexcept { if (status_.active) Stop(StopReason::Cancelled); }
     void Interrupt() noexcept { if (status_.active) Stop(StopReason::ContextChanged); }
 
-    bool Start(Context context, bool interactionBlocked) {
+    bool Start(const Context& context, bool interactionBlocked) {
         if (status_.active) return false;
         Reset();
         if (!Check(context, interactionBlocked)) return false;
@@ -64,7 +64,7 @@ public:
 
     // Returns completed steps. A positive count requires caller dirty/timeline handling.
     // blocked must cover menus, observation, previews, focus loss and other edits.
-    int AdvanceBatch(Context context, bool interactionBlocked) {
+    int AdvanceBatch(const Context& context, bool interactionBlocked) {
         int steps = 0;
         while (status_.active && steps < kStepsPerBatch) {
             if (!Check(context, interactionBlocked)) break;
@@ -90,7 +90,7 @@ private:
         status_.tileIndex = tileIndex;
         return false;
     }
-    bool Check(Context context, bool blocked) {
+    bool Check(const Context& context, bool blocked) {
         if (blocked) return Stop(StopReason::Blocked);
         const auto clock = context.date.CaptureSnapshot();
         if (status_.active && (gridIdentity_ != &context.grid || dateIdentity_ != &context.date ||

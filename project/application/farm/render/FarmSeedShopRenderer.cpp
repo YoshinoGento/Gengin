@@ -31,7 +31,7 @@ bool FarmSeedShopRenderer::Initialize(Object3dCommon* common, ModelManager* mode
 void FarmSeedShopRenderer::Draw(int selected) {
     if (!ready_) return;
     std::size_t count = 0;
-    const auto part = [&](Vector3 position, Vector3 scale, Vector4 color, float rotation = 0.0f) {
+    const auto part = [&](const Vector3& position, const Vector3& scale, const Vector4& color, float rotation = 0.0f) {
         if (count >= objects_.size()) return;
         auto& object = objects_[count++];
         object.SetPosition(position); object.SetRotation({0, rotation, 0});
@@ -52,7 +52,7 @@ void FarmSeedShopRenderer::Draw(int selected) {
         const float x = center.x;
         part({x, -1.40f, 0}, {1.50f, 0.15f, 0.80f}, selected == i ? Vector4{1, 0.81f, 0.24f, 1} : Vector4{0.28f, 0.34f, 0.33f, 1});
         // Front faces use the same projection contract as labels and click targets.
-        const auto plaque = [&](farmui::Rect screen, float frontZ, Vector4 color) {
+        const auto plaque = [&](const farmui::Rect& screen, float frontZ, const Vector4& color) {
             constexpr float depth = 0.025f;
             const auto topLeft = farmui::SeedShopLayout::AtScreen(screen.x, screen.y, frontZ);
             const auto bottomRight = farmui::SeedShopLayout::AtScreen(screen.x+screen.width, screen.y+screen.height, frontZ);

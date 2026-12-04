@@ -9,17 +9,6 @@
 #include "base/Logger.h"
 #include "io/Input.h"
 
-SceneManager* SceneManager::instance = nullptr;
-
-SceneManager* SceneManager::GetInstance() {
-	if (instance == nullptr) instance = new SceneManager();
-	return instance;
-}
-
-void SceneManager::DeleteInstance() {
-	if (instance) { delete instance; instance = nullptr; }
-}
-
 SceneManager::~SceneManager() {
     loading_.Cancel();
 	if (scene_) scene_->Finalize();
@@ -137,12 +126,8 @@ void SceneManager::ChangeScene(const std::string& sceneName) {
 }
 
 bool SceneManager::TryCreateNextScene(const std::string& sceneName) {
-	if (!sceneFactory_) {
-		Logger::Warning("Cannot change scene before a factory is registered.");
-		return false;
-	}
 	if (transition_.IsActive()) return false;
-	auto next = sceneFactory_->CreateScene(sceneName);
+	auto next = sceneFactory_.CreateScene(sceneName);
 	if (!next) {
 		Logger::Warning("Scene factory did not recognize the requested scene.");
 		return false;

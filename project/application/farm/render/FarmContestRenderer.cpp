@@ -117,7 +117,7 @@ void FarmContestRenderer::DrawComparison(const FarmContestPresentationSystem::Fr
     const auto& comparison = frame.comparison;
     const int crop = farm::ToCropSlot(comparison.quality.crop);
     if (crop < 0 || crop >= farm::kFarmCropTypeCount) return;
-    const auto draw = [&](Object3d& object, Vector3 p, Vector3 scale, Vector4 color) {
+    const auto draw = [&](Object3d& object, const Vector3& p, const Vector3& scale, const Vector4& color) {
         object.SetPosition(p); if (!object.SetScale(scale)) return;
         object.SetColor(color); object.Update(&camera_,0); object.Draw();
     };
@@ -149,7 +149,7 @@ void FarmContestRenderer::PrepareCeremony(const FarmContestPresentationSystem::F
     const auto camera=FarmContestStageLayout::CeremonyView(frame);
     camera_.SetTranslate(camera.position); camera_.SetRotate({camera.pitch,0,0}); camera_.Update();
     sky_.Update(FarmContestStageLayout::CeremonySky(frame),camera_);
-    const auto draw=[&](Object3d& object,Vector3 position,Vector3 scale,Vector3 rotation=Vector3{},Vector4 color=Vector4{1,1,1,1}) {
+    const auto draw=[&](Object3d& object,const Vector3& position,const Vector3& scale,const Vector3& rotation=Vector3{},const Vector4& color=Vector4{1,1,1,1}) {
         if (!object.SetScale(scale)) return;
         object.SetPosition(position); object.SetRotation(rotation); object.SetColor(color);
         object.Update(&camera_,0);

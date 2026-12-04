@@ -4,7 +4,7 @@
 
 namespace farm {
 inline constexpr size_t kGripParts=11; // Four splits and raised clods, palm, thumb and cuff.
-template<class Emit> void VisitCarrotGrip(const FarmTileVisualData& bed, CarrotGrip grip,
+template<class Emit> void VisitCarrotGrip(const FarmTileVisualData& bed, const CarrotGrip& grip,
                                          FarmCropMeshParts& crop, Emit emit) {
     if (!(grip.tension>0) || bed.crop!=CropType::Carrot || crop.count!=2) return;
     const float t=grip.tension;
@@ -17,7 +17,7 @@ template<class Emit> void VisitCarrotGrip(const FarmTileVisualData& bed, CarrotG
     leaves.scale.y*=1.f+.12f*t;
     leaves.scale.x*=1.f-.16f*t;
     leaves.scale.z*=1.f-.16f*t;
-    const auto box=[&](Vector3 at,Vector3 half,Vector4 color,float yaw) {
+    const auto box=[&](const Vector3& at,const Vector3& half,const Vector4& color,float yaw) {
         FarmMeshPart p{}; p.position=at; p.scale=half; p.color=color; p.yaw=yaw; emit(p);
     };
     constexpr std::array<float,4> bearings{.29f,1.77f,3.61f,5.12f};

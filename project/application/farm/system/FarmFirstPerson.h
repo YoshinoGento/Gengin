@@ -9,7 +9,7 @@ namespace farm {
 class FirstPerson {
 public:
     static constexpr float eyeHeight=1.20f, reach=3.5f;
-    void Enter(int width,int height,OverviewPose previous) noexcept {
+    void Enter(int width,int height,const OverviewPose& previous) noexcept {
         saved=previous; active=width>0 && height>0;
         x=(width-1)*.5f; z=-.65f; yaw=0; pitch=.53f; target=-1;
     }

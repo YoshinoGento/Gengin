@@ -19,14 +19,14 @@ inline float Smooth(float t) noexcept {
     t = std::clamp(t, 0.0f, 1.0f);
     return std::clamp(t*t*t*(t*(t*6-15)+10),0.0f,1.0f);
 }
-inline Vector3 Mix(Vector3 a, Vector3 b, float t) noexcept {
+inline Vector3 Mix(const Vector3& a, const Vector3& b, float t) noexcept {
     return {a.x+(b.x-a.x)*t, a.y+(b.y-a.y)*t, a.z+(b.z-a.z)*t};
 }
-inline OverviewPose LookAt(Vector3 eye, Vector3 target) noexcept {
+inline OverviewPose LookAt(const Vector3& eye, const Vector3& target) noexcept {
     const Vector3 d{target.x-eye.x, target.y-eye.y, target.z-eye.z};
     return {eye, {std::atan2(-d.y, std::hypot(d.x,d.z)), std::atan2(d.x,d.z), 0}};
 }
-inline OverviewPose MixPose(OverviewPose a, OverviewPose b, float t) noexcept {
+inline OverviewPose MixPose(const OverviewPose& a, const OverviewPose& b, float t) noexcept {
     if(t<=0) return a;
     if(t>=1) return b;
     return {Mix(a.position,b.position,t),Mix(a.rotation,b.rotation,t)};
@@ -47,7 +47,7 @@ struct Frame {
     bool showDay = false;
 };
 // Pure staging math. The wet patch is decoration, never a FarmTile moisture edit.
-inline Frame Sample(float seconds, OverviewPose final) noexcept {
+inline Frame Sample(float seconds, const OverviewPose& final) noexcept {
     const float t = std::isfinite(seconds) ? std::clamp(seconds,0.0f,kDuration) : 0;
     Frame f;
     f.leafAngle = LeafAngle(t);

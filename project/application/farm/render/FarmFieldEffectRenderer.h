@@ -17,7 +17,7 @@ public:
     FarmFieldEffectRenderer& operator=(const FarmFieldEffectRenderer&) = delete;
     bool Initialize(DirectXCommon* dx);
     void Draw(const farm::FarmRainFrame& rain, const farm::FarmMoldFrame& mold, const Camera& camera,
-        Vector3 center, float extentX, float extentZ, std::span<const farm::FieldParticle> particles,
+        const Vector3& center, float extentX, float extentZ, std::span<const farm::FieldParticle> particles,
         std::span<const farm::rain::Vertex> surfaceEffects,std::span<const farm::FieldParticle> brush);
 private:
     static constexpr std::size_t kCapacity = farm::rain::kVertexCount + farm::mold::kVertexCount +
