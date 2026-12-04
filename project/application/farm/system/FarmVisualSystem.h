@@ -3,6 +3,8 @@
 #include "farm/system/FarmToolActionSystem.h"
 #include "math/Struct.h"
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 class LineDrawer;
@@ -10,6 +12,12 @@ class LineDrawer;
 namespace farm {
 
 inline constexpr float kFarmSoilRidgeHeight = .024f;
+inline constexpr float kFarmBedBaseWidth=.70f, kFarmBedTopWidth=.45f;
+// Central cross-section of the raised bed, away from its tapered ends.
+inline float FarmBedLift(float xInHalfTiles) noexcept {
+    return kFarmSoilRidgeHeight*std::clamp((kFarmBedBaseWidth-std::abs(xInHalfTiles))/
+        (kFarmBedBaseWidth-kFarmBedTopWidth),0.f,1.f);
+}
 
 class FarmGrid;
 class FarmIrrigationSystem;

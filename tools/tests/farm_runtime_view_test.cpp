@@ -6,6 +6,7 @@
 #include "farm/ui/FarmObservationView.h"
 #include "farm/ui/FarmPlayFlowView.h"
 #include "farm/ui/FarmCanalLessonView.h"
+#include "farm/ui/FarmSeedShopView.h"
 #include "farm/ui/FarmFieldActionView.h"
 #include "farm/ui/FarmCameraView.h"
 #include "farm/ui/FarmQualityView.h"
@@ -593,6 +594,15 @@ int main() {
     {
         using P = farm::FarmCanalLessonSystem::Phase;
         using H = farm::home::Step;
+        for (bool first:{true,false}) {
+            View v{};
+            BuildFieldShopEntry(v,true);
+            BuildHomeHint(v,{H::BuySeed,6,farm::CropType::Carrot},GuideDevice::Keys,first);
+            AssertItemsDoNotOverlap(v);
+            for (std::size_t i=0;i<v.count;++i) AssertReadable(v.items[i]);
+            assert(v.items[0].lessonOutline==first && (v.items[1].label==Label::FirstShopGoal)==first);
+            assert(v.Hit(Center(v.items[0].rect)).action==Action::OpenSeedShop);
+        }
         for (H home:{H::Source,H::Bank,H::Canal,H::Till,H::Ready,H::BuySeed,H::Sow}) {
             View v{}; BuildHomeHint(v,{home,6,farm::CropType::Tomato});
             assert(v.count==3 && !v.hotbarVisible && !v.Covers({640,360}));
@@ -653,9 +663,15 @@ int main() {
             for(std::size_t i=0;i<v.count;++i) scope+=v.items[i].label==Label::PracticeDeviceScope;
             assert(scope==static_cast<int>(offer));
             assert(v.Hit({100,650}).action == (offer ? Action::LessonStart : Action::FlowContinue));
+            assert(v.Hit({640,650}).action == (offer ? Action::HoePracticeStart : Action::None));
             assert(v.Hit({900,650}).action == (offer ? Action::FlowContinue : Action::None));
             AssertItemsDoNotOverlap(v);
         }
+        View trial{};
+        BuildPlayFlowView(trial,FarmPlayFlow::Phase::Briefing,day,true,true,true,true);
+        assert(trial.Hit({100,650}).action==Action::FlowContinue && trial.Hit({900,650}).action==Action::LessonStart);
+        AssertItemsDoNotOverlap(trial);
+        for(std::size_t i=0;i<trial.count;++i) AssertReadable(trial.items[i]);
     }
     {
         auto check = [](const View& view) {
@@ -685,7 +701,7 @@ int main() {
             View normal{};
             state.mainGameOnly=false; BuildMenuOverview(normal,state);
             for (std::size_t i=0;i<normal.count;++i) assert(normal.items[i].label!=Label::Experience);
-            if (page==0) assert(normal.Hit({820,580}).action==Action::None);
+            if (page==0) assert(normal.Hit({820,580}).action==Action::HoePracticeStart);
         }
         View prompt{};
         BuildFarmNextGoalView(prompt,{FarmNextGoalKind::BuySeed},false,true);

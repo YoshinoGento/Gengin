@@ -54,7 +54,7 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
 	int hoveredTileIndex, const FarmHarvestVisualSystem* harvest, bool showSelection, const FarmPestVisualSystem* pests,
 	const vegetation::WindFrame& wind,const FarmBrushPlaySystem* brush,const FarmActionParticles* actions,const FarmerPose* farmer,
     const Vector3* pondHoeTip,CarrotGrip grip,std::span<const FarmIrrigationTileFlow> flow,std::span<const Vector4> waterSamples,
-    std::span<const Vector4> waterPorts,float waterClock) {
+    std::span<const Vector4> waterPorts,float waterClock,int guidedTile) {
     liveCrops_.clear(); preparedBoard_=nullptr;
 	parts_.clear();
 	lastDrawTileCount_ = 0;
@@ -73,9 +73,11 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
         parts_.push_back(part);
     });
     const auto* strokes=actions?actions->HoeStrokes(grid):nullptr;
+    const auto* swing=strokes?strokes->Active():nullptr;
+    const int pendingHoeTile=swing && strokes->WaitingForHit(swing->tile)?swing->tile:-1;
 	for (int index = 0; index < grid.GetTileCount(); ++index) {
 		auto tileParts = BuildFarmTileMeshParts(grid, index, visual,actions?actions->PendingWater(grid,index):0.f,
-            strokes && strokes->WaitingForHit(index),flow);
+            pendingHoeTile,flow);
         if(actions && grid.GetTile(index)->feature==FarmTileFeature::Canal) {
             const auto front=actions->WaterFront(grid,index);
             if(front.fromPond || front.parent>=0) {
@@ -158,11 +160,14 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
 		parts_.insert(parts_.end(), cues.parts.begin(), cues.parts.begin() + cues.count);
 	}
 	const int selectedIndex = showSelection ? grid.GetSelectedIndex() : -1;
-	const auto selection = BuildFarmSelectionMeshParts(grid, selectedIndex, visual);
+	const int mark=showSelection && guidedTile>=0 ? guidedTile : selectedIndex;
+    const float emphasis=mark>=0 && mark==guidedTile ? .75f+.25f*std::sin(wind.phase) : 0.f;
+	const auto selection = BuildFarmTargetMeshParts(grid,mark,visual,false,emphasis);
 	static_assert(selection.parts.size() * 2 == kMaximumTargetParts);
 	parts_.insert(parts_.end(), selection.parts.begin(), selection.parts.begin() + selection.count);
-	if (showSelection && hoveredTileIndex != selectedIndex) {
-		const auto hover = BuildFarmHoverMeshParts(grid, hoveredTileIndex, visual);
+    const auto hoverIndex=guidedTile>=0 ? selectedIndex : hoveredTileIndex;
+	if (showSelection && hoverIndex != mark) {
+		const auto hover = BuildFarmHoverMeshParts(grid, hoverIndex, visual);
 		parts_.insert(parts_.end(), hover.parts.begin(), hover.parts.begin() + hover.count);
 	}
 	// Retain unused objects until scene destruction; previous-frame GPU work is fenced by PostDraw.
@@ -181,7 +186,8 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
 		if (shape>=meshModels_.size() || !meshModels_[shape]) { parts_.clear(); lastDrawTileCount_=0; return; }
 		Model* desired=meshModels_[shape];
 		if (object.GetModel() != desired) { object.SetModel(desired); }
-        object.SetTexture(part.shape>=FarmMeshShape::FarmerBody ? farmerPalette_ : whiteTexture_);
+        const bool farmerMesh=part.shape>=FarmMeshShape::FarmerBody && part.shape<=FarmMeshShape::FarmerHoe;
+        object.SetTexture(farmerMesh ? farmerPalette_ : whiteTexture_);
         Vector3 touch{};
         if (cropCursor<liveCrops_.size() && liveCrops_[cropCursor].part==index) {
             const auto& crop=liveCrops_[cropCursor++];

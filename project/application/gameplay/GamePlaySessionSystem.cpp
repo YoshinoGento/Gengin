@@ -1719,13 +1719,18 @@ void GamePlaySessionSystem::Draw() {
 	const farm::FarmIrrigationSystem& displayedIrrigation = irrigationPreviewActive ? *previewIrrigation : lesson ? lesson->Water() : farmIrrigationSystem_;
 	farmRenderer_.Prepare(displayedFarmGrid, farmVisualSystem_, camera_.get(),
 		farmHoveredTile_, irrigationPreviewActive || lesson ? nullptr : &farmHarvestVisualSystem_,
-        !farmRuntimeController_.FirstPersonActive() && !farmRuntimeController_.Farmer() && (lesson || farmRuntimeController_.ShowsLiveGap() || !farmRuntimeController_.PresentsIntroduction()),
+        !farmRuntimeController_.FirstPersonActive() && !farmRuntimeController_.Farmer() &&
+        (lesson ? lesson->HoePractice()!=farm::FarmCanalLessonSystem::HoeStep::Equip : farmRuntimeController_.ShowsLiveGap() || !farmRuntimeController_.PresentsIntroduction()),
         !irrigationPreviewActive && !timelineScrubbing_ && farmProgressionSystem_.PestsEnabled() &&
         !farmRuntimeController_.PresentsIntroduction() ? &farmPestVisualSystem_ : nullptr, farmWind_.GetFrame(),
         !lesson && !irrigationPreviewActive ? &farmBrushPlay_ : nullptr,
-        !lesson && !irrigationPreviewActive && !timelineScrubbing_ ? &farmActionParticles_ : nullptr,farmRuntimeController_.Farmer(),
+        (!lesson || lesson->HoePractice()!=farm::FarmCanalLessonSystem::HoeStep::Off) && !irrigationPreviewActive && !timelineScrubbing_ ? &farmActionParticles_ : nullptr,farmRuntimeController_.Farmer(),
         !lesson && !irrigationPreviewActive && !timelineScrubbing_ ? farmRuntimeController_.PondHoeTip() : nullptr,
-        !lesson && !irrigationPreviewActive && !timelineScrubbing_ ? farmRuntimeController_.CarrotGripPose() : farm::CarrotGrip{});
+        !lesson && !irrigationPreviewActive && !timelineScrubbing_ ? farmRuntimeController_.CarrotGripPose() : farm::CarrotGrip{},
+        {},{},{},0.f,lesson && (lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::Till ||
+            lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::Sow ||
+            lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::ReadWater ||
+            lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::WaterBed) ? lesson->Target() : -1);
 
 	auto DrawLevelObjects = [&]() {
 		if (!showLevelObjects_) {
@@ -2169,6 +2174,10 @@ void GamePlaySessionSystem::RouteFarmToolFeedback(const FarmToolActionResult& re
 	} else if (result.status == FarmToolActionStatus::NoSeed) {
 		farmFeedbackSystem_.ShowNoSeed(farmCropSelectionSystem_.GetSelectedCrop());
 	}
+}
+
+void GamePlaySessionSystem::PlayPracticeStroke(const FarmToolActionResult& result,const farm::FarmGrid& board) {
+    farmActionParticles_.OnTool(result,board,farmVisualSystem_);
 }
 
 void GamePlaySessionSystem::RouteFarmSale(const FarmSaleResult& result)

@@ -22,7 +22,7 @@ inline void BuildFarmStartView(View& view, const FarmStartPresentationSystem::Fr
     }
     view.Add(Label::StartSkip, {1024, 652, 216, 48}, {Action::StartSkip}, frame.canSkip);
 }
-inline void BuildPlayFlowView(View& view, FarmPlayFlow::Phase phase, const FarmHUDViewData& data, bool staged = false, bool mainGameOnly = false, bool canalLesson = false) {
+inline void BuildPlayFlowView(View& view, FarmPlayFlow::Phase phase, const FarmHUDViewData& data, bool staged = false, bool mainGameOnly = false, bool canalLesson = false, bool firstCrop = false) {
     view.modal = true;
     const bool result = phase == FarmPlayFlow::Phase::Result;
     if (phase == FarmPlayFlow::Phase::Briefing) {
@@ -30,15 +30,16 @@ inline void BuildPlayFlowView(View& view, FarmPlayFlow::Phase phase, const FarmH
         view.Add(data.freeFarming ? Label::FreeMode : data.contestSeason ? Label::SeasonMode : Label::TrialStart,
             {40, 28, 810, 44});
         view.Metric(Label::TrialDay, {900, 28, 332, 44}, 170, std::to_string(data.day));
-        view.Add(Label::LessonIntro,{40,493,1184,42});
+        view.Add(firstCrop ? Label::FirstCropIntro : Label::LessonIntro,{40,493,1184,42});
         if (data.freeFarming || data.contestSeason)
             view.Add(data.freeFarming ? Label::FreeGoal : staged ? Label::CampaignGoal : Label::SeasonGoal, {40,544,1184,42});
         else view.Metric(Label::TrialGoal, {40, 544, 1184, 42}, 650, std::to_string(data.goalMoney) + "G");
-        const bool practiceFirst = canalLesson && data.day==1;
+        const bool practiceFirst = canalLesson && data.day==1 && !firstCrop;
         if (canalLesson) view.Add(Label::PracticeDeviceScope,{40,587,1184,32});
-        view.Add(practiceFirst ? Label::LessonBegin : Label::TrialBegin, {40,628,560,56},
+        view.Add(practiceFirst ? Label::LessonBegin : firstCrop ? Label::FirstCropEnter : Label::TrialBegin, {40,628,canalLesson ? 368.f : 560.f,56},
             {practiceFirst ? Action::LessonStart : Action::FlowContinue},true,true);
-        if (canalLesson) view.Add(practiceFirst ? Label::TrialBegin : Label::PracticeStart,{710,628,520,56},
+        if (canalLesson) view.Add(Label::HoePracticeEntry,{442,628,396,56},{Action::HoePracticeStart});
+        if (canalLesson) view.Add(practiceFirst ? Label::TrialBegin : Label::PracticeStart,{872,628,368,56},
             {practiceFirst ? Action::FlowContinue : Action::LessonStart});
         return;
     }

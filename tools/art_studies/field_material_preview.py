@@ -20,8 +20,7 @@ def samples():
     earth=(119,78,49); soil=(152,103,65)
     bed=[placed(box,(.715,.10,.715),(0,.36,0),earth),
          placed(box,(.715,.04,.715),(0,.50,0),soil)]
-    for i in (-1,0,1):
-        bed.append(placed("soil_ridge",(.075,.012,.519),(i*.325,.552,0),soil))
+    bed.append(placed("bed_single",(.4375,.012,.519),(0,.552,0),soil))
     channel=[placed(box,(.64,.10,1.0),(0,.25,0),earth),
              placed(box,(.55,.004,1.0),(0,.448,0),(61,141,165))]
     for i in range(5):

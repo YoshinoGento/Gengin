@@ -3,6 +3,7 @@
 #include "farm/system/FarmVisualSystem.h"
 #include "farm/ui/FarmTerrainView.h"
 #include "farm/ui/FarmHotbarView.h"
+#include "farm/ui/FarmNextGoalView.h"
 #include "farm/core/FarmGrid.h"
 #include "farm/system/FarmIrrigationSystem.h"
 #include "farm/system/FarmGrowthSystem.h"
@@ -45,13 +46,13 @@ std::optional<farmui::Rect> BedCorner(const Camera& camera, Vector3 center, floa
 }
 }
 
-void FarmRuntimeController::AppendFocusBedMeter(const FarmRuntimeContext& s) {
+void FarmRuntimeController::AppendFocusBedMeter(const FarmRuntimeContext& s,int pinnedBed) {
     static_assert(farm::FarmBedMeter::kFullStep==farmui::kGrowthSteps);
     const auto* camera=s.host.ReadCamera();
     if (!camera || !s.host.IsViewportFocused()) return;
     const auto& grid=lesson_ ? lesson_->Board() : s.farmGrid;
-    int index=grid.GetSelectedIndex();
-    if (lessonDevice_==farmui::GuideDevice::Mouse) {
+    int index=pinnedBed>=0 ? pinnedBed : grid.GetSelectedIndex();
+    if (pinnedBed<0 && lessonDevice_==farmui::GuideDevice::Mouse) {
         Vector3 origin{}, direction{};
         if (!s.host.IsViewportHovered() || view_.Covers(pointer_) || !s.host.TryBuildViewportRay(origin,direction) ||
             !s.farmVisualSystem.TryPickTile(grid,origin,direction,index)) return;
@@ -98,6 +99,34 @@ void FarmRuntimeController::AppendFocusBedMeter(const FarmRuntimeContext& s) {
         }
         return;
     }
+}
+
+bool FarmRuntimeController::BuildFirstWaterGoal(const FarmRuntimeContext& s) {
+    const auto& grid=s.farmGrid;
+    const int target=canalLearning_.FirstPlant(grid);
+    const auto* t=grid.GetTile(target);
+    if (!t || farm::IsHarvestReady(*t)) return false;
+    const auto* selected=grid.GetSelectedTile();
+    if (grid.GetSelectedIndex()!=target && selected && selected->feature==farm::FarmTileFeature::None) return false;
+    const bool receipt=canalLearning_.HasCurrentReceipt(grid) && farm::FieldWheelNotice::Clock::now()<waterReceiptEnd_;
+    if (!receipt && (!canalLearning_.NeedsFirstDelivery(grid) || !t->irrigationEnabled ||
+        s.farmGrowthSystem.Evaluate(*t).moistureStatus==FarmMoistureStatus::Excess ||
+        s.farmIrrigationSystem.GetSupplyingCanalIndex(target)>=0)) return false;
+    using L=farmui::Label;
+    using A=farmui::Action;
+    view_.shortGoal=true;
+    view_.firstWaterReceipt=receipt;
+    const bool carrot=t->crop==farm::CropType::Carrot;
+    if (receipt) view_.Add(carrot ? L::FirstWaterReceived : L::PracticalWaterReceived,farmui::HUDLayout::shortGoal);
+    else {
+        const bool showEntry=waterRouteHintSeconds_>=farmui::kWaterEntryAfter;
+        const auto goal=carrot ? L::FirstWaterGoal : L::PracticalWaterGoal;
+        view_.Add(showEntry ? L::PracticalWaterEntry : goal,farmui::HUDLayout::shortGoal,{A::TerrainField});
+        if (farmui::WaterRouteNeedsOutline(waterRouteHintSeconds_)) view_.Outline(A::TerrainField);
+    }
+    (void)BuildBedWaterHints(s,false);
+    AppendFocusBedMeter(s,target);
+    return true;
 }
 
 bool FarmRuntimeController::BuildSeedHeightHint(const FarmRuntimeContext& s,farm::CropType crop) {

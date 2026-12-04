@@ -14,11 +14,15 @@ public:
         *this={}; generation_=generation; return true;
     }
     void ForgetChoices() noexcept { chosenTile_=-1; choseBag_=false; }
-    void AfterExpansion(std::uint64_t generation) noexcept { generation_=generation; ForgetChoices(); }
+    void AfterExpansion(std::uint64_t generation) noexcept { generation_=generation; bed_=-1; ForgetChoices(); }
     bool Used(CropType crop) const noexcept {
         const int i=ToCropSlot(crop); return i>=0 && (crops_[i].purchased || crops_[i].sown);
     }
     void ChooseTile(int index) noexcept { chosenTile_=index; }
+    bool NeedsShopIntroduction() const noexcept {
+        for (const auto& crop:crops_) if (crop.purchased || crop.sown) return false;
+        return true;
+    }
     void ChooseTool(FarmTool tool) noexcept { choseBag_=tool==FarmTool::Seed; }
     void Bought(const FarmPurchaseResult& result) noexcept {
         const int i=ToCropSlot(result.crop);
@@ -43,10 +47,32 @@ public:
     bool Independent(CropType crop) const noexcept {
         const int i=ToCropSlot(crop); return i>=0 && crops_[i].independent;
     }
+    void BeginFirstCrop(const FarmGrid& grid) noexcept {
+        Bind(grid.GetGeneration());
+        firstCrop_=true;
+        bed_=-1;
+    }
+    bool GrowingFirstCrop(const FarmGrid& grid) const noexcept {
+        return firstCrop_ && grid.GetGeneration()==generation_;
+    }
+    int FirstBed(const FarmGrid& grid) const noexcept {
+        const auto* tile=GrowingFirstCrop(grid) ? grid.GetTile(bed_) : nullptr;
+        return tile && tile->feature==FarmTileFeature::None && tile->state==FarmTileState::Tilled && !tile->repellentPlant ? bed_ : -1;
+    }
+    void ObserveWork(const FarmToolActionResult& result,const FarmGrid& grid) noexcept {
+        Sown(result,grid);
+        if (!GrowingFirstCrop(grid) || !result.Succeeded()) return;
+        const auto* tile=grid.GetTile(result.tileIndex);
+        if (!tile) return;
+        if (result.tool==FarmTool::Hoe && tile->state==FarmTileState::Tilled) bed_=result.tileIndex;
+        if (result.tool==FarmTool::Seed && tile->state==FarmTileState::Planted && IsPlantableCrop(tile->crop)) firstCrop_=false;
+    }
 private:
     struct Evidence { bool purchased{}, sown{}, independent{}; };
     std::array<Evidence,kFarmCropTypeCount> crops_{};
     std::uint64_t generation_{};
+    bool firstCrop_{};
+    int bed_=-1;
     int chosenTile_=-1;
     bool choseBag_{};
 };

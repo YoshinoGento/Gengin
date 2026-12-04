@@ -13,14 +13,16 @@
 namespace farm {
 enum class FarmMeshShape { Box, TriangleLower, TriangleUpper, Turnip, Carrot, Leaves, CarrotLeaves,
     Tomato, TomatoStems, Pumpkin, PumpkinVines, SoilRidge, BankStone, BendWater, BendLining, BendFillet, WateringCan, HoeHandle, HoeBlade,
-    HarvestBasket, HarvestBasketRim, PickedTomatoLarge, PickedTomatoSmall, FarmerBody, FarmerLeg, FarmerArm, FarmerHoe, Count };
+    HarvestBasket, HarvestBasketRim, PickedTomatoLarge, PickedTomatoSmall, FarmerBody, FarmerLeg, FarmerArm, FarmerHoe,
+    BedSingle, BedEnd, BedRow, Count };
 inline constexpr std::array kFarmMeshPaths{"farm/unit_box.obj","farm/triangle_lower.obj","farm/triangle_upper.obj",
     "farm/crop_turnip.obj","farm/crop_carrot.obj","farm/crop_turnip_leaves.obj","farm/crop_carrot_leaves.obj",
     "farm/crop_tomato.obj","farm/crop_tomato_stems.obj","farm/crop_pumpkin.obj","farm/crop_pumpkin_vines.obj",
     "farm/soil_ridge.obj","farm/bank_stone.obj","farm/bend_water.obj","farm/bend_lining.obj","farm/bend_fillet.obj","farm/arrival/hand_can.obj",
     "farm/arrival/hoe_handle.obj","farm/arrival/hoe_blade.obj","farm/arrival/harvest_basket.obj","farm/arrival/harvest_basket_rim.obj",
     "farm/arrival/picked_tomato_0.obj","farm/arrival/picked_tomato_1.obj",
-    "farm/farmer/body.obj","farm/farmer/leg.obj","farm/farmer/arm.obj","farm/farmer/hoe.obj"};
+    "farm/farmer/body.obj","farm/farmer/leg.obj","farm/farmer/arm.obj","farm/farmer/hoe.obj",
+    "farm/bed_single.obj","farm/bed_end.obj","farm/bed_row.obj"};
 static_assert(kFarmMeshPaths.size()==static_cast<std::size_t>(FarmMeshShape::Count));
 enum class FarmMeshSurface { None, CanalBed, CanalBank, SoilBoundary, Selection, Hover, Crop,
 	Earth, Soil, Grass, PestCue };
@@ -75,7 +77,7 @@ inline FarmWindPose CropWindPose(const FarmMeshPart& part, const vegetation::Win
 	return pose;
 }
 struct FarmTileMeshParts {
-	// Soil: at most 26 patches plus either three ridges or four boundary strips.
+	// Soil: at most 26 patches plus either one planted bed or four boundary strips.
 	std::array<FarmMeshPart, 32> parts{};
 	std::size_t count = 0;
 };
@@ -223,14 +225,14 @@ inline FarmCropMeshParts BuildFarmCropMeshParts(
 // Target markers are transient presentation, not part of terrain/save or its per-tile budget.
 inline FarmSelectionMeshParts BuildFarmTargetMeshParts(
 	const FarmGrid& grid, int index, const FarmVisualSystem& visualSystem,
-	bool hover) noexcept {
+	bool hover,float emphasis=0.f) noexcept {
 	FarmSelectionMeshParts result;
 	const auto tile = visualSystem.GetTileVisualData(grid, index);
 	if (!tile.valid) { return result; }
 	const auto& layout = visualSystem.GetLayout();
 	const float edge = tile.halfExtent * (hover ? 0.69f : 0.76f);
-	const float arm = tile.halfExtent * (hover ? 0.20f : 0.28f);
-	const float width = tile.halfExtent * (hover ? 0.022f : 0.035f);
+	const float arm = tile.halfExtent * (hover ? 0.20f : 0.28f+.22f*emphasis);
+	const float width = tile.halfExtent * (hover ? 0.022f : 0.035f+.045f*emphasis);
 	const float halfThickness = hover ? 0.006f : 0.01f;
 	const float lift = tile.feature == FarmTileFeature::None ? 0.045f :
 		layout.waterBottomOffset + layout.waterMaxDepth + 0.065f;
@@ -260,7 +262,7 @@ inline FarmSelectionMeshParts BuildFarmHoverMeshParts(
 
 // Pure presentation conversion, usable by CPU tests without allocating GPU resources.
 inline FarmTileMeshParts BuildFarmTileMeshParts(
-	const FarmGrid& grid, int index, const FarmVisualSystem& visualSystem,float pendingWater=0.f,bool awaitingHoe=false,
+	const FarmGrid& grid, int index, const FarmVisualSystem& visualSystem,float pendingWater=0.f,int pendingHoeTile=-1,
     std::span<const FarmIrrigationTileFlow> flow={}) noexcept {
 	constexpr float kEarthDepth = 0.24f;
 	constexpr float kTopThickness = 0.04f;
@@ -297,7 +299,11 @@ inline FarmTileMeshParts BuildFarmTileMeshParts(
 			visual.soilWetness, 0.f, rotation};
 	};
 	if (visual.feature == FarmTileFeature::None) {
-        const bool uncultivated=tile->state==FarmTileState::Empty || (awaitingHoe && tile->state==FarmTileState::Tilled);
+        const auto cultivated = [&](int i, const FarmTile* t) {
+            return t && t->feature==FarmTileFeature::None && t->state!=FarmTileState::Empty &&
+                !(i==pendingHoeTile && t->state==FarmTileState::Tilled);
+        };
+        const bool uncultivated=!cultivated(index,tile);
 		const float wetness = visual.soilWetness;
 		// Early moisture changes should read from the overview without making fully wet soil black.
 		const float dampTone = wetness * (2.f - wetness);
@@ -335,7 +341,7 @@ inline FarmTileMeshParts BuildFarmTileMeshParts(
 					add({centerX, top - kTopThickness - bodyHalfDepth, centerZ},
 						{(d.x-a.x)*0.5f,bodyHalfDepth,(d.z-a.z)*0.5f},earth,false,slope,shape,FarmMeshSurface::Earth);
 					add({centerX, top - kTopThickness*0.5f, centerZ},
-						{(d.x-a.x)*0.5f,kTopThickness*0.5f,(d.z-a.z)*0.5f},soil,false,slope,shape,topSurface);
+							{(d.x-a.x)*0.5f,kTopThickness*0.5f,(d.z-a.z)*0.5f},soil,false,slope,shape,topSurface);
 				}
 			}
 		}
@@ -352,10 +358,19 @@ inline FarmTileMeshParts BuildFarmTileMeshParts(
 					{edge-width, lift, width}, boundary, false, {}, FarmMeshShape::Box, FarmMeshSurface::SoilBoundary);
 			}
 		} else {
-			for (int ridge = -1; ridge <= 1; ++ridge) {
-				add({visual.center.x + ridge * half * 0.52f, visual.center.y + kFarmSoilRidgeHeight*.5f, visual.center.z},
-					{half * 0.12f, kFarmSoilRidgeHeight*.5f, half * 0.83f}, soil, false, {}, FarmMeshShape::SoilRidge, FarmMeshSurface::Soil);
-			}
+            const auto joins = [&](int i) {
+                const auto* n=grid.GetTile(i);
+                return cultivated(i,n) && n->heightLevel==tile->heightLevel;
+            };
+            const bool back=joins(index-grid.GetWidth()), front=joins(index+grid.GetWidth());
+            constexpr float endInsetLength=.83f, halfTurn=3.14159265f;
+            const float low=back?cellHalf:half*endInsetLength;
+            const float high=front?cellHalf:half*endInsetLength;
+            const auto shape=front&&back ? FarmMeshShape::BedRow :
+                front||back ? FarmMeshShape::BedEnd : FarmMeshShape::BedSingle;
+            add({visual.center.x,visual.center.y+kFarmSoilRidgeHeight*.5f,visual.center.z+(high-low)*.5f},
+                {half*kFarmBedBaseWidth,kFarmSoilRidgeHeight*.5f,(high+low)*.5f},soil,false,{},
+                shape,FarmMeshSurface::Soil,back&&!front?halfTurn:0.f);
 		}
 		return result;
 	}

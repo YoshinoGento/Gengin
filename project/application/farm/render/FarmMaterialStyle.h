@@ -22,8 +22,8 @@ inline FarmMaterialStyle BuildFarmMaterialStyle(const FarmMeshPart& part) noexce
 	const float wetness = std::isfinite(part.wetness) ? std::clamp(part.wetness, 0.0f, 1.0f) : 0.0f;
 	switch (part.surface) {
 	case FarmMeshSurface::Soil:
-		return {{kWetSoilSpecular * wetness * wetness, 0.26f - 0.10f * wetness,
-			9.0f, 0.12f - 0.08f * wetness}, 32.0f + 40.0f * wetness};
+		return {{kWetSoilSpecular * wetness * wetness, 0.14f - 0.06f * wetness,
+			9.0f, 0.075f - 0.045f * wetness}, 32.0f + 40.0f * wetness};
 	case FarmMeshSurface::Earth:
 		return {{0.0f, 0.20f, 6.0f, 0.08f}, 32.0f};
 	case FarmMeshSurface::CanalBed:

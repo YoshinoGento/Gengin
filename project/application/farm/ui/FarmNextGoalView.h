@@ -48,7 +48,7 @@ inline constexpr float kWaterEntryAfter=8.f, kWaterOutlineAfter=16.f;
 }
 
 inline void BuildFarmNextGoalView(View& view, const FarmNextGoal& goal, bool details, bool firstDayGuide = false,
-    std::optional<Label> selectedBed = {}, bool firstBag = false, bool canOpenStore = false) {
+    std::optional<Label> selectedBed = {}, bool firstBag = false, bool canOpenStore = false, bool firstShop = false) {
     const auto copy = DescribeFarmNextGoal(goal.kind);
     if (!copy || goal.pestTile >= 0) return;
     view.shortGoal = true;
@@ -72,7 +72,8 @@ inline void BuildFarmNextGoalView(View& view, const FarmNextGoal& goal, bool det
             goal.kind == FarmNextGoalKind::Grow)) title = *selectedBed;
         if (goal.kind == FarmNextGoalKind::Harvest && selectedBed == Label::BedRipe) title = Label::BedRipe;
         const bool buy=goal.kind==FarmNextGoalKind::BuySeed && canOpenStore;
-        view.Add(buy ? Label::PracticalSeedShop : title,HUDLayout::shortGoal,
+        const bool pointToShop=buy && firstShop && view.Outline(Action::OpenSeedShop,HUDIcon::Shop);
+        view.Add(pointToShop ? Label::FirstShopGoal : buy ? Label::PracticalSeedShop : title,HUDLayout::shortGoal,
             {buy ? Action::OpenSeedShop : goal.kind==FarmNextGoalKind::StoredHarvest ? Action::HarvestInventory :
                 goal.kind==FarmNextGoalKind::NeedFunds ? Action::Recovery : Action::None});
     }

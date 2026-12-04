@@ -24,6 +24,13 @@ int main() {
 				if (part.surface == FarmMeshSurface::CanalBank ||
 					part.surface == FarmMeshSurface::CanalBed) assert(style.detail.x == 0.0f);
 				if (part.surface == FarmMeshSurface::Crop) assert(style.detail.z == 0.0f);
+				if (part.surface == FarmMeshSurface::Soil) {
+					auto ground = part;
+					ground.shape = FarmMeshShape::Box;
+					const auto base = BuildFarmMaterialStyle(ground);
+					assert(style.shininess == base.shininess && style.detail.x == base.detail.x &&
+						style.detail.y == base.detail.y && style.detail.z == base.detail.z && style.detail.w == base.detail.w);
+				}
 				part.water = true;
 				const auto water = BuildFarmMaterialStyle(part);
 				assert(water.detail.x == 0.0f && water.detail.y > 0.0f && water.detail.z > 0.0f);

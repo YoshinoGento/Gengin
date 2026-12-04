@@ -8,17 +8,12 @@ to the generation call. Do not claim sole manual authorship in recruitment docs.
 Generation identifier: exec-54e4846d-07c9-4b05-b508-ac62883f6fe0
 Prompt and visual constraints: docs/design/TitlePresentation_20260930.md
 
-logo.png, logo_reflection.png, start.png
-Antialiased original title lettering rasterized by tools/title/generate_title_text.py.
-Japanese logo: Noto Serif JP weight800; prompts and Latin: Noto Sans JP weight600.
-Font licenses: Resources/fonts/NotoSerifJP-OFL.txt and Resources/fonts/OFL.txt.
-Noto Serif JP official source: https://github.com/google/fonts/tree/main/ofl/notoserifjp
-Font SHA256: 2FD527BA12B6A44EC30D796D633360DA0AEBA6C5D4AF1304CE12BB4DC15A7DFC
-SIL OFL 1.1 licenses retained. No Urban Myth Dissolution Center logo/art included.
-
-audio_settings.png
-Antialiased Japanese labels and numeric glyphs rasterized by
-tools/title/generate_title_audio_settings.py using the same Noto Sans JP font/OFL.
+logo.png, logo_reflection.png, start.png, audio_settings.png and baked farm UI lettering
+Typeface: Katyou Regular (花鳥風月), by 高矢 (takaya).
+Original distribution: 春夏秋冬, http://www.geocities.jp/s318shunkasyuto/down/download.html
+The title and farm assets contain rendered lettering, not the font file.
+For asset regeneration set FARM_KATYOU_ZIP to the original katyou.zip.
+The Noto font licenses in Resources/fonts apply to their respective fonts, not to Katyou.
 
 The evaluated Poly Haven CC0 candidate is NOT included or used in this title.
 No downloaded school/sample model is used by the title renderer.

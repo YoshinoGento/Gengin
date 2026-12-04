@@ -76,7 +76,11 @@ void Input::Update() {
     static unsigned long long due=0;
     static int x=0,y=0,button=0;
     static bool pending=false;
+    constexpr int keys[]={DIK_P,DIK_RETURN,DIK_ESCAPE};
+    keyboardState_.BeginFrame();
+    for (int key:keys) keyboardState_.Apply(key,false);
     mouseEdges_.BeginFrame();
+    mouseWheelDelta_=0;
     mouseEdges_.Apply(0,false);
     if(!pending) pending=bool(route >> due >> x >> y >> button);
     if(pending && GetTickCount64()-start>=due) {
@@ -85,6 +89,8 @@ void Input::Update() {
             mousePosition_={float(x)*r.right/1280.f,float(y)*r.bottom/720.f};
             if(button==1) mouseEdges_.Apply(0,true);
             if(button==2) PostMessage(winApp_->GetHwnd(),WM_CLOSE,0,0);
+            if(button>=3 && button<=5) keyboardState_.Apply(keys[button-3],true);
+            if(button==6 || button==7) mouseWheelDelta_=button==6 ? 120 : -120;
         }
         pending=false;
     }

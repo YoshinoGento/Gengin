@@ -55,6 +55,12 @@ public:
             ? FarmContestSubmissionStatus::Ready : FarmContestSubmissionStatus::Ineligible;
     }
 
+    [[nodiscard]] static const FarmEconomySystem::HarvestRecord* MatchReservation(
+        const FarmEconomySystem& economy,int id,std::uint64_t generation) noexcept {
+        const auto* row=economy.GetContestReservation();
+        return row && row->id==id && generation==economy.GetInventoryGeneration() ? row : nullptr;
+    }
+
     // Validate a value transaction before replacing live inventory and bumping its generation.
     [[nodiscard]] static bool Submit(FarmEconomySystem& economy, int day, int expectedRecordId,
         std::uint64_t expectedGeneration) noexcept {

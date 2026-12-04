@@ -10,6 +10,32 @@
 #include "farm/ui/FarmHotbarView.h"
 #include "io/Input.h"
 
+bool FarmRuntimeController::UpdateShopFocus(const FarmRuntimeContext& s,const Input& input) {
+    const bool select=input.TriggerKey(InputKey::P);
+    if (!select && !shopKeyFocus_) return false;
+    const auto slot=farmui::HUDLayout::UtilitySlot(0);
+    const auto entry=view_.Hit({slot.x+slot.width*.5f,slot.y+slot.height*.5f});
+    if (view_.modal || entry.action!=farmui::Action::OpenSeedShop || s.host.IsTimelineScrubbing() ||
+        s.farmIrrigationPreviewSystem.IsActive() || s.farmCropSelectionSystem.IsOpen()) {
+        shopKeyFocus_=false;
+        return false;
+    }
+    if (select) {
+        shopKeyFocus_=!shopKeyFocus_; hotbarSlot_=-1; fungicideTargetGeneration_=0;
+    } else if (input.TriggerKey(InputKey::Enter)) {
+        shopKeyFocus_=false; pointerTriggered_=false; Execute(s,entry);
+    } else if (input.TriggerKey(InputKey::Escape)) {
+        shopKeyFocus_=false;
+    } else {
+        // A different field command gives focus back without consuming that command.
+        for (int k=0;k<KeyboardState::kKeyCount;++k) if (input.TriggerKey(static_cast<BYTE>(k))) { shopKeyFocus_=false; break; }
+        if (!shopKeyFocus_) BuildView(s);
+        return false;
+    }
+    BuildView(s); fieldInputConsumed_=true;
+    return true;
+}
+
 bool FarmRuntimeController::UpdateFungicideTarget(const FarmRuntimeContext& s,const Input& input,
     farmui::Action hit,bool click,bool insideViewport) {
     using farmui::Action;

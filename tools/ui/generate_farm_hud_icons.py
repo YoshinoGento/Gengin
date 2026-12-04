@@ -248,17 +248,28 @@ def menu(draw):
 
 
 def shop(draw):
-    rectangle(draw, (13, 26, 51, 54), PAPER)
-    rectangle(draw, (35, 34, 46, 54), WOOD)
-    rectangle(draw, (18, 34, 29, 45), BLUE)
-    line(draw, [(20, 36), (23, 36), (23, 42)], BLUE_LIGHT)
-    rectangle(draw, (38, 43, 40, 45), GOLD_LIGHT, None)
-    polygon(draw, [(15, 12), (49, 12), (56, 26), (56, 30), (8, 30),
-                   (8, 26)], RED)
-    polygon(draw, [(21, 14), (28, 14), (27, 28), (17, 28)], PAPER, None)
-    polygon(draw, [(36, 14), (43, 14), (48, 28), (38, 28)], PAPER, None)
-    line(draw, [(9, 30), (55, 30)], INK)
-    line(draw, [(12, 55), (52, 55)], METAL_SHADE, 3)
+    # The packet and striped canopy must each read at the 40px HUD size.
+    rectangle(draw, (10, 20, 53, 55), GREEN_SHADE)
+    rectangle(draw, (10, 21, 16, 54), WOOD)
+    rectangle(draw, (47, 21, 53, 54), WOOD)
+    polygon(draw, [(16, 6), (48, 6), (58, 18), (58, 23), (55, 26),
+                   (49, 26), (46, 23), (42, 26), (36, 26), (32, 23),
+                   (28, 26), (22, 26), (18, 23), (15, 26), (9, 26),
+                   (5, 23), (5, 18)], RED)
+    polygon(draw, [(23, 8), (29, 8), (28, 22), (25, 24), (22, 24),
+                   (20, 21), (20, 18)], WHITE, None)
+    polygon(draw, [(35, 8), (41, 8), (44, 18), (44, 21), (41, 24),
+                   (38, 24), (36, 22)], WHITE, None)
+    line(draw, [(9, 18), (54, 18)], RED_SHADE, 1)
+    polygon(draw, [(17, 26), (42, 23), (46, 50), (20, 53)], WHITE)
+    polygon(draw, [(19, 28), (40, 25), (41, 29), (20, 32)], ORANGE, None)
+    polygon(draw, [(30, 41), (24, 39), (22, 34), (28, 34), (32, 38)], GREEN_SHADE, None)
+    polygon(draw, [(31, 39), (33, 32), (40, 30), (39, 36), (34, 40)], GREEN_SHADE, None)
+    line(draw, [(32, 38), (32, 44)], GREEN_SHADE, 2)
+    polygon(draw, [(26, 48), (27, 44), (32, 41), (37, 41), (36, 46),
+                   (32, 49), (28, 50)], ORANGE, WOOD_SHADE, 1)
+    rectangle(draw, (7, 51, 56, 57), WOOD)
+    line(draw, [(10, 53), (53, 53)], WOOD_LIGHT, 2)
 
 
 def rank_rosette(draw):

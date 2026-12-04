@@ -49,6 +49,7 @@ public:
     virtual bool RetryCompletedSeason() = 0;
     virtual void RouteFarmSale(const FarmSaleResult& result) = 0;
     virtual void RouteFarmToolFeedback(const FarmToolActionResult& result) = 0;
+    virtual void PlayPracticeStroke(const FarmToolActionResult& result,const farm::FarmGrid& board) = 0;
     virtual bool ConvertMouseToVirtualScreen(const Vector2& position, Vector2& output) const = 0;
     virtual bool TryBuildViewportRay(Vector3& origin, Vector3& direction) const = 0;
     virtual bool TryBuildViewportRayAt(Vector2 position, Vector3& origin, Vector3& direction) const = 0;

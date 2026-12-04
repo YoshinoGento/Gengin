@@ -57,7 +57,8 @@ inline void BuildControlGuide(View& view, GuideDevice device) {
         row(Label::GuideFirstWater, Label::GuidePadWater);
         view.Add(Label::GuidePadScope,{370,y,780,48}); break;
     }
-    view.Add(Label::GuideFooter, {132,523,734,44});
+    view.Add(device==GuideDevice::Keys || device==GuideDevice::Both ? Label::GuideShopKeys : Label::GuideFooter,
+        {132,523,734,44});
     view.Add(Label::Close, {974,522,176,46}, {Action::GuideClose});
 }
 }

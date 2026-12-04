@@ -2,6 +2,10 @@
 #include "farm/system/FarmIrrigationPreviewSystem.h"
 #include "farm/system/FarmToolActionSystem.h"
 #include "farm/system/FarmEconomySystem.h"
+#include "farm/system/FarmSeedShopSystem.h"
+#include "farm/system/FarmGrowthSystem.h"
+#include "farm/system/FarmHarvestDisplaySystem.h"
+#include "farm/system/FarmContestSubmissionSystem.h"
 
 namespace farm {
 // Practice owns its board and command history; no campaign objects are borrowed.
@@ -10,6 +14,10 @@ public:
     enum class Phase { Choose, Preview, Flowing, Reached };
     enum class Response { Ignored, Handled, Exit };
     enum class FieldStep { None, Till, Sow, Water, Pick, Done };
+    enum class HoeStep { Off, Equip, Till, Reveal, Tips, FindShop, BuySeed, EquipBag, Sow, SowReveal, SeedTips,
+        ReadWater, EquipCan, WaterBed, WaterEnough, WaterTips, EquipBasket, PickRipe, Picked, HarvestTips, Shelf, ShelfChecked, ContestDesk, ConfirmSubmission,
+        EquipTomato, ChooseTomatoBed, TomatoPlanted };
+    static constexpr int kFilmFrames=36, kFilmFps=12, kFilmColumns=6;
     struct Frame { Phase phase; bool first, rejected, reaches; float before, moisture;
         FieldStep work = FieldStep::None; FarmTool tool = FarmTool::Hoe;
         bool extension=false, canUndoExtension=false, moved=false, intakeOpen=true, observingIntake=false;
@@ -19,7 +27,53 @@ public:
     static constexpr int kPracticeDay = 1;
 
     FarmCanalLessonSystem();
-    bool Begin();
+    bool Begin(bool hoePractice=false);
+    bool ContinueToSeeds();
+    bool OpenPracticeShop();
+    void ClosePracticeShop();
+    bool ReviewSeed();
+    void CancelSeedQuote() { practiceShop_.CancelConfirmation(); }
+    void ChangeSeedQuantity(int step) { practiceShop_.ChangeQuantity(step); }
+    bool PaySeed();
+    bool ContinueToWater();
+    bool ReadWaterAt(int index,const FarmGrowthSystem& growth);
+    bool PourAt(int index,const FarmGrowthSystem& growth,FarmToolActionResult& receipt);
+    bool FinishWater();
+    static constexpr int kHarvestExample=kFirst;
+    bool BeginHarvestPractice();
+    bool PickAt(int index,FarmToolActionResult& receipt);
+    bool OpenHarvestTips();
+    bool ReturnFromHarvestTips();
+    bool OpenPracticeShelf();
+    bool ClosePracticeShelf();
+    bool InspectStoredHarvest(int id,std::uint64_t generation);
+    bool SetPracticeProtection(int id,bool protect,std::uint64_t generation);
+    bool PracticeHarvestHeld() const noexcept;
+    bool OpenPracticeDesk();
+    bool ClosePracticeDesk();
+    bool SetPracticeReservation(int id,bool reserve,std::uint64_t generation);
+    bool AdvanceToContestDay();
+    bool ReviewSubmission(int id,std::uint64_t generation);
+    bool FinishSubmission(bool confirm);
+    int FiledContestIndex() const noexcept;
+    bool BeginTomatoHeightPractice();
+    void FocusTomatoBed(int index);
+    int PracticeDay() const noexcept { return practiceDay_; }
+    const FarmEconomySystem::HarvestRecord* PendingTomato() const noexcept {
+        return FarmContestSubmissionSystem::MatchReservation(practiceEconomy_,pendingId_,pendingGeneration_);
+    }
+    FarmContestSubmissionSystem::Desk ReadPracticeDesk() const noexcept {
+        return FarmContestSubmissionSystem::InspectDesk(practiceEconomy_,practiceDay_);
+    }
+    FarmHarvestDisplaySystem::Snapshot ReadPracticeShelf() {
+        return practiceShelf_.Observe(practiceEconomy_,practiceDay_,FarmHarvestDisplaySystem::Selection::Explicit);
+    }
+    bool NeedsMoreWaterHint() const noexcept { return waterHint_; }
+    bool PinsWaterMeter() const noexcept;
+    const FarmSeedShopSystem& PracticeShop() const noexcept { return practiceShop_; }
+    HoeStep HoePractice() const noexcept { return hoeStep_; }
+    int FilmFrame() const noexcept { return static_cast<int>(hoeSeconds_*kFilmFps)%kFilmFrames; }
+    FarmTool HeldTool() const noexcept { return equipment_.GetCurrentTool(); }
     static int FindLiveGap(const FarmGrid& grid) noexcept;
     bool Preview(int index);
     bool WillReach() const;
@@ -30,7 +84,7 @@ public:
     bool ToggleTargetIntake();
     bool UndoExtension();
     bool BeginFieldWork();
-    bool WorkAt(int index);
+    bool WorkAt(int index,FarmToolActionResult* hoeReceipt=nullptr);
     void Equip(FarmTool tool);
     void CycleFieldTool(int step);
     Response Primary();
@@ -61,9 +115,16 @@ private:
     FarmIrrigationSystem water_;
     FarmIrrigationPreviewSystem preview_;
     FarmEconomySystem practiceEconomy_;
+    FarmSeedShopSystem practiceShop_;
+    FarmHarvestDisplaySystem practiceShelf_;
     FarmToolActionSystem tools_; // Its undo commands borrow the practice grid and economy.
     FieldStep work_ = FieldStep::None;
-    FarmTool held_ = FarmTool::Hoe;
+    FarmToolSystem equipment_;
+    HoeStep hoeStep_=HoeStep::Off;
+    int practiceDay_=kPracticeDay, pendingId_=0;
+    std::uint64_t pendingGeneration_=0;
+    float hoeSeconds_=0;
+    bool waterHint_=false;
     static constexpr int kWorkTile = kGap-kWidth;
     int seedBed_ = -1;
     bool picked_ = false;

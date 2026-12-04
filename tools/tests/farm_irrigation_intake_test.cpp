@@ -92,6 +92,40 @@ int main() try {
         Check(g.Initialize(3,2) && !e.Learned(g),"document generation resets learning");
     }
     std::cout<<"PASS: alternate canal, uphill, undo, actual receipts, rain/manual exclusions, intake close/reopen 1x/4x\n";
+    for (float speed : {1.f,4.f}) {
+        FarmGrid g; Check(g.Initialize(4,2),"first-day board");
+        FarmTile source{}, ditch{}, crop{};
+        source.feature=FarmTileFeature::WaterSource; source.waterAmount=1;
+        ditch.feature=FarmTileFeature::Canal;
+        crop.state=FarmTileState::Planted; crop.crop=CropType::Carrot;
+        constexpr int other=5, target=6;
+        Check(g.SetTile(0,source) && g.SetTile(1,ditch) && g.SetTile(other,crop) && g.SetTile(target,crop),"two beds");
+        FarmIrrigationSystem water; water.Initialize();
+        FarmIrrigationLesson lesson; lesson.WatchFirstPlant(g,water,target);
+        lesson.Watch(g,water,other); water.UpdateWater(g,.1f,speed,.001f);
+        const auto flows=water.GetLastTileFlows(g);
+        Check(flows.size()>target && flows[other].soilReceived>0 && flows[target].soilReceived==0 &&
+            flows[target].rainReceived>0 && !lesson.Observe(g,water),"wrong bed and rain are not a receipt");
+        FarmIrrigationPreviewSystem preview; preview.Initialize();
+        Check(preview.Begin(g,2,FarmIrrigationPreviewOperation::ToggleCanal) && !lesson.Observe(g,water),"preview is not water");
+        preview.Cancel();
+        Check(lesson.NeedsFirstDelivery(g) && g.SetTile(2,ditch) && !lesson.Observe(g,water),"confirm is not water");
+        water.UpdateWater(g,.1f,speed);
+        Check(lesson.Observe(g,water) && lesson.HasCurrentReceipt(g) && !lesson.NeedsFirstDelivery(g) &&
+            !lesson.Observe(g,water),"only first measured transfer earns feedback");
+        FarmIrrigationLesson preconnected; preconnected.WatchFirstPlant(g,water,target);
+        Check(!preconnected.Observe(g,water),"cannot reuse previous plant's transfer");
+        Check(g.SetTile(target,{}),"remove target"); lesson.Observe(g,water); preconnected.Observe(g,water);
+        Check(g.SetTile(target,crop) && lesson.FirstPlant(g)<0 && !lesson.HasCurrentReceipt(g) &&
+            !preconnected.NeedsFirstDelivery(g),"replanted bed cannot inherit the receipt");
+        preconnected.WatchFirstPlant(g,water,target);
+        preconnected.EndFirstDay(); preconnected.Watch(g,water,other);
+        water.UpdateWater(g,.1f,speed);
+        Check(preconnected.FirstPlant(g)<0 && preconnected.Observe(g,water),"next day resumes ordinary observations");
+        preconnected.WatchFirstPlant(g,water,target);
+        Check(g.Initialize(4,2) && preconnected.FirstPlant(g)<0,"other farm cannot inherit target");
+    }
+    std::cout<<"PASS: first plant only, unrelated delivery, preview/cancel/confirm, replant and generation at 1x/4x\n";
     {
         FarmGrid grid; Check(grid.Initialize(3,2),"seed visit board");
         FarmTile soil; soil.state=FarmTileState::Tilled;

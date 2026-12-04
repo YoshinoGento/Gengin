@@ -1,6 +1,7 @@
 """Bake the six tool labels, field feedback, and four hand-held tools at native HUD scale."""
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
+from katyou_font import face
 
 root = Path(__file__).resolve().parents[2] / "project/Resources"
 out = root / "farm/first_person"
@@ -9,8 +10,7 @@ atlas = Image.new("RGBA", (1024, 832))
 fonts = {}
 def write(draw, xy, msg, size, color="#fff4d6"):
     if size not in fonts:
-        fonts[size] = ImageFont.truetype(str(root / "fonts/NotoSansJP-VF.ttf"), size)
-        fonts[size].set_variation_by_axes([650])
+        fonts[size] = face(size)
     draw.text(xy, msg, fill=color, font=fonts[size], anchor="lm")
 
 for tool in range(4):

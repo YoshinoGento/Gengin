@@ -74,8 +74,13 @@ class ItemIconTests(unittest.TestCase):
         for slot, (name, paint) in enumerate(atlas.ICONS):
             if name in items.PARTS or name in items.PACKETS:
                 continue
-            expected = Image.new("RGBA", (64, 64))
-            paint(atlas.ImageDraw.Draw(expected))
+            if name == "fungicide":
+                expected = atlas.spray_bottle(atlas.CELL)
+                expected.putalpha(expected.getchannel("A").point(lambda a: 0 if a < 8 else a))
+            else:
+                self.assertIsNotNone(paint, name)
+                expected = Image.new("RGBA", (atlas.CELL, atlas.CELL))
+                paint(atlas.ImageDraw.Draw(expected))
             x, y = slot % 8 * 64, slot // 8 * 64
             self.assertEqual(expected.tobytes(), sheet.crop((x, y, x+64, y+64)).tobytes())
 

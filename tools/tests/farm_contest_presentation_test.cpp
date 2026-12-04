@@ -65,8 +65,8 @@ void Pages(FarmContestPresentationSystem& p) {
         if (page==0) Check(!Has(view,farmui::Label::ContestWeightShort) &&
             !Has(view,farmui::Label::ContestExplanation) && !Has(view,farmui::Label::ContestHintWater) &&
             !Has(view,farmui::Label::PestAdvice) && !Has(view,farmui::CropLabel(before.quality.crop)) &&
-            view.count<=12+static_cast<std::size_t>(Has(view,farmui::Label::ReadContestPaper)),
-            "printed hotspot adds no new result panel");
+            view.count<=12+static_cast<std::size_t>(Has(view,farmui::Label::ReadContestPaper) || Has(view,farmui::Label::ExperienceResults)),
+            "at most one review entrance; no extra result panel");
         if (page==1 && before.qualityAdvice.focus==FarmQualityFocus::Water && before.quality.pestPenalty==0) {
             bool found=false;
             for (std::size_t i=0;i<view.count;++i) if(view.items[i].label==farmui::Label::ContestReviewWater) {
@@ -699,6 +699,9 @@ void ReviewPaper() {
     Check(exact && p.Back() && display().Hit(ink).action==Action::ContestTab,"actual deficit; back restores clickable paper");
     data.passed=true; p.Begin(data,true);
     Check(display().Hit(ink).action==Action::None,"ribbon is not a paper");
+    const auto ribbonReview=display().Hit({1050,428});
+    Check(ribbonReview.action==Action::ContestTab && ribbonReview.argument==1 && p.SelectPage(ribbonReview.argument) &&
+        Has(display(),Label::ContestQualityScoreShort),"a winning entry also opens the quality critique");
     p.BeginUnsubmitted(20); p.Reveal();
     Check(display().Hit(ink).action==Action::None,"no paper for missed submission");
 }

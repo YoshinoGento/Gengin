@@ -145,8 +145,8 @@ int main() {
         assert(EditFarmTile(strip,2,[](auto& t){ t.state=farm::FarmTileState::Tilled; }));
         const auto soil=farm::BuildFarmTileMeshParts(strip,2,visual);
         int ridges=0;
-        for (std::size_t i=0;i<soil.count;++i) ridges+=soil.parts[i].shape==farm::FarmMeshShape::SoilRidge;
-        assert(ridges==3);
+        for (std::size_t i=0;i<soil.count;++i) ridges+=soil.parts[i].shape==farm::FarmMeshShape::BedSingle;
+        assert(ridges==1);
         const auto canal=farm::BuildFarmTileMeshParts(strip,0,visual);
         const auto center=visual.GetTileCenter(strip,0);
         int banks=0;
@@ -162,7 +162,59 @@ int main() {
         }
         assert(banks==9);
         assert(farm::FarmTerrainQuerySystem::SampleGround(strip,visual,center,{}).kind==farm::FarmGroundKind::CanalBed);
-        std::cout<<"PASS: three soil ridges; open edge, sloped bank crests and bed support\n";
+        std::cout<<"PASS: isolated bed; open edge, sloped bank crests and bed support\n";
+    }
+    {
+        farm::FarmGrid beds;
+        assert(beds.Initialize(3,3));
+        using Shape=farm::FarmMeshShape;
+        using State=farm::FarmTileState;
+        for (int i:{1,3,4,5,7}) assert(EditFarmTile(beds,i,[](auto& t){t.state=State::Tilled;}));
+        const auto bed=[&](int tile,int pending=-1) {
+            const auto mesh=farm::BuildFarmTileMeshParts(beds,tile,visual,0.f,pending);
+            farm::FarmMeshPart found{};
+            for (size_t i=0;i<mesh.count;++i) if(mesh.parts[i].shape>=Shape::BedSingle && mesh.parts[i].shape<=Shape::BedRow) {
+                assert(found.shape==Shape::Box);
+                found=mesh.parts[i];
+            }
+            return found;
+        };
+        const auto first=bed(1), middle=bed(4), last=bed(7);
+        assert(first.shape==Shape::BedEnd && first.yaw==0 && middle.shape==Shape::BedRow);
+        assert(last.shape==Shape::BedEnd && last.yaw>3.f && bed(3).shape==Shape::BedSingle);
+        assert(std::abs(first.position.z+first.scale.z-middle.position.z+middle.scale.z)<.0001f);
+        assert(std::abs(last.position.z-last.scale.z-middle.position.z-middle.scale.z)<.0001f);
+        assert(bed(4,4).shape==Shape::Box && bed(1,4).shape==Shape::BedSingle);
+        const auto checkMoisture=[&](int tile) {
+            const float originalWetness=beds.GetTile(tile)->moisture;
+            float previousRed=1.f;
+            for (float wet:{0.f,.35f,1.f}) {
+                assert(EditFarmTile(beds,tile,[&](auto& t){ t.moisture=wet; }));
+                const auto crown=bed(tile);
+                const auto mesh=farm::BuildFarmTileMeshParts(beds,tile,visual);
+                assert(crown.wetness==wet && crown.color.x<previousRed);
+                previousRed=crown.color.x;
+                size_t soilParts=0;
+                for (size_t i=0;i<mesh.count;++i) {
+                    const auto& p=mesh.parts[i];
+                    if (p.surface!=farm::FarmMeshSurface::Soil) continue;
+                    assert(p.wetness==wet && p.color.x==crown.color.x && p.color.y==crown.color.y &&
+                        p.color.z==crown.color.z && p.color.w==crown.color.w);
+                    ++soilParts;
+                }
+                assert(soilParts>=2);
+            }
+            assert(EditFarmTile(beds,tile,[&](auto& t){ t.moisture=originalWetness; }));
+        };
+        for (int tile:{1,3,4}) checkMoisture(tile);
+        assert(EditFarmTile(beds,4,[](auto& t){++t.heightLevel;}));
+        checkMoisture(4);
+        assert(bed(4).shape==Shape::BedSingle && bed(1).shape==Shape::BedSingle && bed(7).shape==Shape::BedSingle);
+        assert(EditFarmTile(beds,4,[](auto& t){--t.heightLevel;t.state=State::Watered;}));
+        assert(bed(4).shape==Shape::BedRow);
+        assert(EditFarmTile(beds,4,[](auto& t){t.feature=farm::FarmTileFeature::Canal;t.state=State::Empty;}));
+        assert(bed(1).shape==Shape::BedSingle && bed(4).shape==Shape::Box);
+        std::cout<<"PASS: one mound per tile, row seams, crosswise separation, pending hoe, height and canal boundaries\n";
     }
     assert(farm::BuildFarmTileMeshParts(grid,-1,visual).count == 0);
     for (unsigned mask=0;mask<16;++mask) {

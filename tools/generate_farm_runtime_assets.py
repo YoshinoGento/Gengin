@@ -1,9 +1,10 @@
-"""Generate original primitive assets and an OFL glyph atlas; no sample inputs."""
+"""Generate original primitive assets and the HUD glyph atlas."""
 from pathlib import Path
 import json
 import math
 import random
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
+from ui.katyou_font import face, HUD_STROKE
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "project/Resources"
@@ -59,20 +60,23 @@ def main():
         triangles.append(((0,-1,0),point(-1,.3,i),point(-1,.3,i+1)))
         triangles.append((point(.65,.28,i),(0,.9,0),point(.65,.28,i+1)))
     mesh("player_marker", triangles)
+    glyph_atlas()
+
+
+def glyph_atlas():
     config = json.loads((RES / "ui/font/ascii_bitmap_font.json").read_text(encoding="utf-8"))
     chars = config["characters"]
     cols, w, h = config["columns"], config["glyphWidth"], config["glyphHeight"]
     atlas = Image.new("RGBA", (cols*w, math.ceil(len(chars)/cols)*h))
-    font = ImageFont.truetype(str(RES / "fonts/NotoSansJP-VF.ttf"), 24)
-    font.set_variation_by_axes([500])
+    font = face(24)
     draw = ImageDraw.Draw(atlas)
     for i,char in enumerate(chars):
         box = font.getbbox(char, anchor="lt")
         assert box[2]-box[0] <= w-2 and box[3]-box[1] <= h-2, (char,box)
         x,y = i%cols*w, i//cols*h
-        draw.text((x+2,y+26),char,font=font,fill="white",anchor="ls")
+        draw.text((x+2,y+26),char,font=font,fill="white",anchor="ls",stroke_width=HUD_STROKE)
     atlas.save(ROOT / "project" / config["texture"])
-    print("Generated original runtime primitives/textures and Noto glyph atlas")
+    print("Generated HUD glyph atlas")
 
 
 if __name__ == "__main__":

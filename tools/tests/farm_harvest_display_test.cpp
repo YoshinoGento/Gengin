@@ -8,9 +8,9 @@
 
 namespace {
 void Check(bool ok, const char* text) { if (!ok) { std::cerr << text << '\n'; std::exit(1); } }
-void Layout(const FarmHarvestDisplaySystem::Snapshot& state) {
+void Layout(const FarmHarvestDisplaySystem::Snapshot& state,farmui::ShelfVisit visit=farmui::ShelfVisit::Farm) {
     farmui::View view;
-    farmui::BuildHarvestDisplayView(view, state, true);
+    farmui::BuildHarvestDisplayView(view,state,visit!=farmui::ShelfVisit::FindHarvest,visit);
     Check(view.modal && view.harvestDisplay && view.count < view.kCapacity, "modal capacity");
     Check(view.Covers({0,400}), "no farm click through");
     for (std::size_t i=0; i<view.count; ++i) {
@@ -66,6 +66,78 @@ int main(int argc, char** argv) {
     Check(economy.AddHarvest(turnip,1,1) && economy.AddHarvest(turnip,1,2) && economy.AddHarvest(carrot,1,3),"three distinct records");
     const int money=economy.GetMoney(), total=economy.GetTotalCropCount();
     state=display.Observe(economy,3); Check(state.pages==2 && state.count==2 && state.selectedSlot==0,"first page"); Layout(state);
+    {
+        FarmHarvestDisplaySystem practice;
+        auto shelf=practice.Observe(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
+        Check(shelf.selectedSlot==-1,"opening practice shelf does not reveal a receipt"); Layout(shelf,farmui::ShelfVisit::FindHarvest);
+        Check(practice.Select(economy,shelf.records[1].id,shelf.generation),"normal record selection");
+        shelf=practice.Observe(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
+        Layout(shelf,farmui::ShelfVisit::Checked);
+        farmui::View storage; farmui::BuildHarvestDisplayView(storage,shelf,true,farmui::ShelfVisit::Checked);
+        const auto protect=storage.Hit({1030,464});
+        farmui::View farmBefore; farmui::BuildHarvestDisplayView(farmBefore,shelf,true);
+        Check(farmBefore.Hit({290,668}).action==farmui::Action::None,"an unprotected crop does not offer a desk shortcut");
+        Check(storage.Hit({1050,669}).action==farmui::Action::Close && protect.action==farmui::Action::ProtectHarvest &&
+            protect.argument==shelf.records[1].id && protect.inventoryGeneration==shelf.generation &&
+            storage.Hit({1030,400}).action==farmui::Action::None,"same protection button and identity, no booking action");
+        Check(economy.SetHarvestProtection(protect.argument,true,protect.inventoryGeneration),"commit hold in fixture");
+        shelf=practice.Observe(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
+        Layout(shelf,farmui::ShelfVisit::Held);
+        farmui::View farmHeld; farmui::BuildHarvestDisplayView(farmHeld,shelf,true);
+        Check(farmHeld.Hit({290,668}).action==farmui::Action::ContestPreview && farmHeld.Hit({290,668}).argument==1,
+            "the farm and the lesson share the shelf-to-reception action before booking");
+        farmui::View held; farmui::BuildHarvestDisplayView(held,shelf,true,farmui::ShelfVisit::Held);
+        Check(held.Hit({1030,464}).action==farmui::Action::UnprotectHarvest &&
+            held.Hit({1050,669}).action==farmui::Action::Close &&
+            held.Hit({290,668}).action==farmui::Action::ContestPreview && held.Hit({290,668}).argument==1 &&
+            held.Hit({1030,400}).action==farmui::Action::None,"held can be released, not submitted");
+        const auto desk=FarmContestSubmissionSystem::InspectDesk(economy,3);
+        farmui::View reception;
+        farmui::BuildContestEntryView(reception,desk.entry,FarmContestSubmissionStatus::NotContestDay,{},desk.stage,
+            {farmui::Action::ReserveContestHarvest,desk.recordId,shelf.generation},true);
+        const auto choose=reception.Hit({405,533});
+        Check(reception.modal && choose.action==farmui::Action::ReserveContestHarvest && choose.argument==protect.argument &&
+            choose.inventoryGeneration==shelf.generation && reception.Hit({930,644}).action==farmui::Action::None,
+            "the actual desk offers the protected crop and does not complete early");
+        Check(economy.SetContestReservation(choose.argument,true,choose.inventoryGeneration),"reserve actual tomato from reception");
+        const auto chosen=FarmContestSubmissionSystem::InspectDesk(economy,3);
+        farmui::View receipt;
+        farmui::BuildContestEntryView(receipt,chosen.entry,FarmContestSubmissionStatus::NotContestDay,{},chosen.stage,{},true);
+        bool notSubmitted=false,returnOnDate=false;
+        for (size_t i=0;i<receipt.count;++i) {
+            notSubmitted |= receipt.items[i].label==farmui::Label::DeskChosenStatus;
+            returnOnDate |= receipt.items[i].label==farmui::Label::DeskReturn;
+        }
+        Check(notSubmitted && returnOnDate && receipt.Hit({405,533}).action==farmui::Action::None &&
+            receipt.Hit({930,378}).action==farmui::Action::HarvestDisplay && receipt.Hit({930,644}).action==farmui::Action::LessonAgain,
+            "booked desk shows next instruction, not a submit action");
+        const auto day=chosen.entry.contestDay;
+        const auto today=FarmContestSubmissionSystem::InspectDesk(economy,day);
+        farmui::View onDay;
+        farmui::BuildContestEntryView(onDay,today.entry,FarmContestSubmissionSystem::Evaluate(economy,day),
+            {farmui::Action::SubmitContest,today.recordId,economy.GetInventoryGeneration()},today.stage,{},true);
+        const auto filing=onDay.Hit({405,533});
+        Check(filing.action==farmui::Action::SubmitContest && filing.argument==protect.argument &&
+            onDay.Hit({930,644}).action==farmui::Action::None,"filing day offers submission instead of a date jump");
+        farmui::View check,stale;
+        farmui::BuildContestSubmissionConfirm(check,FarmContestSubmissionSystem::MatchReservation(economy,filing.argument,filing.inventoryGeneration));
+        farmui::BuildContestSubmissionConfirm(stale,nullptr);
+        Check(check.Hit({405,370}).action==farmui::Action::Accept && check.Hit({810,370}).action==farmui::Action::Cancel &&
+            stale.Hit({405,370}).action==farmui::Action::None && stale.Hit({810,370}).action==farmui::Action::Cancel,
+            "shared confirmation accepts only a current reservation; cancelling is always available");
+        farmui::View done;
+        farmui::BuildContestEntryView(done,today.entry,FarmContestSubmissionStatus::AlreadySubmitted,{},FarmContestSubmissionSystem::EntryStage::Submitted,{},true);
+        Check(done.Hit({405,533}).action==farmui::Action::None && done.Hit({930,644}).action==farmui::Action::LessonExit &&
+            done.Hit({860,532}).action==farmui::Action::ContestResults && onDay.Hit({860,532}).action==farmui::Action::None,
+            "only the receipt offers results; it cannot submit twice");
+        shelf=practice.Observe(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
+        Layout(shelf,farmui::ShelfVisit::Checked);
+        farmui::View revisit; farmui::BuildHarvestDisplayView(revisit,shelf,true,farmui::ShelfVisit::Checked);
+        Check(revisit.Hit({1030,404}).action==farmui::Action::CancelContestReservation && revisit.Hit({1030,464}).action==farmui::Action::None,
+            "returning to shelf offers cancellation instead of removing protection");
+        Check(economy.SetContestReservation(choose.argument,false,shelf.generation) &&
+            economy.SetHarvestProtection(protect.argument,false,economy.GetInventoryGeneration()),"restore the shared fixture");
+    }
     const int second=state.records[1].id;
     Check(!display.Select(economy,-1,state.generation) && !display.Select(economy,second,state.generation+1),"bad stale selection");
     Check(display.Select(economy,second,state.generation),"select second same crop");

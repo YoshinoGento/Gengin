@@ -10,9 +10,9 @@ inline constexpr std::array<Vector3,6> kRim{{{1,0,0},{.5f,.866f,0},{-.5f,.866f,0
 // Narrow lobes lie either in the furrow or on the ridge top, never suspended over a furrow.
 struct Lobe { float x,z,rx,rz; bool ridge; };
 inline constexpr std::array<Lobe,7> kMat{{
-    {-.26f,-.13f,.13f,.26f,false},{-.25f,.12f,.11f,.21f,false},
-    {.25f,-.19f,.12f,.22f,false},{.26f,.11f,.13f,.25f,false},
-    {0,.27f,.115f,.24f,true},{-.51f,-.04f,.10f,.17f,true},{.51f,.18f,.09f,.15f,true}}};
+    {-.78f,-.13f,.065f,.26f,false},{-.78f,.12f,.06f,.21f,false},
+    {.78f,-.19f,.06f,.22f,false},{.78f,.11f,.065f,.25f,false},
+    {0,.27f,.115f,.24f,true},{-.28f,-.04f,.13f,.17f,true},{.28f,.18f,.13f,.15f,true}}};
 inline constexpr std::size_t kFanVertices = kRim.size()*3;
 inline constexpr std::size_t kVertexCount = FarmMoldFrame::kBeds*(kMat.size()+kPuffs)*kFanVertices;
 

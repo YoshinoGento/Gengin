@@ -15,6 +15,7 @@
 #include <string>
 
 namespace farmui {
+enum class FieldFilm : std::uint8_t { Hoe, Seed, Water, Harvest, Count };
 enum class Action {
     None, Menu, Close, Tab, Tool, Crop, Buy, Sell, SellAll,
     Raise, Lower, Canal, Source, Path, RemovePath, Confirm, Cancel, Undo, Redo, SetIrrigation,
@@ -37,7 +38,7 @@ enum class Action {
     LessonPreview, LessonConnect, LessonUndo, LessonAgain, LessonIntake, LessonExit, GapDig, GapSkip, FieldDetails,
     HomeApply, HomeLeave, DismissFarmNews, MoldFocus, MoldStop,
     OpenControlGuide, GuideTab, GuideClose, WalkToggle, LessonStart, LessonField, LessonEquip,
-    WaterDemoOpen, WaterDemoBack, AimFungicide
+    WaterDemoOpen, WaterDemoBack, AimFungicide, HoePracticeStart
 };
 struct Request {
     Action action = Action::None;
@@ -128,6 +129,10 @@ struct View {
     bool controlGuide = false;
     bool demoAvailable = false;
     int demoFrame = -1;
+    int hoeTipFrame = -1;
+    FieldFilm fieldFilm=FieldFilm::Hoe;
+    bool hoePracticeField=false;
+    std::optional<Label> equipHint;
     bool menuShell = false;
     bool audioSettings = false;
     title::AudioSettingsFrame audioFrame{};
@@ -155,6 +160,7 @@ struct View {
     bool selectedTile = false;
     bool goalVisible = false;
     bool shortGoal = false;
+    bool firstWaterReceipt = false;
     bool shortGoalDetail = false;
     QualityRadar radar{};
     QualityRadar referenceRadar{};
@@ -220,16 +226,18 @@ struct View {
     }
     bool ShowsWaterRouteHint() const noexcept {
         for (std::size_t i=0; i<count && i<items.size(); ++i)
-            if (items[i].label==Label::PracticalWaterGoal || items[i].label==Label::PracticalWaterEntry) return true;
+            if (items[i].label==Label::PracticalWaterGoal || items[i].label==Label::PracticalWaterEntry ||
+                items[i].label==Label::FirstWaterGoal) return true;
         return false;
     }
-    void Outline(Action action) noexcept {
+    bool Outline(Action action, HUDIcon icon=HUDIcon::None) noexcept {
         for (std::size_t i=count < items.size() ? count : items.size(); i>0; --i) {
             auto& item=items[i-1];
-            if (!item.enabled || item.request.action!=action) continue;
+            if (!item.enabled || item.request.action!=action || (icon!=HUDIcon::None && item.icon!=icon)) continue;
             item.lessonOutline=true;
-            return;
+            return true;
         }
+        return false;
     }
     [[nodiscard]] Request Hit(Vector2 point) const noexcept {
         for (std::size_t i = count < items.size() ? count : items.size(); i > 0; --i) {
@@ -261,6 +269,7 @@ public:
     InitializationTask InitializeIncrementally(SpriteCommon* common);
     void PrepareNames(const View& view);
     bool PrepareWaterDemo();
+    void PreparePracticeFilm(FieldFilm kind=FieldFilm::Hoe);
     bool HasWaterDemo() const noexcept { return demoReady_; }
     void Draw(const View& view, Vector2 pointer);
 private:
@@ -287,6 +296,8 @@ private:
     std::array<Sprite, 8> harvestFigures_{};
     Sprite names_;
     Sprite demoSprite_;
+    struct PracticeFilm { Sprite sprite; bool checked=false,ready=false; };
+    std::array<PracticeFilm,static_cast<std::size_t>(FieldFilm::Count)> practiceFilms_{};
     SpriteCommon* demoCommon_ = nullptr; // Same scene/device owner as the other sprites.
     bool demoChecked_ = false, demoReady_ = false;
     std::array<std::string, 2> cachedNames_{};

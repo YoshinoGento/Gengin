@@ -3,12 +3,96 @@
 #include "farm/system/FarmCanalLessonSystem.h"
 #include "farm/ui/FarmRuntimeUI.h"
 #include "farm/ui/FarmControlGuideView.h"
+#include "farm/ui/FarmHotbarView.h"
+#include "farm/ui/FarmSeedShopView.h"
+#include "farm/ui/FarmHarvestDisplayView.h"
 
 namespace farmui {
+inline void BuildTomatoBedReadout(View& view,const farm::FarmCanalLessonSystem& lesson,int index) {
+    const auto* tile=lesson.Board().GetTile(index);
+    if (!tile) return;
+    using Bed=FarmToolActionSystem::SeedBed;
+    const auto bed=lesson.Tools().InspectSeedBed(lesson.Board(),index,farm::CropType::Tomato,lesson.Economy());
+    const bool tilled=tile->state==farm::FarmTileState::Tilled;
+    const Label copy=bed==Bed::Ready ? Label::PracticeHeightFits : tilled && bed==Bed::OtherHeight ?
+        Label::PracticeHeightMiss : Label::PracticeUseEmptyBed;
+    view.shortGoalDetail=true;
+    view.Metric(copy,HUDLayout::shortGoalDetail,243,"H"+std::to_string(tile->heightLevel));
+}
+inline void BuildHoePracticeView(View& view,const farm::FarmCanalLessonSystem& lesson,GuideDevice device,bool shopFocus=false) {
+    using H=farm::FarmCanalLessonSystem::HoeStep;
+    const auto step=lesson.HoePractice();
+    const int carrots=lesson.Economy().GetSeedCount(farm::CropType::Carrot);
+    const bool tomato=step==H::EquipTomato || step==H::ChooseTomatoBed || step==H::TomatoPlanted;
+    const bool bag=step==H::EquipBag || step==H::Sow || step==H::EquipTomato || step==H::ChooseTomatoBed;
+    if (step==H::BuySeed) {
+        BuildSeedShopView(view,lesson.PracticeShop(),lesson.Economy(),carrots>0 ? SeedShopVisit::ReturnToBed : SeedShopVisit::FirstSeed,false,true);
+    } else if (step==H::Tips || step==H::SeedTips || step==H::WaterTips || step==H::HarvestTips) {
+        struct Tip { FieldFilm film; Label title,copy,next; };
+        Tip tip{FieldFilm::Hoe,Label::HoeTipTitle,Label::HoeTipCopy,Label::PracticeNextSeed};
+        if (step==H::SeedTips) tip={FieldFilm::Seed,Label::SeedTipTitle,Label::SeedTipCopy,Label::PracticeNextWater};
+        if (step==H::WaterTips) tip={FieldFilm::Water,Label::WaterTipTitle,Label::WaterTipCopy,Label::PracticeNextPick};
+        if (step==H::HarvestTips) tip={FieldFilm::Harvest,Label::PickTipTitle,Label::PickTipCopy,Label::Resume};
+        view.fieldFilm=tip.film;
+        view.hoeTipFrame=lesson.FilmFrame();
+        view.Add(tip.title,{374,94,532,48});
+        view.Add(tip.copy,{374,474,548,54});
+        view.Add(tip.next,{490,556,300,56},{Action::LessonAgain});
+    } else {
+        view.hoePracticeField=view.compactHUD=view.simpleField=view.shortGoal=true;
+        FarmHUDViewData hud{};
+        hud.currentToolIndex=static_cast<int>(lesson.HeldTool());
+        constexpr auto carrot=farm::CropType::Carrot;
+        hud.cropSeedCounts[farm::ToCropSlot(carrot)]=carrots;
+        const auto crop=tomato ? farm::CropType::Tomato : carrot;
+        hud.cropSeedCounts[farm::ToCropSlot(farm::CropType::Tomato)]=lesson.Economy().GetSeedCount(farm::CropType::Tomato);
+        hud.selectedSeedCrop=step==H::Sow || step==H::ChooseTomatoBed || step==H::TomatoPlanted ? crop : farm::CropType::None;
+        BuildHotbarView(view,hud,true);
+        for (std::size_t i=0;i<view.count;++i) {
+            auto& item=view.items[i];
+            if (step==H::Reveal || step==H::SowReveal || step==H::FindShop || step==H::ReadWater || step==H::WaterEnough || step==H::Picked ||
+                step==H::TomatoPlanted || (item.request.action==Action::Crop && (!bag || item.request.argument!=farm::ToCropSlot(crop)))) item.enabled=false;
+        }
+        if (step==H::FindShop) {
+            BuildFieldShopEntry(view,true,shopFocus);
+            view.Outline(Action::OpenSeedShop,HUDIcon::Shop);
+        } else if (step==H::EquipBag) view.Outline(Action::Crop,HUDIcon::SeedCarrot);
+        else if (step==H::EquipTomato) view.Outline(Action::Crop,HUDIcon::SeedTomato);
+        else if (step==H::EquipCan) view.Outline(Action::Tool,HUDIcon::WateringCan);
+        else if (step==H::EquipBasket) view.Outline(Action::Tool,HUDIcon::HarvestBasket);
+        if (step==H::Picked) {
+            BuildFieldStorageEntry(view,true);
+            view.Outline(Action::HarvestDisplay,HUDIcon::Inventory);
+            view.Add(Label::PracticePickTip,{40,26,268,50},{Action::LessonAgain});
+        }
+        if (step==H::WaterBed || step==H::WaterEnough)
+            view.Add(Label::PracticeStopWater,{40,26,268,50},{Action::LessonAgain});
+        if (step==H::Equip) {
+            view.Outline(Action::Tool,HUDIcon::Hoe);
+            view.equipHint=device==GuideDevice::Pad ? Label::HoeEquipPad :
+                device==GuideDevice::Keys ? Label::GuideQE : Label::HoeEquipMouse;
+        }
+        const auto readBed=device==GuideDevice::Pad ? Label::ReadWaterPad : device==GuideDevice::Keys ? Label::ReadWaterKeys : Label::PracticeReadBed;
+        if (step==H::EquipTomato) view.Add(Label::PracticeTomatoPacket,HUDLayout::shortGoal);
+        else if (step==H::ChooseTomatoBed) {
+            const auto ideal=lesson.Tools().IdealSeedHeight(crop);
+            if (ideal) view.Metric(Label::PracticeTomatoHeight,HUDLayout::shortGoal,282,"H"+std::to_string(*ideal));
+        } else if (step==H::TomatoPlanted) view.Add(Label::PracticeTomatoSown,HUDLayout::shortGoal);
+        else if (step==H::EquipBasket) view.Add(Label::PracticeTakeBasket,HUDLayout::shortGoal);
+        else if (step==H::PickRipe) view.Add(lesson.Rejected() ? Label::PracticeNotRipe : Label::PracticeFindRipe,HUDLayout::shortGoal);
+        else if (step==H::Picked) view.Add(Label::PracticeFindStorage,HUDLayout::shortGoal);
+        else view.Add(step==H::ReadWater ? readBed : step==H::EquipCan ? Label::PracticeTakeCan :
+            step==H::WaterBed ? (lesson.NeedsMoreWaterHint() ? Label::PracticeStillDry : Label::PracticePour) :
+            step==H::WaterEnough ? Label::PracticeStopHere : step==H::Equip ? Label::HoePracticeEquip : step==H::Till ? Label::HoePracticeTill :
+            step==H::FindShop ? Label::FirstShopGoal : step==H::EquipBag ? Label::PracticeCarrotBag :
+            step==H::Sow ? Label::PracticeSowBed : step==H::SowReveal ? Label::PracticeSown : Label::HoePracticeMade,HUDLayout::shortGoal);
+    }
+    view.Add(step==H::TomatoPlanted ? Label::PracticeShelfFinish : Label::StartSkip,{1052,24,202,50},{Action::LessonExit});
+}
 inline constexpr Label LessonBinding(GuideDevice device,Label mouse,Label keys,Label pad) noexcept {
     return device==GuideDevice::Pad ? pad : device==GuideDevice::Keys ? keys : mouse;
 }
-inline void BuildHomeHint(View& view, const farm::home::Hint& hint,GuideDevice device=GuideDevice::Mouse) {
+inline void BuildHomeHint(View& view, const farm::home::Hint& hint,GuideDevice device=GuideDevice::Mouse,bool firstShop=false) {
     using S=farm::home::Step;
     const auto step=hint.step;
     view.simpleField=true;
@@ -17,7 +101,8 @@ inline void BuildHomeHint(View& view, const farm::home::Hint& hint,GuideDevice d
     const auto label=step==S::Source ? Label::HomeSource : step==S::Bank ? Label::HomeBank :
         step==S::Canal ? Label::HomeCanal : step==S::Till ? Label::HomeTill :
         step==S::BuySeed ? Label::HomeShop : step==S::Sow ? sow : Label::HomeReady;
-    view.Add(step==S::BuySeed ? Label::GoalBuy : Label::HomeMark,{36,26,428,50});
+    const bool pointToShop=step==S::BuySeed && firstShop && view.Outline(Action::OpenSeedShop,HUDIcon::Shop);
+    view.Add(pointToShop ? Label::FirstShopGoal : step==S::BuySeed ? Label::GoalBuy : Label::HomeMark,{36,26,428,50});
     view.Add(label,{498,24,488,54},{Action::HomeApply},true,true);
     view.Add(LessonBinding(device,Label::HomeLeave,Label::HomeLeaveKeys,Label::HomeLeavePad),
         {1012,24,234,54},{Action::HomeLeave});

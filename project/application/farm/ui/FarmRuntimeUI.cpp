@@ -1,6 +1,7 @@
 #include "farm/ui/FarmRuntimeUI.h"
 #include "farm/ui/FarmSeedShopView.h"
 #include "farm/ui/FarmHotbarView.h"
+#include "farm/system/FarmCanalLessonSystem.h"
 #include "farm/ui/FarmControlGuideView.h"
 #include "ui/FieldSurfaceTexture.h"
 #include "farm/ui/FarmRuntimeAtlas.h"
@@ -64,8 +65,24 @@ InitializationTask RuntimeUI::InitializeIncrementally(SpriteCommon* common) {
     if (!names_.Initialize(common, "Resources/ui/hud_panel_fill.png")) co_return false;
     demoCommon_=common;
     demoChecked_=demoReady_=false;
+    for (auto& film:practiceFilms_) film.checked=film.ready=false;
     ready_ = true;
     co_return true;
+}
+void RuntimeUI::PreparePracticeFilm(FieldFilm kind) {
+    constexpr std::array files{"Resources/ui/hoe_practice_loop.png","Resources/ui/seed_practice_loop.png","Resources/ui/watering_practice_loop.png","Resources/ui/harvest_practice_loop.png"};
+    static_assert(files.size()==static_cast<std::size_t>(FieldFilm::Count));
+    const auto i=static_cast<std::size_t>(kind);
+    if (i>=files.size()) return;
+    auto& film=practiceFilms_[i];
+    if (film.checked || !ready_ || !demoCommon_) return;
+    film.checked=true;
+    auto* tm=TextureManager::GetInstance();
+    if (!tm) return;
+    const auto tex=tm->LoadTexture2D(files[i],TextureManager::Lifetime::Scene,TextureManager::MipPolicy::PreserveFile);
+    if (!tex.IsValid() || tex==tm->GetFallback2D()) return;
+    const auto desc=tm->GetResourceDesc(tex);
+    if (desc.Width==1920 && desc.Height==1080) film.ready=film.sprite.Initialize(demoCommon_,tex.Index());
 }
 bool RuntimeUI::PrepareWaterDemo() {
     if(demoChecked_ || !ready_ || !demoCommon_) return demoReady_;
@@ -320,8 +337,22 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
     const Item* tooltip = nullptr;
     const Item* selectedTool = nullptr;
     const Item* focusedSlot = nullptr;
+    const Item* entryCaption = nullptr;
     if (view.compactHUD && view.hotbarVisible) InfoPanel(HUDLayout::ToolTray(view.fungicideSlot));
-    if (view.audioSettings) {
+    if (view.hoeTipFrame>=0) {
+        Panel({0,0,1280,720},{.025f,.04f,.035f,.84f});
+        InfoPanel({332,70,616,568});
+        const auto i=static_cast<std::size_t>(view.fieldFilm);
+        if (i<practiceFilms_.size() && practiceFilms_[i].ready) {
+            auto& film=practiceFilms_[i];
+            using Lesson=farm::FarmCanalLessonSystem;
+            const auto n=std::clamp(view.hoeTipFrame,0,Lesson::kFilmFrames-1);
+            constexpr float w=320,h=180;
+            film.sprite.SetTextureRect({w*(n%Lesson::kFilmColumns),h*(n/Lesson::kFilmColumns)},{w,h});
+            film.sprite.SetPosition({366,154}); film.sprite.SetSize({548,308});
+            film.sprite.SetColor({1,1,1,1}); film.sprite.Update(); film.sprite.Draw();
+        }
+    } else if (view.audioSettings) {
         Panel({0,0,1280,720},{.01f,.015f,.02f,.75f});
         const auto& box=title::kAudioSettingsPanel;
         InfoPanel({box.position.x,box.position.y,box.size.x,box.size.y});
@@ -473,12 +504,16 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
                 Panel({item.rect.x,item.rect.y+item.rect.height-3,item.rect.width,3},{1.f,.80f,.32f,1.f});
             continue; // The physical sheet already supplies the label and background.
         }
-        if (item.label == Label::HomeMark || (item.label==Label::GoalBuy && view.simpleField && !view.hotbarVisible) ||
+        if (item.label == Label::HomeMark || ((item.label==Label::GoalBuy || item.label==Label::FirstShopGoal) && view.simpleField && !view.hotbarVisible) ||
             item.label==Label::FungicideActive || (view.fungicideSlot && item.request.action==Action::None &&
              (item.label==Label::FungicidePick ||
               item.label==Label::FungicideSick || item.label==Label::PracticalFungicideAim)))
             InfoPanel(item.rect);
-        if (item.request.action == Action::HarvestDisplaySelect) continue;
+        if (item.request.action == Action::HarvestDisplaySelect) {
+            if (item.focused || item.rect.Contains(pointer))
+                Panel({item.rect.x+8,item.rect.y+item.rect.height-4,item.rect.width-16,3},{1.f,.84f,.42f,1.f});
+            continue;
+        }
         // The physical packet is the button. Do not paint a menu rectangle over it.
         if (item.request.action == Action::ShopSelect && item.rect.y < 544) {
             const int index = item.request.argument;
@@ -515,9 +550,17 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
             const bool hover = item.rect.Contains(pointer) || item.focused;
             const bool barFocus = view.hotbarVisible && item.focused &&
                 (item.request.action == Action::Tool || item.request.action == Action::Crop);
+            const bool framedGuide=item.lessonOutline && (view.hoePracticeField || item.icon==HUDIcon::Shop || item.icon==HUDIcon::Hoe);
+            if (framedGuide) {
+                const auto border=[&](float pad,Vector4 color) {
+                    Panel({item.rect.x-pad,item.rect.y-pad,item.rect.width+2*pad,item.rect.height+2*pad},color);
+                };
+                border(6.f,{.08f,.13f,.09f,1});
+                border(4.f,{1.f,.83f,.30f,1});
+            }
             Panel(item.rect,item.enabled ? fieldsign::kWhite : fieldsign::kDisabled,
                 fieldsign::Button(item.rect.width,item.rect.height,item.selected,barFocus || hover));
-            if (item.lessonOutline) {
+            if (item.lessonOutline && !framedGuide) {
                 constexpr float stroke=2.f;
                 constexpr Vector4 ink{1.f,.87f,.47f,1.f};
                 const auto& r=item.rect;
@@ -539,7 +582,9 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
             }
             if ((item.request.action == Action::Tool || item.request.action == Action::AimFungicide) && item.selected) selectedTool = &item;
             if (barFocus) focusedSlot = &item;
-            if (item.rect.Contains(pointer)) tooltip = &item;
+            const bool fieldEntry=item.icon==HUDIcon::Shop || item.request.action==Action::HarvestDisplay;
+            if (fieldEntry && hover && item.enabled) entryCaption=&item;
+            if (item.rect.Contains(pointer) && !fieldEntry) tooltip = &item;
             continue;
         }
         if (button) {
@@ -591,12 +636,22 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
             Panel({cx-half, notch->rect.y-8.f+2.f*i, half*2.f, 2.f}, ink);
         }
     }
-    const Item* caption = tooltip ? tooltip : focusedSlot ? focusedSlot : selectedTool;
-    if (caption) {
-        const Label label = tooltip ? HoverCaption(*caption) : caption->label;
+    const Item* caption = entryCaption ? entryCaption : tooltip ? tooltip : focusedSlot ? focusedSlot : view.firstWaterReceipt ? nullptr : selectedTool;
+    if (view.hoePracticeField && !entryCaption) {
+        if (view.equipHint) {
+            const auto box=IconCaptionRect(*view.equipHint);
+            InfoPanel(box); LabelQuad(*view.equipHint,box,{1,1,.94f,1});
+        }
+    } else if (caption) {
+        const Label label = !entryCaption && tooltip ? HoverCaption(*caption) : caption->label;
         const auto index = static_cast<std::size_t>(label);
         if (index < kLabels.size()) {
-            const Rect box = IconCaptionRect(label);
+            Rect box = IconCaptionRect(label);
+            if (entryCaption) {
+                constexpr float gap=6.f;
+                box.x=entryCaption->rect.x-box.width-gap;
+                box.y=entryCaption->rect.y+(entryCaption->rect.height-box.height)*.5f;
+            }
             InfoPanel(box);
             LabelQuad(label,box,{0.97f,0.98f,0.94f,1});
         }

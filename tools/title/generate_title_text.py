@@ -1,7 +1,7 @@
 from pathlib import Path
 import argparse
 from PIL import Image
-from title_text_raster import label, save_asset, SERIF
+from title_text_raster import label, save_asset
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "project/Resources/title"
@@ -14,7 +14,7 @@ args = parser.parse_args()
 
 OUT.mkdir(parents=True, exist_ok=True)
 logo = Image.new("RGBA", (456,168))
-mask = label(logo, (10,16), "水路農業", 94, (248,247,222,255), font_path=SERIF, weight=800)
+mask = label(logo, (10,16), "水路農業", 94, (248,247,222,255))
 label(logo, (16,130), "SUIRO NOGYO", 20, (245,241,211,255))
 if not args.reflection_only:
     save_asset(logo, OUT / "logo.png")
@@ -43,4 +43,4 @@ if not args.reflection_only and not args.logo_only:
     save_asset(start, OUT / "start.png")
 print("PASS title reflection mask/impact points" if args.reflection_only else
       "PASS smooth title logo/reflection; start untouched" if args.logo_only else
-      "PASS smooth Serif title / Sans prompts and glyph-interior ripple sites")
+      "PASS Katyou title, prompts and glyph-interior ripple sites")

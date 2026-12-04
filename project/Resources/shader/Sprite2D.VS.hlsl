@@ -23,9 +23,7 @@ struct VertexShaderInput
 
 float SliceBoundary(uint index, float inset)
 {
-    if (index == 1) return inset;
-    if (index == 2) return 1.0f - inset;
-    return index == 0 ? 0.0f : 1.0f;
+    return index < 2 ? (index == 0 ? 0.0f : inset) : (index == 2 ? 1.0f - inset : 1.0f);
 }
 
 VertexShaderOutput main(VertexShaderInput input, uint instance : SV_InstanceID)

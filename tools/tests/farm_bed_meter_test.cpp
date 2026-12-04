@@ -1,5 +1,7 @@
 #include "farm/system/FarmBedMeter.h"
 #include "farm/system/FarmCanalLessonSystem.h"
+#include "farm/system/FarmContestSubmissionSystem.h"
+#include "farm/system/FarmContestPresentationSystem.h"
 #include "farm/system/FarmHomeIntake.h"
 #include "farm/system/FarmNextGoalSystem.h"
 #include "farm/system/FarmMoldSystem.h"
@@ -301,14 +303,228 @@ void PracticeBoardMeters() {
         "keep early success; never require the removed ripe plant");
 }
 
+void HoePractice() {
+    FarmCanalLessonSystem lesson;
+    using H=FarmCanalLessonSystem::HoeStep;
+    for (bool wheel:{false,true}) {
+        Check(lesson.Begin(true) && lesson.HoePractice()==H::Equip && lesson.HeldTool()==FarmTool::Water,"fresh practice starts unequipped");
+        const int bed=lesson.Target(), other=bed+1;
+        Check(!lesson.WorkAt(bed),"clicking the bed before equipping is not completion");
+        if (wheel) lesson.CycleFieldTool(-1); else lesson.Equip(FarmTool::Hoe);
+        Check(lesson.HoePractice()==H::Till,"wheel and icon both arm the real hoe");
+        lesson.Equip(FarmTool::Water);
+        Check(lesson.HoePractice()==H::Equip && !lesson.WorkAt(bed),"changing away disarms");
+        lesson.Equip(FarmTool::Hoe);
+        Check(!lesson.WorkAt(other) && !lesson.WorkAt(-1) && lesson.Board().GetTile(other)->state==FarmTileState::Empty,"wrong tile unchanged");
+        FarmToolActionResult receipt{};
+        Check(lesson.WorkAt(bed,&receipt) && receipt.Succeeded() && receipt.tileIndex==bed &&
+            lesson.Board().GetTile(bed)->state==FarmTileState::Tilled && !lesson.WorkAt(bed),"one committed till");
+        lesson.Tick(.1f);
+        Check(lesson.HoePractice()==H::Reveal,"result visible before tips");
+        lesson.Tick(1.f); lesson.Tick(.5f);
+        const auto frame=lesson.FilmFrame();
+        lesson.Tick(3.f);
+        Check(lesson.HoePractice()==H::Tips && frame==6 && lesson.FilmFrame()==frame,"clip advances and wraps");
+        const auto carrot=CropType::Carrot;
+        const int money=lesson.Economy().GetMoney(), price=lesson.Economy().GetSeedPrice(carrot);
+        Check(!lesson.OpenPracticeShop() && lesson.ContinueToSeeds() && lesson.OpenPracticeShop(),"shop follows the hoe tip");
+        Check(!lesson.PaySeed() && lesson.ReviewSeed(),"quote before payment");
+        lesson.CancelSeedQuote(); lesson.ClosePracticeShop();
+        Check(lesson.HoePractice()==H::FindShop && lesson.Economy().GetMoney()==money && !lesson.WorkAt(bed),"cancel is not purchase");
+        Check(lesson.OpenPracticeShop() && lesson.ReviewSeed() && lesson.PaySeed() && !lesson.PaySeed() && !lesson.ReviewSeed(),"one payment");
+        Check(lesson.Economy().GetSeedCount(carrot)==1 && lesson.Economy().GetMoney()==money-price,"practice economy charged");
+        lesson.ClosePracticeShop();
+        Check(lesson.HoePractice()==H::EquipBag && !lesson.WorkAt(bed),"no automatic equipping");
+        lesson.Equip(FarmTool::Seed); lesson.Equip(FarmTool::Water);
+        Check(lesson.HoePractice()==H::EquipBag,"changing away disarms seed");
+        if (wheel) lesson.CycleFieldTool(1); else lesson.Equip(FarmTool::Seed);
+        Check(lesson.HoePractice()==H::Sow && !lesson.WorkAt(other) && lesson.Economy().GetSeedCount(carrot)==1,"wrong bed does not consume seed");
+        Check(lesson.WorkAt(bed,&receipt) && receipt.Succeeded() && receipt.tool==FarmTool::Seed && !lesson.WorkAt(bed) &&
+            lesson.Board().GetTile(bed)->crop==carrot && lesson.Economy().GetSeedCount(carrot)==0,"real sow on the tilled bed");
+        lesson.Tick(1.f); lesson.Tick(.5f);
+        Check(lesson.HoePractice()==H::SeedTips && lesson.FilmFrame()==6,"seed tip after successful sow");
+        FarmRules rules{};
+        if (wheel) rules.carrotGrowth.goodMoistureMinimum=.25f;
+        FarmGrowthSystem growth; growth.Initialize(rules);
+        Check(lesson.ContinueToWater() && !lesson.PinsWaterMeter() && !lesson.ReadWaterAt(other,growth) &&
+            !lesson.ReadWaterAt(-1,growth) && !lesson.PourAt(bed,growth,receipt),"water lesson starts by finding the planted bed");
+        Check(lesson.ReadWaterAt(bed,growth) && lesson.PinsWaterMeter() && !lesson.FinishWater(),"reading alone does not water");
+        lesson.Equip(FarmTool::Water); lesson.Equip(FarmTool::Hoe);
+        Check(!lesson.PourAt(bed,growth,receipt),"wrong tool does not water");
+        if (wheel) lesson.CycleFieldTool(1); else lesson.Equip(FarmTool::Water);
+        Check(!lesson.PourAt(other,growth,receipt) && !lesson.FinishWater() && lesson.NeedsMoreWaterHint(),"wrong bed or finishing dry is not success");
+        int count=0;
+        for (;count<12 && lesson.HoePractice()==H::WaterBed;++count) {
+            const float before=lesson.Moisture();
+            Check(lesson.PourAt(bed,growth,receipt) && receipt.tool==FarmTool::Water &&
+                receipt.moistureBefore==before && receipt.moistureAfter==lesson.Moisture(),"one real watering receipt");
+            const auto meter=ReadBedMeter(lesson.Board(),bed,growth,lesson.Tools(),lesson.Economy());
+            Check(meter && meter->moisture==receipt.moistureAfter && meter->growthStep==0 && !meter->excess &&
+                (meter->lowMoisture==(lesson.HoePractice()==H::WaterBed)),"display and completion share the crop profile");
+        }
+        const float damp=lesson.Moisture();
+        Check(count==(wheel ? 3 : 4) && !lesson.PourAt(bed,growth,receipt) && lesson.Moisture()==damp &&
+            lesson.FinishWater() && !lesson.PinsWaterMeter() && !lesson.FinishWater(),"stop at the crop's good range, not a full ring");
+        lesson.Tick(.5f); lesson.Tick(3.f);
+        Check(lesson.HoePractice()==H::WaterTips && lesson.FilmFrame()==6,"watering tips loop after finishing");
+        std::cout<<"watering practice: "<<count<<" pours, soil="<<damp<<", growth=0\n";
+        const int ripe=lesson.kHarvestExample;
+        Check(ripe!=bed && lesson.Economy().GetHarvestRecordCount()==0 && !lesson.OpenHarvestTips() &&
+            lesson.BeginHarvestPractice() && !lesson.BeginHarvestPractice(),"one separate harvest example per practice");
+        const auto meterAt=[&](int i){return ReadBedMeter(lesson.Board(),i,growth,lesson.Tools(),lesson.Economy(),lesson.kPracticeDay);};
+        const auto young=meterAt(bed), mature=meterAt(ripe);
+        Check(young && young->growthStep==0 && !young->harvestable && mature && mature->harvestable &&
+            mature->growthStep==FarmBedMeter::kFullStep && !lesson.PickAt(ripe,receipt),"compare actual readiness before choosing the basket");
+        if (wheel) { lesson.CycleFieldTool(1); lesson.CycleFieldTool(1); } else lesson.Equip(FarmTool::Harvest);
+        Check(lesson.HoePractice()==H::PickRipe && !lesson.PickAt(-1,receipt) && !lesson.PickAt(bed,receipt) &&
+            receipt.status==FarmToolActionStatus::NotReady && lesson.Rejected() && lesson.Economy().GetHarvestRecordCount()==0,
+            "immature carrot stays on the bed; no produce added");
+        lesson.Equip(FarmTool::Water);
+        Check(!lesson.PickAt(ripe,receipt),"changing away disarms basket");
+        lesson.Equip(FarmTool::Harvest);
+        Check(lesson.PickAt(ripe,receipt) && receipt.harvestedTile && receipt.harvestedTile->crop==CropType::Tomato &&
+            !lesson.PickAt(ripe,receipt) && lesson.Economy().GetHarvestRecordCount()==1,"one real harvest");
+        const auto* record=lesson.Economy().GetLastStoredHarvest();
+        const auto soil=meterAt(ripe);
+        Check(record && record->quality.crop==CropType::Tomato && record->quantity==1 && record->harvestedDay==lesson.kPracticeDay &&
+            soil && soil->growthStep<0 && !soil->harvestable && lesson.Moisture()==damp &&
+            lesson.Board().GetTile(bed)->growth==0.f && lesson.Economy().GetMoney()==money-price,"soil, wallet and stored specimen agree");
+        Check(lesson.OpenHarvestTips() && !lesson.OpenHarvestTips(),"tips only after harvest");
+        lesson.Tick(.5f); lesson.Tick(3.f);
+        Check(lesson.HoePractice()==H::HarvestTips && lesson.FilmFrame()==6,"harvest film loops");
+        Check(!lesson.OpenPracticeShelf() && lesson.ReturnFromHarvestTips() && lesson.OpenPracticeShelf(),"return to the field before opening storage");
+        const auto shelf=lesson.ReadPracticeShelf();
+        Check(shelf.count==1 && shelf.selectedSlot==-1 && shelf.records[0].id==record->id &&
+            shelf.records[0].quality.crop==CropType::Tomato,"the actual harvest is on the shelf, not preselected");
+        FarmHarvestDisplaySystem mainShelf;
+        Check(mainShelf.Observe(lesson.Economy(),lesson.kPracticeDay).selectedSlot==0,"campaign keeps its initial selection");
+        Check(!lesson.SetPracticeProtection(record->id,true,shelf.generation),"opening a shelf cannot hold an unselected tomato");
+        Check(!lesson.InspectStoredHarvest(record->id+1,shelf.generation) &&
+            !lesson.InspectStoredHarvest(record->id,shelf.generation+1) && lesson.HoePractice()==H::Shelf &&
+            lesson.ClosePracticeShelf() && !lesson.InspectStoredHarvest(record->id,shelf.generation),"wrong item, stale request or closing is not inspection");
+        Check(lesson.OpenPracticeShelf() && lesson.ReadPracticeShelf().selectedSlot==-1 &&
+            lesson.InspectStoredHarvest(record->id,shelf.generation) && lesson.HoePractice()==H::ShelfChecked,"explicit selection confirms the stored tomato");
+        const auto checked=lesson.ReadPracticeShelf();
+        Check(checked.selectedSlot==0 && checked.records[0].quantity==1 && checked.records[0].harvestedDay==lesson.kPracticeDay &&
+            lesson.Economy().GetInventoryGeneration()==shelf.generation && !checked.records[0].saleProtected &&
+            checked.reservationId==0 && !lesson.InspectStoredHarvest(record->id,shelf.generation),"inspection does not sell, reserve, or produce a second harvest");
+        const int id=record->id;
+        const auto generation=checked.generation;
+        Check(record->quality.harvestSize.known && !lesson.PracticeHarvestHeld() && !lesson.OpenPracticeDesk() &&
+            !lesson.SetPracticeProtection(id+1,true,generation) && !lesson.SetPracticeProtection(id,true,generation+1),
+            "normal harvest size is known; stale and wrong requests do not protect");
+        Check(lesson.SetPracticeProtection(id,true,generation) && lesson.PracticeHarvestHeld() &&
+            !lesson.SetPracticeProtection(id,true,generation),"one protection commit makes a held candidate");
+        const auto held=lesson.ReadPracticeShelf();
+        const auto desk=FarmContestSubmissionSystem::InspectDesk(lesson.Economy(),lesson.kPracticeDay);
+        Check(held.records[0].id==id && held.records[0].saleProtected && held.records[0].quantity==1 &&
+            desk.stage==FarmContestSubmissionSystem::EntryStage::Held && desk.recordId==id &&
+            held.reservationId==0 && lesson.Economy().PreviewSale(CropType::Tomato).soldCount==0,
+            "the actual crop is protected from sale, not nominated or removed");
+        for (const auto& entry:lesson.Economy().GetContestResults())
+            Check(entry.contestDay==0,"holding must not create a contest result");
+        Check(lesson.ClosePracticeShelf() && lesson.OpenPracticeShelf() && lesson.InspectStoredHarvest(id,held.generation) &&
+            lesson.PracticeHarvestHeld() && lesson.SetPracticeProtection(id,false,held.generation) && !lesson.PracticeHarvestHeld() &&
+            lesson.Economy().PreviewSale(CropType::Tomato).soldCount==1 &&
+            lesson.SetPracticeProtection(id,true,held.generation),"reopening, releasing and holding again reflect current inventory");
+        using Stage=FarmContestSubmissionSystem::EntryStage;
+        const auto current=lesson.ReadPracticeShelf().generation;
+        const int moneyAtDesk=lesson.Economy().GetMoney();
+        Check(!lesson.SetPracticeReservation(id,true,current) && lesson.OpenPracticeDesk(),"booking requires the reception desk");
+        const auto offered=lesson.ReadPracticeDesk();
+        Check(!lesson.BeginTomatoHeightPractice() && !lesson.AdvanceToContestDay() && !lesson.ReviewSubmission(id,current),"an unbooked practice crop cannot start a follow-up, advance or file");
+        Check(offered.stage==Stage::Held && offered.recordId==id && offered.entry.crop==CropType::Tomato &&
+            offered.entry.contestDay==FarmContestEntrySystem::kContestDays.front() &&
+            offered.entry.daysRemaining==offered.entry.contestDay-lesson.kPracticeDay &&
+            lesson.Economy().GetContestReservationId()==0,"opening the desk only previews the actual crop and date");
+        Check(!lesson.SetPracticeReservation(id+1,true,current) && !lesson.SetPracticeReservation(id,true,current+1) &&
+            lesson.ClosePracticeDesk() && lesson.OpenPracticeDesk() && lesson.SetPracticeReservation(id,true,current),
+            "the same current tomato can be booked after returning to reception");
+        const auto booked=lesson.ReadPracticeShelf();
+        Check(lesson.ReadPracticeDesk().stage==Stage::Nominated && booked.reservationId==id && booked.count==1 &&
+            booked.records[0].saleProtected && booked.records[0].quantity==1 && lesson.Economy().GetMoney()==moneyAtDesk &&
+            FarmContestSubmissionSystem::Evaluate(lesson.Economy(),lesson.kPracticeDay)==FarmContestSubmissionStatus::NotContestDay &&
+            !lesson.SetPracticeReservation(id,true,booked.generation) && !lesson.SetPracticeReservation(id,false,booked.generation),
+            "booking neither duplicates nor consumes the tomato, and is not a submission");
+        for (const auto& result:lesson.Economy().GetContestResults()) Check(result.contestDay==0,"booking creates no receipt");
+        Check(lesson.ClosePracticeDesk() && !lesson.SetPracticeReservation(id,false,booked.generation+1) &&
+            lesson.SetPracticeReservation(id,false,booked.generation) && lesson.PracticeHarvestHeld() && lesson.OpenPracticeDesk() &&
+            lesson.SetPracticeReservation(id,true,lesson.ReadPracticeShelf().generation) && lesson.ClosePracticeDesk() &&
+            lesson.OpenPracticeDesk() && lesson.ReadPracticeDesk().stage==Stage::Nominated,"cancel keeps protection; a second visit remembers the booking");
+        const auto ticket=lesson.Economy().GetInventoryGeneration();
+        Check(!lesson.ReviewSubmission(id,ticket) && !lesson.FinishSubmission(true) && lesson.AdvanceToContestDay() &&
+            lesson.PracticeDay()==offered.entry.contestDay && lesson.HoePractice()==H::ShelfChecked &&
+            lesson.ReadPracticeShelf().reservationId==id && lesson.ReadPracticeShelf().records[0].harvestedDay==lesson.kPracticeDay,
+            "skip only the practice calendar; keep the original reservation and harvest date");
+        Check(!lesson.ReviewSubmission(id,ticket) && lesson.OpenPracticeDesk() && !lesson.AdvanceToContestDay() &&
+            lesson.ReadPracticeDesk().entry.daysRemaining==0 && !lesson.ReviewSubmission(id+1,ticket) &&
+            !lesson.ReviewSubmission(id,ticket+1) && lesson.ReviewSubmission(id,ticket),"open the day-of desk and review the exact reserved specimen");
+        Check(lesson.PendingTomato() && lesson.PendingTomato()->id==id && lesson.ReadPracticeDesk().stage==Stage::Nominated &&
+            lesson.Economy().GetContestResults()[0].contestDay==0 && lesson.FinishSubmission(false) && !lesson.PendingTomato() &&
+            !lesson.FinishSubmission(true) && lesson.Economy().GetTotalCropCount()==1 && lesson.FiledContestIndex()<0,"review and cancel do not consume or file");
+        Check(lesson.ReviewSubmission(id,ticket) && lesson.FinishSubmission(true) && !lesson.PendingTomato() &&
+            lesson.ReadPracticeDesk().stage==Stage::Submitted && lesson.Economy().GetContestReservationId()==0 &&
+            lesson.Economy().GetTotalCropCount()==0 && lesson.ReadPracticeShelf().count==0 &&
+            lesson.Economy().GetMoney()==moneyAtDesk,"confirmation consumes exactly one tomato and produces a real receipt");
+        const auto& filed=lesson.Economy().GetContestResults()[0];
+        Check(filed.contestDay==offered.entry.contestDay && filed.harvest.id==id && filed.harvest.harvestedDay==lesson.kPracticeDay &&
+            filed.harvest.quality.crop==CropType::Tomato && filed.harvest.quality.harvestSize.multiplier==offered.entry.size.multiplier &&
+            !lesson.FinishSubmission(true) && !lesson.ReviewSubmission(id,ticket) && !lesson.AdvanceToContestDay(),
+            "receipt identifies the original harvest; no double filing or time travel");
+        const auto inventoryAfterFiling=lesson.Economy().GetInventoryGeneration();
+        const auto review=FarmContestComparisonSystem::Build(lesson.FiledContestIndex(),lesson.PracticeDay(),
+            lesson.Economy().GetContestResults(),true,lesson.Tools().MaximumHarvestSize(filed.harvest.quality.crop));
+        Check(review.valid && review.day==filed.contestDay && review.quality.crop==filed.harvest.quality.crop &&
+            review.qualityPoints==filed.qualityPoints && review.sizePoints==filed.sizePoints &&
+            review.target==kFarmStageRulesV1.front().passingPoints && review.passed==(review.total>=review.target),
+            "practice shows the submitted tomato's scores and the normal contest verdict");
+        FarmContestPresentationSystem show; show.Begin(review,false); show.Reveal();
+        Check(show.SelectPage(1) && show.GetFrame().comparison.quality.score==filed.harvest.quality.score &&
+            show.SelectPage(2) && show.GetFrame().comparison.grams==FarmContestComparisonSystem::ToGrams(CropType::Tomato,offered.entry.size.multiplier),
+            "quality and size pages refer to the same filed harvest");
+        show.Close(); show.Begin(review,true);
+        Check(show.Complete() && show.GetFrame().comparison.total==filed.qualityPoints+filed.sizePoints &&
+            lesson.Economy().GetInventoryGeneration()==inventoryAfterFiling && lesson.Economy().GetTotalCropCount()==0,"rereading does not resubmit");
+        std::cout<<"Practice result: "<<review.grams<<"g, quality "<<review.qualityPoints<<"/60, size "<<review.sizePoints
+            <<"/40, total "<<review.total<<"/100, line "<<review.target<<", passed="<<review.passed<<"\n";
+        Check(review.qualityAdvice.focus==FarmQualityFocus::Terrain && review.qualityAdvice.lowestPercent==50 &&
+            lesson.BeginTomatoHeightPractice() && !lesson.BeginTomatoHeightPractice() &&
+            lesson.Economy().GetSeedCount(CropType::Tomato)==1,"terrain critique leads to one practice seed");
+        const int lower=lesson.kHarvestExample, choice=wheel ? lower+lesson.kWidth : bed-1;
+        Check(!lesson.WorkAt(choice),"must equip before sowing");
+        lesson.Equip(FarmTool::Seed);
+        Check(!lesson.WorkAt(-1) && !lesson.WorkAt(lower) && !lesson.WorkAt(bed) && !lesson.WorkAt(0) &&
+            lesson.Economy().GetSeedCount(CropType::Tomato)==1 && lesson.HoePractice()==H::ChooseTomatoBed,
+            "invalid, other height, occupied and bare sites consume no seed");
+        FarmToolActionResult planted{};
+        lesson.FocusTomatoBed(choice);
+        Check(lesson.Target()==choice && lesson.Selection()==choice && lesson.Economy().GetSeedCount(CropType::Tomato)==1,
+            "hover, field outline and readout follow the same bed without spending seed");
+        lesson.FocusTomatoBed(-1);
+        Check(lesson.Target()==-1 && lesson.Selection()==choice,"leaving the board clears hover but keeps keyboard selection");
+        Check(lesson.WorkAt(choice,&planted) && planted.Succeeded() && planted.tileIndex==choice &&
+            lesson.Board().GetTile(choice)->crop==CropType::Tomato &&
+            lesson.Board().GetTile(choice)->heightLevel==lesson.Tools().IdealSeedHeight(CropType::Tomato) &&
+            lesson.HoePractice()==H::TomatoPlanted && !lesson.WorkAt(choice) && !lesson.BeginTomatoHeightPractice() &&
+            lesson.Economy().GetSeedCount(CropType::Tomato)==0 && lesson.Board().GetTile(bed)->crop==CropType::Carrot &&
+            lesson.Economy().GetContestResults()[0].harvest.id==id && lesson.Economy().GetMoney()==moneyAtDesk,
+            "either suitable bed accepts exactly one seed, preserving the carrot, receipt and money");
+        Check(lesson.Begin(true) && lesson.FiledContestIndex()<0 && lesson.PracticeDay()==lesson.kPracticeDay && !lesson.OpenPracticeDesk() && !lesson.OpenPracticeShelf() &&
+            lesson.ReadPracticeShelf().count==0 && lesson.Economy().GetContestResults()[0].contestDay==0,"restarting resets the practice date, shelf and receipt");
+    }
+    Check(lesson.Begin() && lesson.HoePractice()==H::Off,"canal lesson remains separate");
+    std::cout<<"PASS: hoe practice selection, target, commit, reveal, film loop and restart.\n";
+}
+
 void SowingEvidence() {
     Field f;
     constexpr auto crop=CropType::Carrot;
     FarmSowingLesson e;
     e.Bind(f.grid.GetGeneration());
     e.Bought({});
-    Check(!e.NeedsBagHint(crop) && !e.Independent(crop),"reading or cancel is not purchase");
+    Check(e.NeedsShopIntroduction() && !e.NeedsBagHint(crop) && !e.Independent(crop),"reading or cancel is not purchase");
     e.Bought(f.economy.BuySeed(crop));
+    Check(!e.NeedsShopIntroduction(),"first paid purchase retires the shop outline");
     e.ChooseTool(FarmTool::Seed);
     e.ChooseTile(0);
     e.Sown(f.tools.ApplyToolDetailed(f.grid,FarmTool::Seed,crop,f.economy),f.grid);
@@ -325,7 +541,22 @@ void SowingEvidence() {
     Check(e.Independent(crop) && !e.NeedsBagHint(crop),"normal tool plus chosen bed succeeds");
     Check(f.tools.Undo() && e.Independent(crop),"undo farm state, not acquired skill");
     Check(f.grid.Initialize(3,1) && e.Bind(f.grid.GetGeneration()) && !e.Independent(crop) &&
-        !e.NeedsBagHint(crop),"new document forgets previous session evidence");
+        !e.NeedsBagHint(crop) && e.NeedsShopIntroduction(),"new document forgets previous session evidence");
+    e.BeginFirstCrop(f.grid);
+    const auto act=[&](int i,FarmTool tool){
+        f.grid.SetSelectedIndex(i);
+        const auto result=f.tools.ApplyToolDetailed(f.grid,tool,crop,f.economy);
+        e.ObserveWork(result,f.grid);
+        return result.Succeeded();
+    };
+    Check(!act(1,FarmTool::Seed) && e.FirstBed(f.grid)<0,"failed action cannot complete first crop");
+    Check(act(1,FarmTool::Hoe) && e.FirstBed(f.grid)==1,"remember the chosen plot");
+    Check(f.tools.Undo() && e.FirstBed(f.grid)<0,"undo invalidates a tilled target");
+    Check(act(1,FarmTool::Hoe) && act(2,FarmTool::Hoe) && e.FirstBed(f.grid)==2,"can choose another plot");
+    Check(f.economy.BuySeed(crop).Succeeded() && e.FirstBed(f.grid)==2,"payment preserves plot, not sowing");
+    Check(act(1,FarmTool::Seed) && !e.GrowingFirstCrop(f.grid),"actual sowing on a different bed counts");
+    e.BeginFirstCrop(f.grid);
+    Check(f.grid.Initialize(3,1) && !e.GrowingFirstCrop(f.grid) && e.FirstBed(f.grid)<0,"old farm cannot guide new plot");
 }
 
 void UndoNewCrop() {
@@ -471,6 +702,7 @@ int main() try {
     HarvestGates();
     HarvestCommandArguments();
     PracticeBoardMeters();
+    HoePractice();
     SowingEvidence();
     UndoNewCrop();
     DiseaseLessons();

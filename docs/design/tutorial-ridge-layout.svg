@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="280" viewBox="0 0 780 280" role="img" aria-labelledby="title desc">
+  <title id="title">一マス一畝の設計図</title>
+  <desc id="desc">同じ二列二行の畑を上から比較。現行は一マスに細い畝が三本。計画は一マス一本で、同じ高さなら縦に端をつなぎ、横には溝を残す。高さが変わる場所では上下の畝を分け、地形の斜面は残す。点線は比較用のマス境界で、ゲームの常設表示ではない。</desc>
+  <defs>
+    <g id="fine">
+      <rect x="8" y="5" width="7" height="44" rx="3" fill="#bd8e60"/>
+      <rect x="25" y="5" width="7" height="44" rx="3" fill="#bd8e60"/>
+      <rect x="42" y="5" width="7" height="44" rx="3" fill="#bd8e60"/>
+    </g>
+    <g id="wide">
+      <path d="M11 5 Q27 0 44 5 L47 11 V97 L43 103 Q27 108 12 103 L8 97 V11 Z" fill="#a2764d"/>
+      <path d="M15 9 Q27 5 39 9 L41 13 V95 L38 100 Q27 103 16 100 L13 96 V14 Z" fill="#ce9b68"/>
+    </g>
+  </defs>
+  <rect width="780" height="280" fill="#fafaf7"/>
+  <g font-family="Meiryo, Yu Gothic, sans-serif" fill="#25372e">
+    <text x="18" y="30" font-size="19" font-weight="bold">畝の形とつなぎ方</text>
+    <text x="18" y="64" font-size="15" font-weight="bold">現行：一マスに三本</text>
+    <text x="218" y="64" font-size="15" font-weight="bold">新案：一マスに一本</text>
+    <text x="422" y="64" font-size="15" font-weight="bold">段差：畝の長さ方向の断面</text>
+    <g transform="translate(38 83)">
+      <rect width="112" height="108" fill="#836347"/>
+      <use href="#fine"/><use href="#fine" x="56"/><use href="#fine" y="54"/><use href="#fine" x="56" y="54"/>
+      <path d="M56 0v108 M0 54h112" fill="none" stroke="#fff5df" stroke-width="1" stroke-dasharray="3 4"/>
+    </g>
+    <g transform="translate(244 83)">
+      <rect width="112" height="108" fill="#836347"/>
+      <use href="#wide"/><use href="#wide" x="56"/>
+      <path d="M56 0v108 M0 54h112" fill="none" stroke="#fff5df" stroke-width="1" stroke-dasharray="3 4"/>
+    </g>
+    <path d="M426 136 H560 L617 165 H751 V191 H426Z" fill="#805e44"/>
+    <path d="M426 136 H560 L617 165 H751" fill="none" stroke="#ac875e" stroke-width="3"/>
+    <path d="M433 135 Q438 135 445 126 Q448 122 457 122 H523 Q537 122 542 129 Q547 135 554 135Z" fill="#ce9b68"/>
+    <path d="M623 164 Q628 164 635 155 Q638 151 647 151 H714 Q727 151 733 159 Q737 164 746 164Z" fill="#ce9b68"/>
+    <path d="M579 126 l10 22" fill="none" stroke="#495d54"/>
+    <text x="539" y="117" font-size="13">土の斜面を残す</text>
+    <g font-size="14">
+      <text x="18" y="222">細い山がマスごとに途切れる</text>
+      <text x="218" y="222">縦は一本、横は二列</text>
+      <text x="422" y="222">上の畝と下の畝を橋で結ばない</text>
+    </g>
+    <text x="18" y="259" font-size="13" fill="#4e6056">模式図（実画面ではありません）。左と中央は同じ二列二行。白い点線は説明用のマス境界です。</text>
+  </g>
+</svg>

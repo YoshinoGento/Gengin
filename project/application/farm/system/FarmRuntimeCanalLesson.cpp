@@ -16,8 +16,20 @@
 void FarmRuntimeController::ObserveFieldInput(const farm::FarmGrid& grid,const farm::FarmIrrigationSystem& water,FarmTool tool,const FarmInputResult& input) {
     if (input.selectionChanged) sowing_.ChooseTile(grid.GetSelectedIndex());
     if (input.toolChanged) sowing_.ChooseTool(tool);
-    sowing_.Sown(input.toolAction,grid);
-    if (input.toolAction.Succeeded() && input.toolAction.tool==FarmTool::Seed) canalLearning_.Watch(grid,water,input.toolAction.tileIndex);
+    ObserveCropWork(grid,water,input.toolAction);
+}
+
+void FarmRuntimeController::ObserveCropWork(const farm::FarmGrid& grid,const farm::FarmIrrigationSystem& water,const FarmToolActionResult& result) {
+    const bool first=sowing_.GrowingFirstCrop(grid);
+    sowing_.ObserveWork(result,grid);
+    if (!result.Succeeded()) return;
+    if (result.tool==FarmTool::Harvest) canalLearning_.ForgetPlant(result.tileIndex);
+    if (result.tool!=FarmTool::Seed) return;
+    canalLearning_.ForgetPlant(result.tileIndex);
+    if (first && !sowing_.GrowingFirstCrop(grid)) {
+        canalLearning_.WatchFirstPlant(grid,water,result.tileIndex);
+        waterRouteHintSeconds_=0.f;
+    } else canalLearning_.Watch(grid,water,result.tileIndex);
 }
 
 void FarmRuntimeController::RefreshHomeHint(const FarmRuntimeContext& s) {
@@ -60,7 +72,12 @@ bool FarmRuntimeController::UpdateHomeHint(const FarmRuntimeContext& s,const Inp
     if (shop_.IsOpen()) return false; // The register owns review, cancellation and payment.
     fieldInputConsumed_=wheelCaptured_=true;
     const auto action=click ? view_.Hit(pointer_).action : A::None;
-    bool apply=action==A::HomeApply || input.TriggerKey(InputKey::Enter) || input.TriggerGamepadButton(InputGamepadButton::A);
+    if (action==A::OpenSeedShop && homeHint_.step!=S::BuySeed) {
+        pointerTriggered_=true;
+        Execute(s,{A::OpenSeedShop});
+        frameCaptured_=true; BuildView(s); return true;
+    }
+    bool apply=action==A::HomeApply || action==A::OpenSeedShop || input.TriggerKey(InputKey::Enter) || input.TriggerGamepadButton(InputGamepadButton::A);
     if (action==A::HomeLeave || input.TriggerKey(InputKey::Escape) || input.TriggerGamepadButton(InputGamepadButton::B)) {
         homeHint_={};
     } else {
@@ -131,6 +148,12 @@ bool FarmRuntimeController::UpdateLiveGap(const FarmRuntimeContext& s, const Inp
     return true;
 }
 
+bool FarmRuntimeController::OffersFirstCrop(const FarmRuntimeContext& s) const {
+    return firstCropTrial_ && !fpsEdition_ && OffersCanalLesson(s) && s.farmDateSystem.GetDay()==1 &&
+        s.farmProgressionSystem.StagePolicy().enabled && !s.farmDocumentSystem.IsPrepared() &&
+        !s.farmDocumentSystem.FileExists() && s.farmDocumentSystem.GetActiveDocumentId().empty();
+}
+
 bool FarmRuntimeController::OffersCanalLesson(const FarmRuntimeContext& s) const {
     return flow_.GetPhase() == FarmPlayFlow::Phase::Briefing && !s.farmDocumentSystem.HasError() &&
         s.farmGrid.GetWidth() == farm::FarmCanalLessonSystem::kWidth &&
@@ -150,6 +173,152 @@ void FarmRuntimeController::ObserveLessonDevice(const Input& input,bool insideVi
     if (insideViewport && (input.GetMouseWheelDelta()!=0 || input.TriggerMouseButton(InputMouseButton::Left) ||
         input.TriggerMouseButton(InputMouseButton::Right) || std::abs(motion.x)>=deliberateMotion || std::abs(motion.y)>=deliberateMotion))
         lessonDevice_=D::Mouse;
+}
+
+int FarmRuntimeController::PointedPracticeBed(const FarmRuntimeContext& s) const {
+    Vector3 origin{},direction{}; int index=-1;
+    if (!lesson_ || view_.Covers(pointer_) || !s.host.IsViewportHovered() || !s.host.TryBuildViewportRay(origin,direction) ||
+        !s.farmVisualSystem.TryPickTile(lesson_->Board(),origin,direction,index)) return -1;
+    return index;
+}
+
+bool FarmRuntimeController::UpdateHoePractice(const FarmRuntimeContext& s,const Input& input,bool inside,bool click,farm::FieldToolWheel previous) {
+    using H=farm::FarmCanalLessonSystem::HoeStep;
+    using A=farmui::Action;
+    const auto* fw=Framework::GetInstance();
+    const auto* clock=fw ? fw->GetFrameClock() : nullptr;
+    const auto step=lesson_->HoePractice();
+    lesson_->Tick(clock ? clock->GetRealDeltaSeconds() : 0);
+    const auto hit=inside ? view_.Hit(pointer_) : farmui::Request{};
+    const bool accept=input.TriggerKey(InputKey::Enter) || input.TriggerGamepadButton(InputGamepadButton::A);
+    const bool back=input.TriggerKey(InputKey::Escape) || input.TriggerGamepadButton(InputGamepadButton::B);
+    const bool shelf=step==H::Shelf || step==H::ShelfChecked;
+    const bool desk=step==H::ContestDesk;
+    const bool confirming=step==H::ConfirmSubmission;
+    auto choice=click ? hit : farmui::Request{};
+    if (step==H::Picked || shelf || desk || confirming) {
+        const auto move=farm::ReadFieldStep(input,true);
+        const int dir=move.x ? move.x : move.y;
+        if (click) focusedItem_=-1;
+        else if (dir) focusedItem_=view_.NextActionable(focusedItem_,dir>0 ? 1 : -1);
+        if (!click && accept && focusedItem_>=0 && focusedItem_<static_cast<int>(view_.count))
+            choice=view_.items[focusedItem_].request;
+    }
+    const auto pointedBed=[&]() { return inside ? PointedPracticeBed(s) : -1; };
+    const bool leaveReceipt=back && desk && lesson_->ReadPracticeDesk().stage==FarmContestSubmissionSystem::EntryStage::Submitted;
+    if (choice.action==A::LessonExit || (step==H::TomatoPlanted && accept) || leaveReceipt || (back && !shelf && !desk && !confirming && step!=H::HarvestTips && step!=H::BuySeed && !shopKeyFocus_)) {
+        lesson_.reset(); focusedItem_=-1; shopKeyFocus_=false;
+        s.host.ApplyCameraPose(practiceReturnPose_,!practiceReturnFollow_);
+        s.host.SetUsePlayerCamera(practiceReturnFollow_);
+    } else if (step==H::Tips && (accept || (click && hit.action==A::LessonAgain))) {
+        if (lesson_->ContinueToSeeds()) ui_.PreparePracticeFilm(farmui::FieldFilm::Seed);
+    } else if (step==H::SeedTips && (accept || (click && hit.action==A::LessonAgain))) {
+        lesson_->ContinueToWater();
+    } else if (step==H::WaterTips && (accept || (click && hit.action==A::LessonAgain))) {
+        lesson_->BeginHarvestPractice();
+    } else if (confirming) {
+        if (back || choice.action==A::Cancel || choice.action==A::Accept) {
+            const bool confirm=!back && choice.action==A::Accept;
+            if (lesson_->FinishSubmission(confirm) && confirm) OpenContestDetail(s,lesson_->FiledContestIndex(),false);
+            focusedItem_=-1;
+        }
+    } else if (desk) {
+        if (back || choice.action==A::HarvestDisplay) {
+            lesson_->ClosePracticeDesk(); focusedItem_=-1;
+        } else if (choice.action==A::ReserveContestHarvest &&
+            lesson_->SetPracticeReservation(choice.argument,true,choice.inventoryGeneration)) focusedItem_=-1;
+        else if (choice.action==A::LessonAgain && lesson_->AdvanceToContestDay()) focusedItem_=-1;
+        else if (choice.action==A::SubmitContest && lesson_->ReviewSubmission(choice.argument,choice.inventoryGeneration)) focusedItem_=-1;
+        else if (choice.action==A::ContestResults) OpenContestDetail(s,lesson_->FiledContestIndex(),true);
+    } else if (shelf) {
+        if (back || choice.action==A::Close) {
+            lesson_->ClosePracticeShelf(); focusedItem_=-1;
+        } else if (choice.action==A::HarvestDisplaySelect) {
+            lesson_->InspectStoredHarvest(choice.argument,choice.inventoryGeneration);
+        } else if (choice.action==A::ProtectHarvest || choice.action==A::UnprotectHarvest) {
+            lesson_->SetPracticeProtection(choice.argument,choice.action==A::ProtectHarvest,choice.inventoryGeneration);
+        } else if (choice.action==A::ContestPreview && choice.argument==1) {
+            if (lesson_->OpenPracticeDesk()) focusedItem_=-1;
+        } else if (choice.action==A::CancelContestReservation) {
+            if (lesson_->SetPracticeReservation(choice.argument,false,choice.inventoryGeneration)) focusedItem_=-1;
+        }
+    } else if (step==H::Picked && choice.action==A::HarvestDisplay) {
+        if (lesson_->OpenPracticeShelf()) focusedItem_=-1;
+    } else if (step==H::HarvestTips && (back || accept || choice.action==A::LessonAgain)) {
+        lesson_->ReturnFromHarvestTips(); focusedItem_=-1;
+    } else if (step==H::Picked && choice.action==A::LessonAgain) {
+        if (lesson_->OpenHarvestTips()) ui_.PreparePracticeFilm(farmui::FieldFilm::Harvest);
+    } else if (step==H::ReadWater) {
+        const auto move=farm::ReadFieldStep(input,true);
+        if (move.x || move.y) lesson_->Move(move.x,move.y);
+        const int index=lessonDevice_==farmui::GuideDevice::Mouse ? pointedBed() :
+            (accept ? lesson_->Selection() : -1);
+        lesson_->ReadWaterAt(index,s.farmGrowthSystem);
+    } else if (((step==H::WaterBed || step==H::WaterEnough) && click && hit.action==A::LessonAgain) ||
+            (step==H::WaterEnough && accept)) {
+        if (lesson_->FinishWater()) ui_.PreparePracticeFilm(farmui::FieldFilm::Water);
+    } else if (step==H::FindShop) {
+        if (back) shopKeyFocus_=false;
+        else if (input.TriggerKey(InputKey::P)) shopKeyFocus_=true;
+        else if ((click && hit.action==A::OpenSeedShop) || (accept && (shopKeyFocus_ || lessonDevice_==farmui::GuideDevice::Pad))) {
+            lesson_->OpenPracticeShop(); shopKeyFocus_=false;
+        }
+    } else if (step==H::BuySeed) {
+        using Phase=FarmSeedShopSystem::Phase;
+        const bool confirming=lesson_->PracticeShop().GetPhase()==Phase::Confirming;
+        const bool bought=lesson_->Economy().GetSeedCount(farm::CropType::Carrot)>0;
+        auto action=click ? hit.action : A::None;
+        if (back) action=confirming ? A::ShopCancel : A::ShopClose;
+        else if (accept) action=confirming ? A::ShopConfirm : bought ? A::ShopClose : A::ShopReview;
+        if (action==A::ShopClose) lesson_->ClosePracticeShop();
+        else if (action==A::ShopReview) lesson_->ReviewSeed();
+        else if (action==A::ShopConfirm) lesson_->PaySeed();
+        else if (action==A::ShopCancel) lesson_->CancelSeedQuote();
+        else if (!bought) {
+            if (action==A::ShopQuantity) lesson_->ChangeSeedQuantity(hit.argument);
+            else if (input.TriggerKey(InputKey::ArrowUp) || input.TriggerGamepadButton(InputGamepadButton::DPadUp)) lesson_->ChangeSeedQuantity(1);
+            else if (input.TriggerKey(InputKey::ArrowDown) || input.TriggerGamepadButton(InputGamepadButton::DPadDown)) lesson_->ChangeSeedQuantity(-1);
+        }
+    } else if (step==H::Equip || step==H::Till || step==H::EquipBag || step==H::Sow || step==H::EquipCan || step==H::WaterBed ||
+            step==H::EquipBasket || step==H::PickRipe || step==H::EquipTomato || step==H::ChooseTomatoBed) {
+        const auto crop=(step==H::EquipTomato || step==H::ChooseTomatoBed) ? farm::CropType::Tomato : farm::CropType::Carrot;
+        const int wheel=input.GetMouseWheelDelta();
+        const bool canScroll=inside && !click && !input.PushMouseButton(InputMouseButton::Left) &&
+            !input.PushMouseButton(InputMouseButton::Right) && !input.PushMouseButton(InputMouseButton::Middle) &&
+            (!view_.Covers(pointer_) || farmui::HUDLayout::ToolTray(false).Contains(pointer_));
+        if (canScroll) fieldWheel_=previous;
+        if (click && hit.action==A::Tool) lesson_->Equip(static_cast<FarmTool>(hit.argument));
+        else if (click && hit.action==A::Crop && hit.argument==farm::ToCropSlot(crop)) lesson_->Equip(FarmTool::Seed);
+        else if (canScroll && wheel) {
+            lesson_->CycleFieldTool(fieldWheel_.Sample(wheel));
+        } else if (input.TriggerKey(InputKey::Num1)) lesson_->Equip(FarmTool::Hoe);
+        else if (input.TriggerKey(InputKey::Num2)) lesson_->Equip(FarmTool::Water);
+        else if (input.TriggerKey(InputKey::Num3)) lesson_->Equip(FarmTool::Seed);
+        else if (input.TriggerKey(InputKey::Num4)) lesson_->Equip(FarmTool::Harvest);
+        else if (input.TriggerKey(InputKey::Q) || input.TriggerGamepadButton(InputGamepadButton::LeftShoulder)) lesson_->CycleFieldTool(-1);
+        else if (input.TriggerKey(InputKey::E) || input.TriggerGamepadButton(InputGamepadButton::RightShoulder)) lesson_->CycleFieldTool(1);
+        else if (step==H::Till || step==H::Sow || step==H::WaterBed || step==H::PickRipe || step==H::ChooseTomatoBed) {
+            const auto move=farm::ReadFieldStep(input,true);
+            if (move.x || move.y) lesson_->Move(move.x,move.y);
+            int index=-1;
+            if (step==H::ChooseTomatoBed) {
+                const int focus=lessonDevice_==farmui::GuideDevice::Mouse ? pointedBed() : lesson_->Selection();
+                lesson_->FocusTomatoBed(focus);
+                if (click || accept) index=focus;
+            } else index=accept ? lesson_->Selection() : click ? pointedBed() : -1;
+            FarmToolActionResult result{};
+            if (index>=0) {
+                const bool applied=step==H::PickRipe ? lesson_->PickAt(index,result) :
+                    step==H::WaterBed ? lesson_->PourAt(index,s.farmGrowthSystem,result) : lesson_->WorkAt(index,&result);
+                if (applied) {
+                    s.host.PlayPracticeStroke(result,lesson_->Board());
+                    if (step==H::PickRipe) focusedItem_=-1;
+                }
+            }
+        }
+    }
+    BuildView(s); fieldInputConsumed_=wheelCaptured_=frameCaptured_=true;
+    return true;
 }
 
 bool FarmRuntimeController::UpdateCanalLesson(const FarmRuntimeContext& s, const Input& input, bool insideViewport,

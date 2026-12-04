@@ -1,4 +1,5 @@
 #include "farm/ui/FarmSeedShopView.h"
+#include "farm/ui/FarmNextGoalView.h"
 #include <cstdlib>
 #include <iostream>
 #include <limits>
@@ -24,6 +25,10 @@ void ValidateView(const FarmSeedShopSystem& shop, const FarmEconomySystem& econo
         farmui::View guide{};
         farmui::BuildSeedShopView(guide,shop,economy,visit);
         Check(guide.count==view.count,"guide reuses shop controls");
+        const auto& pay=guide.items[guide.count-2];
+        Check(pay.selected==(shop.Evaluate(economy).available && (!browsing || visit==farmui::SeedShopVisit::FirstSeed)) &&
+            pay.request.action==(browsing?farmui::Action::ShopReview:farmui::Action::ShopConfirm),
+            "guide highlights the available checkout stage, not a purchase on first click");
         const auto& back=guide.items[guide.count-1];
         const bool returning=browsing && visit==farmui::SeedShopVisit::ReturnToBed;
         Check(back.label==(!browsing ? farmui::Label::Cancel : returning ? farmui::Label::HomeShopReturn : farmui::Label::Resume),
@@ -82,6 +87,26 @@ void ValidateView(const FarmSeedShopSystem& shop, const FarmEconomySystem& econo
 }
 }
 int main() {
+    for (const bool focus:{false,true}) for (const bool enabled:{false,true}) {
+        using namespace farmui;
+        View v;
+        BuildFieldShopEntry(v,enabled,focus);
+        const auto slot=HUDLayout::UtilitySlot(0);
+        Check(v.count==1 && !v.items[0].leadingIcon && v.items[0].icon==HUDIcon::Shop &&
+            v.items[0].label==Label::SeedStoreEntry && v.items[0].focused==(focus && enabled),"icon only, focus never selects disabled shop");
+        Check(v.Hit({slot.x+20,slot.y+20}).action==(enabled?Action::OpenSeedShop:Action::None),"shop sign and existing icon agree");
+        Check(v.Hit({slot.x-60,slot.y+20}).action==Action::None,"no invisible shop button beside icon");
+        Check(!v.Covers({slot.x,HUDLayout::UtilitySlot(1).y+1}),"entry does not cover next utility");
+        BuildFarmNextGoalView(v,{FarmNextGoalKind::BuySeed},false,false,{},false,enabled,true);
+        Check(v.items[0].lessonOutline==enabled && !v.items[1].lessonOutline &&
+            (v.items[1].label==Label::FirstShopGoal)==enabled,"first goal points to enabled physical icon only");
+    }
+    {
+        farmui::View v;
+        farmui::BuildFieldShopEntry(v,true);
+        farmui::BuildFarmNextGoalView(v,{FarmNextGoalKind::BuySeed},false,false,{},false,true,false);
+        Check(!v.items[0].lessonOutline && v.items[1].label==farmui::Label::PracticalSeedShop,"later seed errands do not repeat first-shop cue");
+    }
     for (int index : {-1, 2, (std::numeric_limits<int>::max)()}) {
         Check(farmui::SeedShopLayout::SignBoard(index).width == 0, "invalid sign index rejected");
         Check(farmui::SeedShopLayout::SelectionTarget(index).width == 0, "invalid selection index rejected");
@@ -92,6 +117,14 @@ int main() {
     Check(!shop.Confirm(economy).Succeeded() && !shop.Select(0), "closed shop cannot act");
     shop.Open(farm::CropType::TestCrop);
     Check(shop.Quantity()==1 && shop.Selection()==0, "default selection");
+    {
+        farmui::View practice{};
+        farmui::BuildSeedShopView(practice,shop,economy,farmui::SeedShopVisit::FirstSeed,false,true);
+        bool hasRegister=false;
+        for (std::size_t i=0;i<practice.count;++i)
+            hasRegister |= practice.items[i].label==farmui::Label::PracticeSeedRegister;
+        Check(hasRegister && practice.Hit({1050,541}).action==farmui::Action::ShopReview,"first practice names the actual product and register");
+    }
     Check(!shop.Select(-1) && !shop.Select(shop.kProductCount) && !shop.ChangeQuantity(0) && !shop.ChangeQuantity(999), "bad input rejected");
     Check(!shop.ChangeQuantity(-1), "minimum quantity");
     for(int product=0;product<FarmSeedShopSystem::kProductCount;++product) {
@@ -113,6 +146,17 @@ int main() {
     Check(!shop.Confirm(economy).Succeeded() && economy.GetSeedCount(farm::CropType::Carrot)==2, "no double confirm");
     ValidateView(shop,economy);
     shop.Open(farm::CropType::TestCrop);
+    {
+        farmui::View practice{};
+        farmui::BuildSeedShopView(practice,shop,economy,farmui::SeedShopVisit::ReturnToBed,false,true);
+        Check(practice.Hit({1050,541}).action==farmui::Action::None &&
+            practice.Hit({1070,646}).action==farmui::Action::ShopClose,"paid practice routes to the field, not a second charge");
+        Check(practice.Hit({620,212}).action==farmui::Action::None,"other crops cannot consume the lesson budget");
+        farmui::View regular{};
+        farmui::BuildSeedShopView(regular,shop,economy);
+        Check(regular.Hit({1050,541}).action==farmui::Action::ShopReview &&
+            regular.Hit({620,212}).action==farmui::Action::ShopSelect,"ordinary store remains unrestricted");
+    }
     Check(shop.BeginConfirmation(economy), "stale quote setup");
     Check(economy.BuySeed(farm::CropType::TestCrop).Succeeded(), "external purchase");
     const int staleMoney= economy.GetMoney();

@@ -71,6 +71,7 @@ inline void BuildMenuOverview(View& view, const MenuOverviewState& s) {
         button(Label::Development,Action::Development,0,500);
         button(Label::CropBook,Action::CropBook,1,500);
         button(Label::Recovery,Action::Recovery,0,564);
+        button(Label::HoePracticeEntry,Action::HoePracticeStart,1,564);
         view.Add(Label::GuideOpen,{408,628,180,44},{Action::OpenControlGuide});
     } else if (s.page == 1) {
         button(Label::Overview,Action::TerrainField,0,188,s.unlocked);

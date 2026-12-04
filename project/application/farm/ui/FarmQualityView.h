@@ -162,12 +162,21 @@ inline Label ContestSubmissionLabel(FarmContestSubmissionStatus status) noexcept
     }
 }
 
+inline void BuildContestSubmissionConfirm(View& view,const FarmEconomySystem::HarvestRecord* reserved) {
+    view.Add(Label::ContestSubmitConfirm,{256,250,760,54});
+    if (reserved) view.Metric(Label::ContestSubmitAccept,{256,342,360,56},215,
+        std::to_string(FarmContestComparisonSystem::ToGrams(reserved->quality.crop,reserved->quality.harvestSize.multiplier))+" g",{Action::Accept});
+    else view.Add(Label::ContestInvalid,{256,342,360,56},{Action::Accept},false);
+    view.Add(Label::Cancel,{648,342,360,56},{Action::Cancel});
+}
+
 inline void BuildContestEntryView(View& view, const FarmContestEntryResult& result,
     FarmContestSubmissionStatus submission = FarmContestSubmissionStatus::NotContestDay, Request submitRequest = {},
-    FarmContestSubmissionSystem::EntryStage stage=FarmContestSubmissionSystem::EntryStage::None, Request nominate={}) {
+    FarmContestSubmissionSystem::EntryStage stage=FarmContestSubmissionSystem::EntryStage::None, Request nominate={}, bool practice=false) {
     using Stage=FarmContestSubmissionSystem::EntryStage;
     view.Add(Label::DeskTitle, {176,130,550,42});
-    view.Add(Label::EntryBackToScore, {766,130,330,42}, {Action::ContestPreview,0});
+    if (practice) view.modal=true;
+    else view.Add(Label::EntryBackToScore, {766,130,330,42}, {Action::ContestPreview,0});
     view.Metric(Label::TrialDay, {176,184,920,38}, 540,
         result.currentDay > 0 ? std::to_string(result.currentDay) : "--");
     view.Metric(Label::EntryContestDay, {176,228,920,38}, 540,
@@ -180,7 +189,10 @@ inline void BuildContestEntryView(View& view, const FarmContestEntryResult& resu
     if (result.size.known) view.Metric(CropLabel(result.crop),{176,360,550,38},224,
         std::to_string(FarmContestComparisonSystem::ToGrams(result.crop,result.size.multiplier))+" g");
     else view.Add(stage!=Stage::None ? CropLabel(result.crop) : ContestReservationLabel(result.crop), {176,360,550,38});
-    view.Add(Label::HarvestInventory, {766,360,330,38}, {Action::HarvestInventory});
+    if (practice) {
+        if (stage!=Stage::Submitted) view.Add(Label::HarvestDisplay,{766,360,330,38},{Action::HarvestDisplay});
+    }
+    else view.Add(Label::HarvestInventory, {766,360,330,38}, {Action::HarvestInventory});
     view.Metric(Label::HarvestDay, {176,404,920,38}, 540,
         result.harvestedDay > 0 ? std::to_string(result.harvestedDay) : "--");
     view.Add(submission == FarmContestSubmissionStatus::AlreadySubmitted ? Label::ContestSubmitted :
@@ -189,12 +201,20 @@ inline void BuildContestEntryView(View& view, const FarmContestEntryResult& resu
         ContestEntryLabel(result.issue), {176,456,920,42});
     if (stage==Stage::Held)
         view.Add(Label::DeskChoose,{176,512,450,42},nominate,nominate.action!=Action::None);
-    else view.Add(ContestSubmissionLabel(submission), {176,512,450,42}, submitRequest,
-        submission == FarmContestSubmissionStatus::Ready);
-    view.Add(Label::ContestResults, {646,512,450,42}, {Action::ContestResults});
-    view.Add(stage==Stage::Submitted ? Label::DeskReceipt :
+    else if (!practice || stage!=Stage::Submitted)
+        view.Add(ContestSubmissionLabel(submission), {176,512,450,42}, submitRequest,
+            submission==FarmContestSubmissionStatus::Ready && submitRequest.action==Action::SubmitContest);
+    if (!practice || stage==Stage::Submitted) view.Add(Label::ContestResults, {646,512,450,42}, {Action::ContestResults});
+    view.Add(stage==Stage::Submitted ? (practice ? Label::PracticeFiled : Label::DeskReceipt) :
         stage==Stage::Nominated && result.daysRemaining>0 ? Label::DeskReturn :
+        practice && submission==FarmContestSubmissionStatus::Ready ? Label::PracticeTodayDesk :
         stage==Stage::Held ? Label::DeskChooseNote : Label::ContestSubmissionNotice, {176,568,920,38});
+    if (practice) {
+        if (stage==Stage::Nominated && result.daysRemaining>0)
+            view.Add(Label::PracticeToContestDay,{766,622,330,44},{Action::LessonAgain});
+        if (stage==Stage::Submitted) view.Add(Label::PracticeShelfFinish,{766,622,330,44},{Action::LessonExit});
+        view.Add(Label::StartSkip,{1052,24,202,50},{Action::LessonExit});
+    }
 }
 
 inline Label ContestEventLabel(FarmContestEventStatus status) noexcept {

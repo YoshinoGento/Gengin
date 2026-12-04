@@ -85,6 +85,8 @@ inline void Summary(View& view, const FarmContestPresentationSystem::Frame& fram
     if (data.valid && data.staged && !data.passed)
         view.Add(Label::ReadContestPaper,FarmContestStageLayout::PaperBounds(frame),
             {Action::ContestTab,static_cast<int>(Page::Quality)});
+    else if (data.valid && data.staged && data.passed)
+        view.Add(Label::ExperienceResults,{944,410,288,44},{Action::ContestTab,static_cast<int>(Page::Quality)});
 }
 inline void FailedReview(View& view, const FarmContestComparison& data) {
     view.Metric(Label::PaperShortfall,{680,249,552,40},250,std::to_string(data.shortfall)+" pt");
@@ -187,7 +189,8 @@ inline void Size(View& view, const FarmContestPresentationSystem::Frame& frame) 
 }
 }
 
-inline void BuildContestDetailView(View& view, const FarmContestPresentationSystem::Frame& frame) {
+inline void BuildContestDetailView(View& view, const FarmContestPresentationSystem::Frame& frame,
+    Label returnLabel=Label::ContestDetailBack) {
     using namespace contestdetail;
     const auto& data = frame.comparison;
     const bool complete = frame.complete;
@@ -237,7 +240,7 @@ inline void BuildContestDetailView(View& view, const FarmContestPresentationSyst
     if(frame.finalClear) for(std::size_t i=1;i<view.count;++i) view.items[i].opacity*=frame.resultReveal;
     if(frame.finalClear && summary && !complete) contestcheer::Build(view,frame.cheer);
     view.Add(!complete ? (frame.finalClear ? Label::FinalClearSkip : Label::ContestReveal) : frame.page==Page::Result ?
-        (frame.finalClear ? Label::FinalClearContinue : frame.returnToFarm ? Label::Resume : Label::ContestDetailBack) : Label::ContestSummaryBack,
+        (frame.finalClear ? Label::FinalClearContinue : frame.returnToFarm ? Label::Resume : returnLabel) : Label::ContestSummaryBack,
         kBack, {!complete ? Action::ContestReveal : frame.page==Page::Result ? Action::ContestDetailClose : Action::ContestTab,0});
 }
 }

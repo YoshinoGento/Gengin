@@ -5,12 +5,14 @@ import math
 import random
 import sys
 from tempfile import TemporaryDirectory
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 import generate_title_landscape as rural
 from voxel_scenery import append_volume
 from contest_voxel import append_crop, CROP_CELL
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT / "tools"))
+from ui.katyou_font import face
 OUT = ROOT / 'project/Resources/farm/contest/ceremony'
 COLORS = ((86,112,61),(164,151,125),(55,94,51),(232,228,207),
           (145,99,59),(81,164,184),(114,178,215),(194,218,216),
@@ -170,8 +172,7 @@ def props():
 
 
 def signs():
-    font_path='C:/Windows/Fonts/YuGothB.ttc'
-    font=ImageFont.truetype(font_path,66)
+    font=face(66)
     for name,text in (('judging','審査中'),('passed','入賞'),('failed','入賞ならず'),('missed','未出品'),('recorded','審査結果')):
         im=Image.new('RGB',(512,256),(207,166,108)); d=ImageDraw.Draw(im)
         for y in range(3,256,7):
@@ -187,19 +188,16 @@ def review_card():
     ink=(42,61,48)
     d.rectangle((7,7,472,272),outline=ink,width=7)
     d.rectangle((20,21,460,37),fill=ink)
-    title=ImageFont.truetype(str(ROOT/'project/Resources/fonts/NotoSansJP-VF.ttf'),122)
-    title.set_variation_by_axes([750])
+    title=face(122)
     d.text((240,137),'講評',font=title,anchor='mm',fill=ink)
-    caption=title.font_variant(size=56)
+    caption=face(56)
     d.text((230,220),'読む',font=caption,anchor='mm',fill=ink)
     d.polygon(((312,207),(330,220),(312,233)),fill=ink)
     im.save(OUT/'review.png',optimize=True)
 
 
 def crop_name_signs():
-    font_path = ROOT / 'project/Resources/fonts/NotoSansJP-VF.ttf'
-    font = ImageFont.truetype(str(font_path), 94)
-    font.set_variation_by_axes([700])
+    font = face(94)
     for name, text in (('turnip', 'カブ'), ('carrot', 'ニンジン'), ('tomato', 'トマト'), ('pumpkin', 'かぼちゃ')):
         # Aspect matches the shared sign mesh after the fixed world-space scale.
         im = Image.new('RGB', (720, 128), (231, 199, 146))

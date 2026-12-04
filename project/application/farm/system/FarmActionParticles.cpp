@@ -136,7 +136,7 @@ void FarmActionParticles::StartPour(int index,const FarmTileVisualData& bed,floa
     std::array<Vector3,kPatches> targets{};
     for(int i=0;i<patches;++i) {
         const float x=(-.36f+.32f*i)*bed.halfExtent,z=(-.43f+.21f*(i%2))*bed.halfExtent;
-        targets[i]=bed.center+Vector3{x,.006f,z};
+        targets[i]=bed.center+Vector3{x,.006f+FarmBedLift(x/bed.halfExtent),z};
         auto* stain=Emit(FieldGrain::Soak,targets[i],{},targets[i].y,bed.halfExtent*(.52f+.06f*Random()),kSoaked-kFirstHit);
         stain->wateredTile=index; stain->age=-(kFirstHit+i*kSpacing);
     }
@@ -145,8 +145,7 @@ void FarmActionParticles::StartPour(int index,const FarmTileVisualData& bed,floa
         const auto nozzle=Pose(*slot,release).Rose();
         auto hit=targets[i%patches];
         hit.x+=(Random()-.5f)*.22f*bed.halfExtent; hit.z+=(Random()-.5f)*.28f*bed.halfExtent;
-        const float ridge=std::abs(std::remainder((hit.x-bed.center.x)/bed.halfExtent,.52f));
-        hit.y+=ridge<.12f?kFarmSoilRidgeHeight:0.f;
+        hit.y=bed.center.y+.006f+FarmBedLift((hit.x-bed.center.x)/bed.halfExtent);
         const auto travel=(hit-nozzle)*(1.f/kDropFlight);
         auto* drop=Emit(FieldGrain::PourDrop,nozzle,travel,hit.y,bed.halfExtent*(.046f+.019f*Random()),kDropFlight+kBounce);
         drop->age=-release; drop->wateredTile=index;

@@ -1,15 +1,15 @@
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import sys
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
-SANS = ROOT / "project/Resources/fonts/NotoSansJP-VF.ttf"
-SERIF = ROOT / "project/Resources/fonts/NotoSerifJP-VF.ttf"
+sys.path.insert(0, str(ROOT / "tools"))
+from ui.katyou_font import face as katyou_face
 SUPERSAMPLE = 4
 
 
-def text_mask(canvas_size, position, text, size, anchor="lt", font_path=SANS, weight=600):
-    face = ImageFont.truetype(str(font_path), size * SUPERSAMPLE)
-    face.set_variation_by_axes([weight])
+def text_mask(canvas_size, position, text, size, anchor="lt"):
+    face = katyou_face(size * SUPERSAMPLE)
     high = Image.new("L", tuple(value * SUPERSAMPLE for value in canvas_size))
     draw = ImageDraw.Draw(high)
     pos = tuple(value * SUPERSAMPLE for value in position)
@@ -20,8 +20,8 @@ def text_mask(canvas_size, position, text, size, anchor="lt", font_path=SANS, we
     return high
 
 
-def label(image, position, text, size, fill, anchor="lt", font_path=SANS, weight=600, outline=True):
-    high = text_mask(image.size, position, text, size, anchor, font_path, weight)
+def label(image, position, text, size, fill, anchor="lt", outline=True):
+    high = text_mask(image.size, position, text, size, anchor)
     if outline:
         border = high.filter(ImageFilter.MaxFilter(17)).resize(image.size, Image.Resampling.LANCZOS)
         image.paste((18, 32, 27, 230), (0, 0), border)

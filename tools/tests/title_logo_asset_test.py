@@ -1,19 +1,20 @@
 from pathlib import Path
 import math
 import re
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import sys
+from PIL import Image, ImageDraw, ImageFilter
 
 root = Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(root / "tools"))
+from ui.katyou_font import face as katyou_face
 logo = Image.open(root / "project/Resources/title/logo.png").convert("RGBA")
 reflection = Image.open(root / "project/Resources/title/logo_reflection.png").convert("RGBA")
 start = Image.open(root / "project/Resources/title/start.png").convert("RGBA")
 assert logo.size == reflection.size == (456,168)
 assert start.size == (280,80)
 
-def smooth_mask(size,position,text,font_size,anchor="lt",serif=False):
-    path = "NotoSerifJP-VF.ttf" if serif else "NotoSansJP-VF.ttf"
-    face = ImageFont.truetype(str(root / "project/Resources/fonts" / path),font_size*4)
-    face.set_variation_by_axes([800 if serif else 600])
+def smooth_mask(size,position,text,font_size,anchor="lt"):
+    face = katyou_face(font_size*4)
     high = Image.new("L",(size[0]*4,size[1]*4))
     pos = (position[0]*4,position[1]*4)
     draw = ImageDraw.Draw(high)
@@ -26,7 +27,7 @@ for asset in (logo,start):
     assert any(0 < a < 255 for a in asset.getchannel("A").tobytes())
     low = asset.resize((asset.width//2,asset.height//2),Image.Resampling.NEAREST)
     assert low.resize(asset.size,Image.Resampling.NEAREST).tobytes() != asset.tobytes()
-_,glyph = smooth_mask(logo.size,(10,16),"水路農業",94,serif=True)
+_,glyph = smooth_mask(logo.size,(10,16),"水路農業",94)
 assert reflection.getchannel("A").tobytes() == glyph.tobytes()
 assert reflection.convert("RGB").tobytes() == bytes([255])*(456*168*3)
 assert glyph.crop((0,128,456,168)).getbbox() is None
@@ -83,4 +84,4 @@ for center in points:
         peak = max(sum(reference_wave(r,front)*strength*(248-.02*255) >= 24 for r in radii)*4
                    for front in range(30,360,30))
         assert peak >= 500,(center,strength,peak)
-print("PASS smooth Serif/Sans Japanese/English, confined glyph mask, 64 opaque impact sites, outward CPU reference/night contrast")
+print("PASS Katyou Japanese/English, confined glyph mask, 64 opaque impact sites, outward CPU reference/night contrast")

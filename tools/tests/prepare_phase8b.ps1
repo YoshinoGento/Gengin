@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Capture','Transfer','Fair')][string]$Board='Capture',
+    [ValidateSet('Capture','Transfer','Fair','Beds','Fresh')][string]$Board='Capture',
     [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Take
 )
 $ErrorActionPreference='Stop'
@@ -17,6 +17,13 @@ Get-ChildItem $source -File | Where-Object Extension -in '.dll','.cso' | Copy-It
 Copy-Item $exe "$run/FarmPhase8.exe"
 function Experience($name){Get-Content -Raw -Encoding utf8 "$run/Resources/farm/experience/$name.json" | ConvertFrom-Json}
 function Clone($value){$value | ConvertTo-Json -Depth 50 | ConvertFrom-Json}
+foreach($name in 'bed_single','bed_end','bed_row'){
+    Copy-Item -LiteralPath "$root/project/Resources/farm/$name.obj" -Destination "$run/Resources/farm"
+}
+if($Board -eq 'Fresh'){
+    Write-Output "Fresh game, no farm document: $run"
+    return
+}
 if($Board -eq 'Fair'){
     $farm=Experience 'campaign_start'
     $farm.date.day=9
@@ -54,6 +61,22 @@ if($Board -eq 'Fair'){
         $tile
     })
     $farm.grid.selectedIndex=$cropIndices[0]
+    if($Board -eq 'Beds'){
+        foreach($i in 0..19){
+            $tile=Clone $soil
+            $tile.height=1
+            $tile.state='Empty'
+            $tile.moisture=0
+            if($i -in @(1,3,5,6,7,8,11,12,13,16,18)){
+                $tile.state='Tilled'
+                if($i -in @(3,8)){ $tile.height=2 }
+            }
+            if($i -eq 7){ $tile=Clone $crop; $tile.height=1; $tile.moisture=.28 }
+            if($i -eq 0){ $tile=Clone $spring; $tile.height=1; $tile.waterAmount=1 }
+            $farm.tiles[$i]=$tile
+        }
+        $farm.grid.selectedIndex=19
+    }
 }
 $farm.document.displayName="Phase 8-B $Board"
 $file=Join-Path "$run/Settings/farm/saves" ($farm.document.id+'.json')

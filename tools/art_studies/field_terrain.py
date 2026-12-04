@@ -34,6 +34,27 @@ def bank_stone():
     return shell(rings)
 
 
+def write_beds(destination=SOURCE):
+    # Open edges share the same flat section and normals; omit buried faces and end walls.
+    section = [(-1., 0.), (-.45/.70, 1.), (.45/.70, 1.), (1., 0.)]
+    for name, cap_low, cap_high in (("bed_single", True, True), ("bed_end", True, False),
+                                    ("bed_row", False, False)):
+        stations = [(-1., .78, 0.), (-.74, 1., 1.)] if cap_low else [(-1., 1., 1.)]
+        stations += [(.74, 1., 1.), (1., .78, 0.)] if cap_high else [(1., 1., 1.)]
+        rings = [np.array([(x*w, 2*y*h-1, z) for x,y in section]) for z,w,h in stations]
+        faces = []
+        for a,b in zip(rings, rings[1:]):
+            for i in range(len(section)-1):
+                faces.extend(((a[i],b[i],b[i+1]),(a[i],b[i+1],a[i+1])))
+        mesh = np.array(faces)[:, ::-1] * MIRROR_X
+        normals = np.cross(mesh[:, 1] - mesh[:, 0], mesh[:, 2] - mesh[:, 0])
+        # Accentuate the shallow shoulders at the farm camera distance; the crown stays level.
+        shoulder_normal_gain = 4.0
+        normals[:, (0, 2)] *= shoulder_normal_gain
+        normals /= np.linalg.norm(normals, axis=1)[:, None]
+        save_obj(destination/(name+".obj"), mesh, np.broadcast_to(normals[:, None, :], mesh.shape))
+
+
 def bend_arc(a):
     return np.array([np.cos(a), np.sin(a)]) * 1.4 - .4
 
@@ -86,3 +107,4 @@ def write_terrain(destination=SOURCE):
 
 if __name__=="__main__":
     write_terrain()
+    write_beds()

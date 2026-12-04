@@ -21,6 +21,7 @@
 #include "farm/system/FarmExhibitionSystem.h"
 #include "farm/system/FarmDevelopmentSystem.h"
 #include "farm/system/FarmCanalLessonSystem.h"
+#include "farm/system/FarmOverviewCamera.h"
 #include "farm/system/FarmFieldInput.h"
 #include "farm/system/FarmWalkSystem.h"
 #include "farm/system/FarmFirstPerson.h"
@@ -86,7 +87,7 @@ public:
     bool SimpleField() const noexcept { return view_.simpleField; }
     bool ShowsLiveGap() const noexcept { return entryGap_.value_or(-1)>=0 && view_.briefing && !open_; }
     bool ShowsIrrigationForecast() const noexcept { return view_.irrigationForecast; }
-    int SeedShopSelection() const noexcept { return shop_.Selection(); }
+    int SeedShopSelection() const noexcept { return lesson_ && lesson_->PracticeShop().IsOpen() ? lesson_->PracticeShop().Selection() : shop_.Selection(); }
     bool ShowsHarvestDisplay() const noexcept { return view_.harvestDisplay; }
     int HarvestDisplaySelection() const noexcept { return view_.counterSelection; }
     bool ShowsContestDetail() const noexcept { return view_.contestDetail; }
@@ -109,7 +110,9 @@ private:
     [[nodiscard]] farm::FieldWheelRoute WheelRoute(const FarmRuntimeContext& context) const;
     [[nodiscard]] int CurrentWheelSlot(const FarmRuntimeContext& context, farm::FieldWheelRoute route) const;
     void InspectForecast(const FarmRuntimeContext& context, farmui::TerrainViewState& state);
-    void AppendFocusBedMeter(const FarmRuntimeContext&);
+    void AppendFocusBedMeter(const FarmRuntimeContext&,int pinnedBed=-1);
+    bool BuildFirstWaterGoal(const FarmRuntimeContext&);
+    void ObserveCropWork(const farm::FarmGrid&,const farm::FarmIrrigationSystem&,const FarmToolActionResult&);
     std::optional<farmui::Label> BuildBedWaterHints(const FarmRuntimeContext&, bool reviewWater);
     bool BuildSeedHeightHint(const FarmRuntimeContext&, farm::CropType crop);
     struct ForecastPick {
@@ -136,6 +139,8 @@ private:
     void GuideSeedForBed(const FarmRuntimeContext&,int tile,std::uint64_t generation);
     bool UpdateHomeHint(const FarmRuntimeContext&, const Input&, bool click);
     bool OffersCanalLesson(const FarmRuntimeContext& context) const;
+    bool OffersFirstCrop(const FarmRuntimeContext& context) const;
+    bool firstCropTrial_ = false;
     bool UpdateLiveGap(const FarmRuntimeContext&, const Input&, bool click);
     std::optional<int> entryGap_;
     bool gapMissed_ = false, fieldDetails_ = false;
@@ -148,6 +153,10 @@ private:
     bool UpdateCanalLesson(const FarmRuntimeContext& context, const Input& input, bool insideViewport,
         bool click, farmui::Action action, farm::FieldToolWheel previousWheel);
     std::optional<farm::FarmCanalLessonSystem> lesson_;
+    farm::OverviewPose practiceReturnPose_{};
+    bool practiceReturnFollow_=false;
+    bool UpdateHoePractice(const FarmRuntimeContext& context,const Input& input,bool inside,bool click,farm::FieldToolWheel previous);
+    int PointedPracticeBed(const FarmRuntimeContext& context) const;
     farmui::GuideDevice lessonDevice_{farmui::GuideDevice::Mouse};
     static constexpr int kExperiencePage = 19;
     bool HandleExperienceRequest(const FarmRuntimeContext& context, farmui::Request request);
@@ -181,6 +190,8 @@ private:
     void UpdateContestScreen();
     void BeginContestAudio();
     void OpenContestDetail(const FarmRuntimeContext& context, int index, bool replay);
+    void ApplyContestDetailRequest(farmui::Request request);
+    bool UpdateContestDetailInput(const FarmRuntimeContext& context,const Input& input,bool click,farmui::Request hit);
     void Execute(const FarmRuntimeContext& context, farmui::Request request, bool allowTransition = true);
     bool DeferScreenTransition(const FarmRuntimeContext& context, farmui::Request request);
     void EnterObservation(const FarmRuntimeContext& context);
@@ -192,7 +203,7 @@ private:
     bool UpdateHotbarFocus(const FarmRuntimeContext& context, const Input& input, farm::FieldToolWheel previousWheel, bool insideViewport);
     bool UpdateRightTap(const FarmRuntimeContext& context, const Input& input, farm::FieldRightTap gesture, bool insideViewport);
     void UpdateToolWheel(const FarmRuntimeContext& context, const Input& input, farm::FieldToolWheel previous, bool insideViewport);
-    bool FrameFarm(const FarmRuntimeContext& context, bool followPlayer = false, bool briefing = false);
+    bool FrameFarm(const FarmRuntimeContext& context, bool followPlayer = false, bool briefing = false,const farm::FarmGrid* board=nullptr);
     void BeginFarmStart(const FarmRuntimeContext& context);
     void ApplyStartCamera(const FarmRuntimeContext& context);
     bool UpdateObservation(const FarmRuntimeContext& context, const Input& input, bool click);
@@ -232,6 +243,8 @@ private:
     int brush_ = 0;
     int focusedItem_ = -1;
     int hotbarSlot_ = -1; // A candidate only; tool/crop selection changes on acceptance.
+    bool shopKeyFocus_ = false;
+    bool UpdateShopFocus(const FarmRuntimeContext& context,const Input& input);
     bool open_ = false;
     bool paused_ = false;
     bool ready_ = false;

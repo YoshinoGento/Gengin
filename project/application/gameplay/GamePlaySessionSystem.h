@@ -141,6 +141,7 @@ private:
 	void HandleFarmHistoryInput();
 	bool HandleFarmInput();
 	void RouteFarmToolFeedback(const FarmToolActionResult& result) override;
+    void PlayPracticeStroke(const FarmToolActionResult& result,const farm::FarmGrid& board) override;
 	void RouteFarmSale(const FarmSaleResult& result) override;
 	bool ResetFarmSession() override;
 	bool RetryCompletedSeason() override;

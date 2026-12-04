@@ -1,18 +1,25 @@
 param([Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Take,
       [Parameter(Mandatory)][string]$Route,[int]$Seconds=42,[string]$Sheet,[string]$Replay,
-      [ValidateSet('Capture','Transfer','Fair')][string]$Board='Capture',[string]$RuntimeAtlas,[string]$HudAtlas)
+      [ValidateSet('Capture','Transfer','Fair','Beds','Fresh')][string]$Board='Capture',[switch]$FirstCrop,[string]$RuntimeAtlas,[string]$HudAtlas,
+      [string]$SpriteVertexShader,[switch]$CurrentLettering)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $run=Join-Path "$root/generated/phase8b" $Take
-if((Test-Path $run) -or $Seconds -lt 6 -or $Seconds -gt 90){throw 'Choose a fresh run and a bounded recording.'}
+if((Test-Path $run) -or $Seconds -lt 6 -or $Seconds -gt 135){throw 'Choose a fresh run and a bounded recording.'}
 $rows=Get-Content -Encoding utf8 -LiteralPath $Route
-if(!$rows -or ($rows | Where-Object {$_ -notmatch '^\d+ \d+ \d+ [012]$'})){throw 'Invalid replay commands'}
+if(!$rows -or ($rows | Where-Object {$_ -notmatch '^\d+ \d+ \d+ [0-7]$'})){throw 'Invalid replay commands'}
 & "$PSScriptRoot/prepare_phase8b.ps1" -Board $Board -Take $Take
 $run=(Resolve-Path -LiteralPath $run).Path
+if($FirstCrop){
+    $null=New-Item -ItemType Directory "$run/Settings/runtime" -Force
+    $null=New-Item -ItemType File "$run/Settings/runtime/first_crop_trial.flag"
+}
 if(!$Replay){$Replay="$root/generated/phase8b/replay-build/FarmReplay.exe"}
 Copy-Item -LiteralPath $Replay -Destination "$run/FarmReplay.exe"
+if($CurrentLettering){& "$PSScriptRoot/stage_player_lettering.ps1" -Take $Take}
 if($RuntimeAtlas){Copy-Item -LiteralPath $RuntimeAtlas -Destination "$run/Resources/ui/farm_runtime_menu.png"}
 if($HudAtlas){Copy-Item -LiteralPath $HudAtlas -Destination "$run/Resources/ui/farm_hud_icons.png"}
+if($SpriteVertexShader){Copy-Item -LiteralPath $SpriteVertexShader -Destination "$run/Resources/shader/Sprite2D.VS.hlsl"}
 $rows | Set-Content -Encoding ascii "$run/qa-route.txt"
 if($Sheet){
     $dst=New-Item -ItemType Directory "$run/Resources/ui/experiments" -Force

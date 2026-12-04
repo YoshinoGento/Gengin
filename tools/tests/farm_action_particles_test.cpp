@@ -106,9 +106,9 @@ void HoeContact() {
             f.Tick(dt);
             const auto* swing=strokes->Active();
             const bool waiting=strokes->WaitingForHit(6);
-            const auto mesh=BuildFarmTileMeshParts(f.grid,6,f.visual,0,waiting);
-            const auto ridges=std::ranges::count(std::span(mesh.parts).first(mesh.count),FarmMeshShape::SoilRidge,&FarmMeshPart::shape);
-            Check(ridges==(waiting?0:3),"ridges not synchronized");
+            const auto mesh=BuildFarmTileMeshParts(f.grid,6,f.visual,0,waiting?6:-1);
+            const auto ridges=std::ranges::count(std::span(mesh.parts).first(mesh.count),FarmMeshShape::BedSingle,&FarmMeshPart::shape);
+            Check(ridges==(waiting?0:1),"bed not synchronized with hoe contact");
             if(swing && waiting) {
                 Check(f.fx.Read().empty() && hoeing::Pose(*swing).Edge().y>swing->contact.y,"blade or particles arrived early");
             }

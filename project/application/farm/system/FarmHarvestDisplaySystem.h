@@ -28,7 +28,8 @@ public:
         }
         return false;
     }
-    [[nodiscard]] Snapshot Observe(const FarmEconomySystem& economy, int day) noexcept {
+    enum class Selection { FirstAvailable, Explicit };
+    [[nodiscard]] Snapshot Observe(const FarmEconomySystem& economy, int day, Selection mode=Selection::FirstAvailable) noexcept {
         Snapshot result;
         result.pages = PageCount(economy);
         result.page = page_ = std::clamp(page_, 0, result.pages - 1);
@@ -41,7 +42,7 @@ public:
                 if (record->id == selectedId_) result.selectedSlot = i;
             }
         }
-        if (result.selectedSlot < 0 && result.count > 0) result.selectedSlot = 0;
+        if (result.selectedSlot < 0 && result.count > 0 && mode==Selection::FirstAvailable) result.selectedSlot = 0;
         const auto* selected = result.selectedSlot >= 0 ? &result.records[result.selectedSlot] : nullptr;
         selectedId_ = selected ? selected->id : 0;
         result.judge = FarmContestJudgeSystem::Evaluate(selected);
