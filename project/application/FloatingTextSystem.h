@@ -23,13 +23,13 @@ public:
 	void Initialize(SpriteCommon* spriteCommon, const std::string& texturePath, uint32_t poolSize = kDefaultPoolSize);
 	bool RegisterTexture(const std::string& id, const std::string& texturePath);
 	void Update(float deltaTime);
-	void Draw(const Vector2& viewportTopLeft, const Vector2& viewportSize, const Matrix4x4* viewProjection);
+	void Draw(Vector2 viewportTopLeft, Vector2 viewportSize, const Matrix4x4* viewProjection);
 
 	void PlayRewardPopup(const Vector3& worldPosition, int32_t price, float sizeScale = 1.18f, float duration = 1.25f);
 	void PlayFloatingText(
 		const Vector3& worldPosition,
 		const std::string& textureId,
-		const Vector2& size,
+		Vector2 size,
 		const Vector4& color,
 		float duration = 0.85f,
 		const Vector3& velocity = { 0.0f, 0.85f, 0.0f });
@@ -61,8 +61,8 @@ private:
 	static bool ProjectWorldToViewport(
 		const Vector3& worldPosition,
 		const Matrix4x4& viewProjection,
-		const Vector2& viewportTopLeft,
-		const Vector2& viewportSize,
+		Vector2 viewportTopLeft,
+		Vector2 viewportSize,
 		Vector2& outScreenPosition);
 
 	SpriteCommon* spriteCommon_ = nullptr;

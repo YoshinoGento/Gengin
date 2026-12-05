@@ -19,6 +19,6 @@ class FarmTerrainQuerySystem final {
 public:
 	[[nodiscard]] static FarmGroundSample SampleGround(
 		const FarmGrid& grid, const FarmVisualSystem& visual,
-		const Vector3& footCenter, const Vector2& halfFootprint) noexcept;
+		const Vector3& footCenter, Vector2 halfFootprint) noexcept;
 };
 } // namespace farm

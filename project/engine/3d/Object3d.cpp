@@ -273,7 +273,7 @@ void Object3d::SetModel(Model* model) {
 	}
 }
 
-bool Object3d::SetShearY(const Vector2& slope) {
+bool Object3d::SetShearY(Vector2 slope) {
 	if (!std::isfinite(slope.x) || !std::isfinite(slope.y)) { return false; }
 	shearY_ = slope;
 	return true;

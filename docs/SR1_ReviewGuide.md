@@ -4,6 +4,8 @@
 
 ## 01_03 State Pattern
 
+[エンジン層：MouseButtonEdges](../project/engine/io/MouseButtonEdges.h) はボタンごとに現在状態を持ち、[Input::UpdateMouseState](../project/engine/io/Input.cpp) が取り出した入力を `State::Sample` に委譲する。`Up` から押せば押下を通知して `Down` へ、`Down` から離せば解放を通知して `Up` へ移る。一方、フォーカス復帰時にすでに押されていたボタンは `WaitForRelease` に入り、最初の解放を**通知せず**に `Up` に戻る。どの通知を出し、次はどの状態になるかを具象状態が決める。不変の状態実体は全ボタンで共有し、フレーム内の押下・解放はボタン別に記録する。
+
 [FarmPlayFlow.cpp](../project/application/farm/system/FarmPlayFlow.cpp) が提出時に示しやすい。①状態を表す5つのクラスがあり、②共通の `Next(Event)` を override し、③本体の `Dispatch` が現在の状態を通じて呼び、④各状態が次の状態を返す。たとえば `Continue` は Briefing なら Playing、Result なら Review、Starting なら自身のまま。状態は不変で、遷移のたびにヒープ確保しない。
 
 **次に状態を足すとき：** まず「現在状態 × 入力 → 次の状態」を表にする。[farm_play_loop_test.cpp](../tools/tests/farm_play_loop_test.cpp) に、進む入力だけでなく無視する入力、シミュレーションを止めるかも足す。作物名や価格は振る舞いではないためStateにしない。状態への委譲と、単なるenumの分類は別物。[著者による State の解説](https://github.com/munificent/game-programming-patterns/blob/master/book/state.markdown)
@@ -28,6 +30,8 @@
 **見分け方：** 「仕様が変わったら、この2か所は必ず一緒に直すか？」が目安。処理順、失敗時の結果、値を書き戻す先が違うなら、見た目が似ているだけで共通化しない。
 
 ## 02_04 引数
+
+x64で `Vector2` は8バイト、RGBAの `std::array<uint8_t, 4>` は4バイト。[Matrix](../project/engine/math/Matrix.h) の2次元演算、[Sprite](../project/engine/2d/Sprite.h) の位置・サイズ設定、[PostEffectManager](../project/engine/effect/PostEffectManager.h) の色入力は値で渡す。入力座標と、計算結果を書き戻す `Vector2&` は区別する。対して[花びらの頂点生成](../project/application/farm/render/FarmCelebrationGeometry.h)、[収穫姿勢](../project/application/farm/render/FarmHarvestPose.h)、[到着時のカメラ](../project/application/farm/system/FarmArrivalPresentation.h)、[池岸の当たり判定](../project/application/farm/system/FarmPondBank.h)、[水滴の頂点生成](../project/application/farm/lab/WaterTrialFlowView.h)では、読み取りだけの `Vector3`・`Vector4`・カメラ姿勢を `const&` で受ける。
 
 課題の基準はx64で8バイトを超える入力値の点検。たとえば `FarmSimulationStepSystem::Step(const Context&)` は、毎ステップ10個の参照・ポインターを含む束をコピーしない。束をconstにしても、その参照先である畑や時計は担当Systemが更新できる。描画色やカメラ位置も、呼び出し中に読むだけなら `const Vector4&` / `const Vector3&`。小さい数値・enumは値でよい。
 
@@ -59,7 +63,7 @@ $env:SR1_PYTHON = (Resolve-Path .\generated\codex_checks\sr1_venv\Scripts\python
 
 提出前はVisual StudioでDebug / Release x64を両方ビルドし、Releaseでタイトルから農場へ入り、種数・表示・戻る操作・終了を確認する。テスト合格は画面やGPU実測の代わりにならない。
 
-## 今回の検証（2026-12-04）
+## 前回の検証（2026-12-04）
 
 | 対象 | 確認したこと |
 | --- | --- |
@@ -68,3 +72,15 @@ $env:SR1_PYTHON = (Resolve-Path .\generated\codex_checks\sr1_venv\Scripts\python
 | ソース | 自作459ファイル。明示的なnew/delete式0、登録した型の値渡し29宣言・定義はレビュー済み。構文解析の未解決7ノードはWindows APIの宣言修飾と条件コンパイルを含む箇所。全型のABIやマクロ展開を網羅した証明ではない。 |
 
 未検証：別PC、手動入力での通しプレイ、見た目の前後比較、GPU時間・VRAM・Descriptorの長時間測定。追加の資料提出やGitHub公開は別作業。
+
+## 再提出する版の見分け方
+
+ローカルで比較した `個人就職作品`（`a5bf8f6`）には、採点で指摘された `SceneManager` の生の生成・破棄とHUDの配列確保が残っている。`個人就職作品：プレイヤー操作`（今回の変更のベースは `a44a014`）には前記の所有権修正がある。**ベースコミットだけでは今回の再提出版にならない。** 提出する版を開き、次の3点を確認する。
+
+| 課題 | レビュー時に開く箇所 | 見分けるポイント |
+| --- | --- | --- |
+| 01_03 | `MouseButtonEdges::Apply` と `FarmPlayFlow::Dispatch` | エンジン・アプリ両方で現在状態の仮想関数を呼ぶ。復帰時の解放と通常の解放は別の振る舞い。 |
+| 02_04 | `MatrixMath::Dot` の2次元版、`Sprite::SetTextureRect`、`FarmArrivalPresentation.h` の `MixPose` | 座標2成分は値、読み取り専用のカメラ姿勢は `const&`。検査は引数を対象とし、出力引数やgetterの戻り値を巻き込まない。 |
+| 02_05 | `Game::Initialize / Finalize`、`FarmHUD::TextRun::Initialize` | SceneManagerをGameが所有しFactoryより先に解放。文字Sprite配列は `make_unique<Sprite[]>`。 |
+
+2026-12-05のローカル検証：最終差分でDebug / Release x64のビルドと上記一括12組が成功。自作459ファイルで明示的なnew/delete式0件、登録型の未確認の値渡し0件、検査対象の小型型のconst参照引数0件。構文解析には未解決7ノードがあり、全型のABI検証ではない。物理マウスでの再プレイ、外部提出・採点は行っていない。

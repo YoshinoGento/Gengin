@@ -12,7 +12,7 @@ public:
     bool Initialize(
         SpriteCommon* spriteCommon,
         const std::string& texturePath,
-        const Vector2& glyphSize,
+        Vector2 glyphSize,
         int columns,
         const std::string& characters);
     bool InitializeFromJson(SpriteCommon* spriteCommon, const std::string& jsonPath);

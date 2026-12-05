@@ -36,13 +36,13 @@ struct FarmLockedInputResult {
 class FarmInputSystem final {
 public:
 	// Returns true even when a direct key selects the already equipped tool.
-	[[nodiscard]] static bool SelectToolFromKeys(const Input& input, const FarmInputContext& context, FarmToolSystem& tools);
+	[[nodiscard]] static bool SelectToolFromKeys(const Input& input, FarmInputContext context, FarmToolSystem& tools);
 	[[nodiscard]] FarmLockedInputResult PollLockedInput(
 		const Input& input,
-		const FarmInputContext& context) const;
+		FarmInputContext context) const;
 	[[nodiscard]] FarmInputResult Update(
 		const Input& input,
-		const FarmInputContext& context,
+		FarmInputContext context,
 		farm::FarmGrid& grid,
 		FarmToolSystem& toolSystem,
 		farm::CropType selectedCrop,

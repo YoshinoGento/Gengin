@@ -2659,7 +2659,7 @@ void GamePlaySessionSystem::HandleFieldMouseSelection() {
 #endif
 }
 
-bool GamePlaySessionSystem::ConvertMouseToVirtualScreen(const Vector2& mouseScreenPos, Vector2& outVirtualPos) const {
+bool GamePlaySessionSystem::ConvertMouseToVirtualScreen(Vector2 mouseScreenPos, Vector2& outVirtualPos) const {
 	outVirtualPos = { -1.0f, -1.0f };
 	if (viewportImageSize_.x <= 1.0f || viewportImageSize_.y <= 1.0f) {
 		return false;
@@ -2677,7 +2677,7 @@ bool GamePlaySessionSystem::ConvertMouseToVirtualScreen(const Vector2& mouseScre
 	return std::isfinite(outVirtualPos.x) && std::isfinite(outVirtualPos.y);
 }
 
-bool GamePlaySessionSystem::CreateRayFromVirtualScreen(const Vector2& virtualScreenPos, Ray& outRay) const {
+bool GamePlaySessionSystem::CreateRayFromVirtualScreen(Vector2 virtualScreenPos, Ray& outRay) const {
 	outRay = {};
 	if (!camera_ ||
 		!std::isfinite(virtualScreenPos.x) ||

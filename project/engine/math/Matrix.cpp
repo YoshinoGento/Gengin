@@ -229,17 +229,17 @@ namespace MatrixMath {
 
 	// --- ベクトル演算 (Vector2) ---
 
-	float Length(const Vector2& v) {
+	float Length(Vector2 v) {
 		return std::sqrt(v.x * v.x + v.y * v.y);
 	}
 
-	Vector2 Normalize(const Vector2& v) {
+	Vector2 Normalize(Vector2 v) {
 		float len = Length(v);
 		if (len < 1e-7f) return { 0, 0 };
 		return { v.x / len, v.y / len };
 	}
 
-	float Dot(const Vector2& v1, const Vector2& v2) {
+	float Dot(Vector2 v1, Vector2 v2) {
 		return v1.x * v2.x + v1.y * v2.y;
 	}
 

@@ -89,8 +89,8 @@ void FloatingTextSystem::Update(float deltaTime) {
 }
 
 void FloatingTextSystem::Draw(
-	const Vector2& viewportTopLeft,
-	const Vector2& viewportSize,
+	Vector2 viewportTopLeft,
+	Vector2 viewportSize,
 	const Matrix4x4* viewProjection) {
 	if (!ready_ || !spriteCommon_ || !viewProjection || viewportSize.x <= 1.0f || viewportSize.y <= 1.0f) {
 		return;
@@ -151,7 +151,7 @@ void FloatingTextSystem::PlayRewardPopup(const Vector3& worldPosition, int32_t p
 void FloatingTextSystem::PlayFloatingText(
 	const Vector3& worldPosition,
 	const std::string& textureId,
-	const Vector2& size,
+	Vector2 size,
 	const Vector4& color,
 	float duration,
 	const Vector3& velocity) {
@@ -231,8 +231,8 @@ FloatingTextSystem::FloatingText* FloatingTextSystem::AllocateFloatingText() {
 bool FloatingTextSystem::ProjectWorldToViewport(
 	const Vector3& worldPosition,
 	const Matrix4x4& viewProjection,
-	const Vector2& viewportTopLeft,
-	const Vector2& viewportSize,
+	Vector2 viewportTopLeft,
+	Vector2 viewportSize,
 	Vector2& outScreenPosition) {
 	if (viewportSize.x <= 1.0f || viewportSize.y <= 1.0f) {
 		return false;

@@ -80,7 +80,7 @@ void FarmRuntimeController::BuildSaleOverview(const FarmRuntimeContext& s) {
     if (focusedItem_>=0 && focusedItem_<static_cast<int>(view_.count)) view_.items[focusedItem_].focused=true;
 }
 
-bool FarmRuntimeController::HandleSaleRequest(const FarmRuntimeContext& s,farmui::Request request) {
+bool FarmRuntimeController::HandleSaleRequest(const FarmRuntimeContext& s,const farmui::Request& request) {
     using farmui::Action;
     const bool active=open_ && page_==kHarvestInventoryPage && !harvestDetails_ && pending_==Action::None;
     const bool saleAction=request.action==Action::SaleSelect || request.action==Action::SaleReview ||

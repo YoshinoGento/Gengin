@@ -210,7 +210,7 @@ TextureCubeHandle TextureManager::LoadTextureCube(const std::string& filePath, L
 
 Texture2DHandle TextureManager::CreateSolidColorTexture2D(
     const std::string& assetName,
-    const std::array<uint8_t, 4>& color) {
+    std::array<uint8_t, 4> color) {
     if (!initialized_ || !IsOwnerThread() || assetName.empty()) {
         Logger::Log("TextureManager::CreateSolidColorTexture2D rejected invalid input or thread ownership.");
         return fallback2D_;

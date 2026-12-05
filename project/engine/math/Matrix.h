@@ -19,7 +19,7 @@ namespace MatrixMath {
 	Matrix4x4 MakeIdentity4x4();
 	Matrix4x4 MakeScaleMatrix(const Vector3& scale);
 	// Row vectors: scaled local X/Z displace Y before object rotation and translation.
-	inline Matrix4x4 MakeScaleShearYMatrix(const Vector3& scale, const Vector2& slope) {
+	inline Matrix4x4 MakeScaleShearYMatrix(const Vector3& scale, Vector2 slope) {
 		Matrix4x4 result{};
 		result.m[0][0] = scale.x;
 		result.m[1][1] = scale.y;
@@ -66,9 +66,9 @@ namespace MatrixMath {
 	Vector3 Transform(const Vector3& vector, const Matrix4x4& matrix); // 座標変換
 
 	// --- ベクトル演算 (Vector2) ---
-	float Length(const Vector2& v);
-	Vector2 Normalize(const Vector2& v);
-	float Dot(const Vector2& v1, const Vector2& v2);
+	float Length(Vector2 v);
+	Vector2 Normalize(Vector2 v);
+	float Dot(Vector2 v1, Vector2 v2);
 
 	// --- 便利な補間関数 ---
 	float Lerp(float start, float end, float t);         // 線形補間

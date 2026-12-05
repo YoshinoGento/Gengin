@@ -10,8 +10,8 @@ public:
 	};
 
 	void Initialize() noexcept;
-	bool Open(const Vector2& center) noexcept;
-	void UpdatePointer(const Vector2& pointer) noexcept;
+	bool Open(Vector2 center) noexcept;
+	void UpdatePointer(Vector2 pointer) noexcept;
 	bool Confirm() noexcept;
 	void Cancel() noexcept;
 	bool SetSelectedCrop(farm::CropType crop) noexcept;

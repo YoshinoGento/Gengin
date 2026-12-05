@@ -818,7 +818,7 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
     if (focusedItem_ >= 0 && focusedItem_ < static_cast<int>(view_.count)) view_.items[focusedItem_].focused = true;
 }
 
-bool FarmRuntimeController::DeferScreenTransition(const FarmRuntimeContext& s, farmui::Request request) {
+bool FarmRuntimeController::DeferScreenTransition(const FarmRuntimeContext& s, const farmui::Request& request) {
     if (pendingScreenTransition_.action != Action::None) return true;
     scene::RipplePoint origin{};
     if (pointerTriggered_ && std::isfinite(pointer_.x) && std::isfinite(pointer_.y) &&
@@ -1723,7 +1723,7 @@ void FarmRuntimeController::OpenLayoutLibrary(const FarmRuntimeContext& s) {
     }
 }
 
-bool FarmRuntimeController::UpdateFieldClick(const FarmRuntimeContext& s, const Input& input, farm::FieldClick press, bool click, farmui::Request candidate) {
+bool FarmRuntimeController::UpdateFieldClick(const FarmRuntimeContext& s, const Input& input, farm::FieldClick press, bool click, const farmui::Request& candidate) {
     if ((!click && !press.Active()) || s.host.IsTimelineScrubbing() ||
         input.PushMouseButton(InputMouseButton::Right) || input.TriggerMouseButton(InputMouseButton::Right) ||
         input.PushMouseButton(InputMouseButton::Middle) || input.TriggerMouseButton(InputMouseButton::Middle)) return false;
@@ -1773,7 +1773,7 @@ void FarmRuntimeController::UpdateToolWheel(const FarmRuntimeContext& s, const I
     wheelNotice_.Record(route, beforeWheel, CurrentWheelSlot(s, route), farm::FieldWheelNotice::Clock::now());
 }
 
-void FarmRuntimeController::ApplyContestDetailRequest(farmui::Request request) {
+void FarmRuntimeController::ApplyContestDetailRequest(const farmui::Request& request) {
     if (!contestPresentation_.Active()) return;
     switch (request.action) {
     case Action::LessonField:
@@ -1805,8 +1805,8 @@ void FarmRuntimeController::ApplyContestDetailRequest(farmui::Request request) {
     }
 }
 
-bool FarmRuntimeController::UpdateContestDetailInput(const FarmRuntimeContext& s,const Input& input,bool click,farmui::Request hit) {
-    const auto dispatch=[&](farmui::Request request) {
+bool FarmRuntimeController::UpdateContestDetailInput(const FarmRuntimeContext& s,const Input& input,bool click,const farmui::Request& hit) {
+    const auto dispatch=[&](const farmui::Request& request) {
         if (lesson_) ApplyContestDetailRequest(request);
         else Execute(s,request);
     };

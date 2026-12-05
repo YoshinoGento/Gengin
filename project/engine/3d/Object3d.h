@@ -54,7 +54,7 @@ public:
 	void SetPosition(const Vector3& position) { transform_.translate = position; }
 	void SetRotation(const Vector3& rotation) { transform_.rotate = rotation; }
 	bool SetScale(const Vector3& scale);
-	bool SetShearY(const Vector2& slope);
+	bool SetShearY(Vector2 slope);
 	void SetTexture(Texture2DHandle textureHandle) { textureHandle_ = textureHandle; }
 	void SetTexture(uint32_t textureHandle);
 	void SetColor(const Vector4& color);

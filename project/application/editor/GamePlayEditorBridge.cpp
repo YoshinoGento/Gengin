@@ -11,8 +11,8 @@ bool GamePlayEditorBridge::Execute(const CameraEditorCommand& command) { return 
 bool GamePlayEditorBridge::Execute(const ObjectInspectorEditorCommand& command) { return target_ && target_->Execute(command); }
 bool GamePlayEditorBridge::Execute(const ParticleEditorCommand& command) { return target_ && target_->Execute(command); }
 bool GamePlayEditorBridge::Execute(const SimulationEditorCommand& command) { return target_ && target_->Execute(command); }
-void GamePlayEditorBridge::SetViewportState(const Vector2& topLeft, const Vector2& size,
-    const Vector2& pointer, bool hovered, bool focused) noexcept {
+void GamePlayEditorBridge::SetViewportState(Vector2 topLeft, Vector2 size,
+    Vector2 pointer, bool hovered, bool focused) noexcept {
     if (target_) target_->SetViewportState(topLeft, size, pointer, hovered, focused);
 }
 Object3d* GamePlayEditorBridge::GetAnimationObjectForDebug() const noexcept {

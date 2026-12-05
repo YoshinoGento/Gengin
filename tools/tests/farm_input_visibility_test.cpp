@@ -1,6 +1,7 @@
 #include "farm_test_edit.h"
 #include "farm_water_depth_cases.h"
 #include "io/MouseButtonEdges.h"
+#include "farm/system/FarmInputSystem.h"
 #include "farm/render/FarmMeshLayout.h"
 #include "farm/render/FarmFarmerModel.h"
 #include "farm/system/FarmTerrainQuerySystem.h"
@@ -16,6 +17,9 @@ void LineDrawer::DrawWireCube(const Vector3&, float, const Vector4&) { std::abor
 void LineDrawer::DrawWireSphere(const Vector3&, float, const Vector4&, uint32_t) { std::abort(); }
 
 int main() {
+    static_assert(sizeof(Vector2) == 8 && sizeof(Vector3) == 12 && sizeof(Vector4) == 16);
+    static_assert(sizeof(std::array<uint8_t, 4>) == 4);
+    static_assert(sizeof(FarmInputContext) == 8);
     MouseButtonEdges edges;
     for (int button = 0; button < MouseButtonEdges::kCount; ++button) {
         edges.Reset();
@@ -47,6 +51,14 @@ int main() {
         edges.Apply(invalid, true);
         assert(!edges.Held(invalid) && !edges.Pressed(invalid) && !edges.Released(invalid));
     }
+    edges.Synchronize({true, false, false, false, false});
+    edges.Apply(1, true);
+    edges.Apply(0, false);
+    assert(edges.Held(1) && edges.Pressed(1) && !edges.Released(0));
+    edges.BeginFrame();
+    edges.Apply(0, true);
+    edges.Apply(1, false);
+    assert(edges.Held(0) && edges.Pressed(0) && edges.Released(1) && !edges.Held(1));
     std::cout << "PASS: short pulse, held/repeat, per-frame reset, focus resync, invalid button\n";
 
     farm::FarmGrid grid;

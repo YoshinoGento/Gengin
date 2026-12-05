@@ -59,7 +59,7 @@ void SpriteText::SetText(const std::string& text) {
     RebuildGlyphs();
 }
 
-void SpriteText::SetPosition(const Vector2& position) {
+void SpriteText::SetPosition(Vector2 position) {
     position_ = position;
     ApplyLayout();
 }

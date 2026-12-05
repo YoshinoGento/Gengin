@@ -28,7 +28,7 @@ inline Label ComparisonStatusLabel(FarmComparisonStatus status) noexcept {
 
 // Read-only presentation: tile IDs are validated by the controller before jump requests.
 inline void BuildObservationView(View& view, const FarmComparisonView& data,
-    const std::array<bool, 2>& canJump, int picking, int selected, bool paused, float speed, bool unlocked) {
+    std::array<bool, 2> canJump, int picking, int selected, bool paused, float speed, bool unlocked) {
     view.observation = true;
     constexpr float titleY = 416, metricY = 458, pickY = 502;
     constexpr float summaryY = 550, transportY = 596, footerY = 644;

@@ -58,7 +58,7 @@ private:
     void InitializePingPongTextures();
     void InitializeChainPasses();
     void InitializeDummyTextures();
-    void CreateDummyTexture(const char* debugName, const std::array<uint8_t, 4>& color, DummyTexture& dummyTexture);
+    void CreateDummyTexture(const char* debugName, std::array<uint8_t, 4> color, DummyTexture& dummyTexture);
     DirectXCommon::FullscreenPostEffectType NormalizePostEffectType(
         DirectXCommon::FullscreenPostEffectType postEffectType) const;
     PostEffectPassDesc CreatePassDesc(

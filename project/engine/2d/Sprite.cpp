@@ -126,7 +126,7 @@ void Sprite::SetTexture(uint32_t textureHandle) {
     AdjustTextureRect();
 }
 
-void Sprite::SetTextureRect(const Vector2& leftTop, const Vector2& size, float frameBorder) {
+void Sprite::SetTextureRect(Vector2 leftTop, Vector2 size, float frameBorder) {
     frameBorder_ = frameBorder;
     textureLeftTop_ = leftTop;
     textureSize_ = size;

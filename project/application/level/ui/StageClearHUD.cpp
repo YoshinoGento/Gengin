@@ -20,7 +20,7 @@ constexpr Vector4 kTitleColor{ 1.0f, 0.86f, 0.18f, 1.0f };
 constexpr Vector4 kRetryColor{ 1.0f, 1.0f, 1.0f, 1.0f };
 constexpr Vector4 kShadowColor{ 0.0f, 0.0f, 0.0f, 0.85f };
 
-Vector2 WithShadowOffset(const Vector2& position)
+Vector2 WithShadowOffset(Vector2 position)
 {
 	return { position.x + kShadowOffset.x, position.y + kShadowOffset.y };
 }
@@ -28,7 +28,7 @@ Vector2 WithShadowOffset(const Vector2& position)
 void ConfigureText(
 	SpriteText& text,
 	const std::string& value,
-	const Vector2& position,
+	Vector2 position,
 	float scale,
 	float spacing,
 	const Vector4& color)
