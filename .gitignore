@@ -322,3 +322,46 @@ DirectXGame/imgui.ini
 **/DirectXTex/Shaders/Compiled/
 
 logs/
+
+# Local school reports, assembled distribution copies and presentation exports.
+# Keep hand-managed slides and reports separate from generated build output.
+/local_materials/
+/.codex/
+/employment_submission_ready*/
+/employment_submission_work/
+/submission_final/
+/LE3C_*_週間報告*.txt
+/submission/*
+# Keep the build/QA tools and their inputs, not the historical game copies.
+!/submission/monthly_202608/
+!/submission/monthly_202610/
+!/submission/kurihaku_20260928/
+!/submission/title_contest_20261006/
+!/submission/transition_contest_20261013/
+!/submission/start_contest_20261020/
+!/submission/gameover_contest_20261027/
+!/submission/gameover_demo_20261028/
+/submission/*/*
+!/submission/*/*.py
+!/submission/*/*.ps1
+!/submission/*/*.cmd
+!/submission/*/*.cpp
+!/submission/*/*.json
+!/submission/*/*.md
+!/submission/*/*.txt
+/submission/monthly_202608/*
+!/submission/monthly_202608/*.py
+
+# Local build output and runtime state. Wavefront .obj files are game assets.
+/JsonFileSmokeTest.obj
+/project/*.log
+/project/imgui.ini
+
+# On Windows the Debug/ rule also matched these two source directories.
+!/project/application/farm/debug/
+!/project/engine/debug/
+# Old local copies not listed in the current Visual Studio project.
+/project/engine/debug/AnimationDebugWindow.cpp
+/project/engine/debug/AnimationDebugWindow.h
+/project/engine/debug/SkinningDebugWindow.cpp
+/project/engine/debug/SkinningDebugWindow.h

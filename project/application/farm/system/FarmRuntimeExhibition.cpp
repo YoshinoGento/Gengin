@@ -6,7 +6,7 @@
 #include "base/FrameClock.h"
 #include "io/Input.h"
 
-void FarmRuntimeController::ExecuteExhibition(const FarmRuntimeContext& s, farmui::Request request) {
+void FarmRuntimeController::ExecuteExhibition(const FarmRuntimeContext& s, const farmui::Request& request) {
     using farmui::Action;
     switch (request.action) {
     case Action::ExhibitionSelect:

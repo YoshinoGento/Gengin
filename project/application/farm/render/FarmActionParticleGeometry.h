@@ -63,7 +63,7 @@ inline std::size_t BuildSeep(std::span<Vertex> out, const FieldParticle& p) noex
     }
     return n;
 }
-inline std::size_t Build(std::span<Vertex> out, std::span<const FieldParticle> particles, Vector3 right, Vector3 up) noexcept {
+inline std::size_t Build(std::span<Vertex> out, std::span<const FieldParticle> particles, const Vector3& right, const Vector3& up) noexcept {
     std::size_t n=0;
     for (const auto& p : particles) {
         if (out.size()-n < kPerGrain) break;
@@ -76,7 +76,7 @@ inline std::size_t Build(std::span<Vertex> out, std::span<const FieldParticle> p
         const float r=p.radius*(p.kind==FieldGrain::PourDrop && p.bounced?.70f:1.f);
         const auto& c=p.position;
         const auto at=[&](float x,float y,float z){ return Vector3{c.x+x,c.y+y,c.z+z}; };
-        const auto tri=[&](Vector3 a,Vector3 b,Vector3 d,Vector4 color){
+        const auto tri=[&](const Vector3& a,const Vector3& b,const Vector3& d,const Vector4& color){
             out[n++]={a,color}; out[n++]={b,color}; out[n++]={d,color};
         };
         if(p.kind==FieldGrain::Foam) {
@@ -111,7 +111,7 @@ inline std::size_t Build(std::span<Vertex> out, std::span<const FieldParticle> p
             const float width=r*(.55f+1.6f*t),height=width*(.54f-.18f*t);
             const float dir=p.velocity.x*right.x+p.velocity.z*right.z<0.f?-1.f:1.f;
             const float opacity=(1.f-t)*(1.f-t);
-            const auto lobe=[&](Vector3 center,float scale) {
+            const auto lobe=[&](const Vector3& center,float scale) {
                 const auto edge=[&](int j){
                     const float a=p.angle+6.2831853f*j/6.f;
                     return center+right*(std::cos(a)*width*scale)+up*(std::sin(a)*height*scale);

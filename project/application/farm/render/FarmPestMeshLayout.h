@@ -11,7 +11,7 @@ struct FarmPestMeshParts {
     std::array<FarmMeshPart, kCapacity> parts{};
     std::size_t count = 0;
 
-    void Add(Vector3 position, Vector3 scale, Vector4 color,
+    void Add(const Vector3& position, const Vector3& scale, const Vector4& color,
         FarmMeshSurface surface = FarmMeshSurface::PestCue) noexcept {
         if (count >= parts.size() || !std::isfinite(position.x) || !std::isfinite(position.y) ||
             !std::isfinite(position.z) || !std::isfinite(scale.x) || !std::isfinite(scale.y) ||
@@ -74,7 +74,7 @@ inline void AppendFarmProtectionMeshes(FarmPestMeshParts& output, const FarmGrid
     }
 }
 
-inline void AppendFarmCureMeshes(FarmPestMeshParts& output, Vector3 top, float unit, float progress) noexcept {
+inline void AppendFarmCureMeshes(FarmPestMeshParts& output, const Vector3& top, float unit, float progress) noexcept {
     if (!std::isfinite(progress) || progress < 0 || progress >= 1) return;
     constexpr float kTau = 6.28318531f;
     const float size = unit*.055f*(1-progress);

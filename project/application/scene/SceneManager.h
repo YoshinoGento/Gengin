@@ -16,24 +16,20 @@ enum class ScreenTransitionResult { Started, Unavailable, Busy };
  */
 class SceneManager {
 private:
-	static SceneManager* instance;
-
 	std::unique_ptr<BaseScene> scene_;
 	std::unique_ptr<BaseScene> nextScene_;
 	// Borrowed from Game; must outlive scene creation requests.
-	AbstractSceneFactory* sceneFactory_ = nullptr;
+	AbstractSceneFactory& sceneFactory_;
 	scene::SceneTransitionSystem transition_;
 	scene::RippleTransitionRenderer transitionRenderer_;
 	scene::TransitionAudioSystem transitionAudio_;
     scene::SceneLoadSystem loading_;
 
-	SceneManager() = default;
-	~SceneManager();
 	bool TryCreateNextScene(const std::string& sceneName);
 
 public:
-	static SceneManager* GetInstance();
-	static void DeleteInstance();
+	explicit SceneManager(AbstractSceneFactory& factory) : sceneFactory_(factory) {}
+	~SceneManager();
 
 	void Update();
 	void BeginFrame();
@@ -53,7 +49,4 @@ public:
 
 	void ChangeScene(const std::string& sceneName);
 
-	void SetSceneFactory(AbstractSceneFactory* factory) {
-		sceneFactory_ = factory;
-	}
 };

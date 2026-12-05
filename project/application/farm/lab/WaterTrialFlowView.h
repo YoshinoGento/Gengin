@@ -26,13 +26,13 @@ class FlowView final {
     float impactAge_=1, impactRate_=0;
     std::array<rain::Vertex,420> vertices_{};
     size_t n_=0;
-    void Tri(Vector3 a,Vector3 b,Vector3 c,Vector4 color) {
+    void Tri(const Vector3& a,const Vector3& b,const Vector3& c,const Vector4& color) {
         vertices_[n_++]={a,color}; vertices_[n_++]={b,color}; vertices_[n_++]={c,color};
     }
-    void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector4 color) {
+    void Quad(const Vector3& a,const Vector3& b,const Vector3& c,const Vector3& d,const Vector4& color) {
         Tri(a,b,c,color); Tri(c,b,d,color);
     }
-    void DropFacet(Vector3 a,Vector3 b,Vector3 c) {
+    void DropFacet(const Vector3& a,const Vector3& b,const Vector3& c) {
         const Vector3 u{c.x-a.x,c.y-a.y,c.z-a.z}, v{b.x-a.x,b.y-a.y,b.z-a.z};
         const Vector3 normal{u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x};
         const float length=std::sqrt(normal.x*normal.x+normal.y*normal.y+normal.z*normal.z);

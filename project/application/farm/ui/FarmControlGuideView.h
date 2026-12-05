@@ -7,8 +7,8 @@ namespace GuideLayout {
 inline constexpr Rect fieldDetail{24,254,188,44}, fieldHelp{24,306,188,44};
 inline constexpr Rect board{96,92,1088,516};
 inline constexpr Rect tab(int index) noexcept { return {132,188.f+62*index,216,50}; }
-inline constexpr Rect keycap(Rect sign) noexcept { return {sign.x+sign.width-50,sign.y+8,41,sign.height-16}; }
-inline constexpr Rect signText(Rect sign, bool field) noexcept {
+inline constexpr Rect keycap(const Rect& sign) noexcept { return {sign.x+sign.width-50,sign.y+8,41,sign.height-16}; }
+inline constexpr Rect signText(const Rect& sign, bool field) noexcept {
     return {sign.x+7,sign.y,field ? keycap(sign).x-sign.x-11 : sign.width-14,sign.height};
 }
 inline constexpr float firstRowY=188, rowStep=64;

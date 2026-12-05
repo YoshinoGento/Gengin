@@ -115,7 +115,7 @@ bool TitleReflectionRenderer::Begin() {
     srv_->PreDraw(); sky_.Draw();
     return true;
 }
-void TitleReflectionRenderer::Draw(Model* model, const Matrix4x4& world, Texture2DHandle texture, Vector4 color, bool lit) {
+void TitleReflectionRenderer::Draw(Model* model, const Matrix4x4& world, Texture2DHandle texture, const Vector4& color, bool lit) {
     if (!active_ || !model || model->HasSkinCluster() || !texture.IsValid()) return;
     std::array<float,kRootConstants> values{};
     std::memcpy(values.data(),&world,sizeof(world));

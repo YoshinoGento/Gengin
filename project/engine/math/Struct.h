@@ -9,14 +9,14 @@ struct Vector2 {
     float y;
 
     // --- 算術演算子 (加減乗除) ---
-    Vector2 operator+(const Vector2& obj) const { return { x + obj.x, y + obj.y }; }
-    Vector2 operator-(const Vector2& obj) const { return { x - obj.x, y - obj.y }; }
+    Vector2 operator+(Vector2 obj) const { return { x + obj.x, y + obj.y }; }
+    Vector2 operator-(Vector2 obj) const { return { x - obj.x, y - obj.y }; }
     Vector2 operator*(float scalar) const { return { x * scalar, y * scalar }; }
     Vector2 operator/(float scalar) const { return { x / scalar, y / scalar }; }
 
     // --- 代入演算子 ---
-    Vector2& operator+=(const Vector2& obj) { x += obj.x; y += obj.y; return *this; }
-    Vector2& operator-=(const Vector2& obj) { x -= obj.x; y -= obj.y; return *this; }
+    Vector2& operator+=(Vector2 obj) { x += obj.x; y += obj.y; return *this; }
+    Vector2& operator-=(Vector2 obj) { x -= obj.x; y -= obj.y; return *this; }
     Vector2& operator*=(float scalar) { x *= scalar; y *= scalar; return *this; }
     Vector2& operator/=(float scalar) { x /= scalar; y /= scalar; return *this; }
 };

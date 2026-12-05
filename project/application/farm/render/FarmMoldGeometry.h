@@ -20,7 +20,7 @@ inline constexpr std::array<Vector2,8> kShieldEdge{{{0,1},{.84f,.70f},{.76f,-.24
                                                     {0,-1},{-.46f,-.69f},{-.76f,-.24f},{-.84f,.70f}}};
 inline constexpr std::size_t kShieldVertices=2*kShieldEdge.size()*3+6;
 static_assert(kShieldVertices<=kMat.size()*kFanVertices);
-inline void Shield(std::span<Vertex> out, const FarmMoldFrame::Bed& b, Vector3 right, Vector3 up) noexcept {
+inline void Shield(std::span<Vertex> out, const FarmMoldFrame::Bed& b, const Vector3& right, const Vector3& up) noexcept {
     // A camera-facing sign to the right of the plant, away from the moisture dial.
     const auto point=[&](float x,float y) {
         const float dx=(.52f+.25f*x)*b.unit, dy=.25f*y*b.unit;
@@ -28,7 +28,7 @@ inline void Shield(std::span<Vertex> out, const FarmMoldFrame::Bed& b, Vector3 r
             b.root.z+right.z*dx+up.z*dy};
     };
     std::size_t n=0;
-    const auto face=[&](float factor,Vector4 ink) {
+    const auto face=[&](float factor,const Vector4& ink) {
         for (std::size_t i=0;i<kShieldEdge.size();++i) {
             const auto a=kShieldEdge[i], c=kShieldEdge[(i+1)%kShieldEdge.size()];
             out[n++]={point(0,0),ink}; out[n++]={point(a.x*factor,a.y*factor),ink};
@@ -42,7 +42,7 @@ inline void Shield(std::span<Vertex> out, const FarmMoldFrame::Bed& b, Vector3 r
 }
 
 // Feather to transparent at the edges using vertex alpha; no texture or billboard descriptor.
-inline void Fan(std::span<Vertex> out, std::size_t& n, Vector3 center, Vector3 u, Vector3 v, float opacity) noexcept {
+inline void Fan(std::span<Vertex> out, std::size_t& n, const Vector3& center, const Vector3& u, const Vector3& v, float opacity) noexcept {
     const Vector4 ivory{.94f,.93f,.85f,opacity};
     const auto edge = [&](const Vector3& r) -> Vertex {
         return {{center.x+u.x*r.x+v.x*r.y,center.y+u.y*r.x+v.y*r.y,center.z+u.z*r.x+v.z*r.y},
@@ -53,7 +53,7 @@ inline void Fan(std::span<Vertex> out, std::size_t& n, Vector3 center, Vector3 u
     }
 }
 
-inline std::size_t Build(std::span<Vertex> out, const FarmMoldFrame& frame, Vector3 right, Vector3 up) noexcept {
+inline std::size_t Build(std::span<Vertex> out, const FarmMoldFrame& frame, const Vector3& right, const Vector3& up) noexcept {
     if (frame.count > frame.beds.size() || !rain::Finite(right) || !rain::Finite(up)) return 0;
     std::size_t n = 0;
     for (std::size_t i=0; i<frame.count; ++i) {

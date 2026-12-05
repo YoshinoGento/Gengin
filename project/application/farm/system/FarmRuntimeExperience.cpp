@@ -11,7 +11,7 @@ void FarmRuntimeController::BuildExperienceMenu() {
     if (focusedItem_ >= 0 && focusedItem_ < static_cast<int>(view_.count)) view_.items[focusedItem_].focused = true;
 }
 
-bool FarmRuntimeController::HandleExperienceRequest(const FarmRuntimeContext& s, farmui::Request request) {
+bool FarmRuntimeController::HandleExperienceRequest(const FarmRuntimeContext& s, const farmui::Request& request) {
     using farmui::Action;
     using farmui::Label;
     using Topic = FarmExperienceSystem::Topic;

@@ -7,15 +7,15 @@ struct Vertex { Vector3 position{}; Vector4 color{}; };
 static_assert(sizeof(Vertex)==28);
 inline constexpr std::size_t kVerticesPerPiece=12;
 inline constexpr std::size_t kVertexCount=kParticleCount*kVerticesPerPiece;
-inline Vector3 Rotate(Vector3 p, Vector3 r) noexcept {
+inline Vector3 Rotate(const Vector3& p, const Vector3& r) noexcept {
     const float cx=std::cos(r.x),sx=std::sin(r.x),cy=std::cos(r.y),sy=std::sin(r.y),cz=std::cos(r.z),sz=std::sin(r.z);
     const Vector3 x{p.x,cx*p.y-sx*p.z,sx*p.y+cx*p.z};
     const Vector3 y{cy*x.x+sy*x.z,x.y,-sy*x.x+cy*x.z};
     return {cz*y.x-sz*y.y,sz*y.x+cz*y.y,y.z};
 }
-inline bool Finite(Vector3 v) noexcept { return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z); }
+inline bool Finite(const Vector3& v) noexcept { return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z); }
 // Fixed scratch storage and vertex capacity. Sort by view depth, not camera-facing orientation.
-inline std::size_t Build(std::span<Vertex> output, bool active, float seconds, Vector3 camera, Vector3 forward) noexcept {
+inline std::size_t Build(std::span<Vertex> output, bool active, float seconds, const Vector3& camera, const Vector3& forward) noexcept {
     if(!active || output.size()<kVertexCount || !Finite(camera) || !Finite(forward) ||
         !std::isfinite(seconds) || seconds<0 || seconds>=kEndSeconds) return 0;
     struct Ordered { Piece piece; float depth; };

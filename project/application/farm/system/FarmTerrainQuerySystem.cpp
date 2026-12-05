@@ -5,7 +5,7 @@
 
 farm::FarmGroundSample farm::FarmTerrainQuerySystem::SampleGround(
 	const FarmGrid& grid, const FarmVisualSystem& visual,
-	const Vector3& footCenter, const Vector2& halfFootprint) noexcept {
+	const Vector3& footCenter, Vector2 halfFootprint) noexcept {
 	FarmGroundSample result;
 	if (!std::isfinite(footCenter.x) || !std::isfinite(footCenter.y) || !std::isfinite(footCenter.z) ||
 		!std::isfinite(halfFootprint.x) || !std::isfinite(halfFootprint.y) ||

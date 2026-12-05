@@ -171,12 +171,12 @@ private:
 	Vector3 EvaluateLevelRoutePoint(float normalizedTime) const;
 	void SetGPUParticleDebugMode(GPUParticleDebugMode mode);
 	void HandleFieldMouseSelection();
-	bool ConvertMouseToVirtualScreen(const Vector2& mouseScreenPos, Vector2& outVirtualPos) const override;
+	bool ConvertMouseToVirtualScreen(Vector2 mouseScreenPos, Vector2& outVirtualPos) const override;
 	struct Ray {
 		Vector3 origin = { 0.0f, 0.0f, 0.0f };
 		Vector3 direction = { 0.0f, 0.0f, 1.0f };
 	};
-	bool CreateRayFromVirtualScreen(const Vector2& virtualScreenPos, Ray& outRay) const;
+	bool CreateRayFromVirtualScreen(Vector2 virtualScreenPos, Ray& outRay) const;
 	bool IntersectRayPlaneY(const Ray& ray, float planeY, Vector3& outHitPosition) const;
 	void EmitAgricultureParticle(AgricultureParticleType type);
 	uint32_t CalculateInteractionParticleCount() const;
@@ -198,8 +198,8 @@ private:
     bool Execute(const editor::ObjectInspectorEditorCommand& command) override;
     bool Execute(const editor::ParticleEditorCommand& command) override;
     bool Execute(const editor::SimulationEditorCommand& command) override;
-    void SetViewportState(const Vector2& imageTopLeft, const Vector2& imageSize,
-        const Vector2& mousePosition, bool hovered, bool focused) noexcept override;
+    void SetViewportState(Vector2 imageTopLeft, Vector2 imageSize,
+        Vector2 mousePosition, bool hovered, bool focused) noexcept override;
     Object3d* GetAnimationObjectForDebug() const noexcept override;
     bool SelectCommandTarget(const editor::GamePlayEditorCommand& command);
     BaseScene& owner_;

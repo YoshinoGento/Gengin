@@ -61,7 +61,7 @@ inline Vector3 CropBrushTilt(FarmMeshShape shape, Vector2 lean) noexcept {
     const float response = pumpkin ? .14f : tomato ? .48f : 1.f;
     return {lean.y*response, 0, -lean.x*response};
 }
-inline FarmWindPose CropWindPose(const FarmMeshPart& part, const vegetation::WindFrame& wind,Vector3 touch={}) noexcept {
+inline FarmWindPose CropWindPose(const FarmMeshPart& part, const vegetation::WindFrame& wind,const Vector3& touch={}) noexcept {
     Vector3 pivot = part.position;
     pivot.y -= part.heightAboveWindPivot;
 	FarmWindPose pose{part.position, wind.Tilt(pivot, CropWindResponse(part.shape))};
@@ -82,7 +82,7 @@ struct FarmTileMeshParts {
 	std::size_t count = 0;
 };
 
-inline void RevealFarmWater(FarmTileMeshParts& mesh,Vector3 center,Vector3 upstream,Vector3 downstream,float cellHalf,float fraction) noexcept {
+inline void RevealFarmWater(FarmTileMeshParts& mesh,const Vector3& center,const Vector3& upstream,const Vector3& downstream,float cellHalf,float fraction) noexcept {
     if(fraction>=1.f) return;
     const auto axis=[](float v){return v>0.f?1.f:v<0.f?-1.f:0.f;};
     const Vector2 in{axis(center.x-upstream.x),axis(center.z-upstream.z)};
@@ -130,7 +130,7 @@ inline FarmRepellentMeshParts BuildFarmRepellentMeshParts(
 	if (!tile || !tile->repellentPlant || !visual.valid || !FarmGrid::IsValidTile(*tile)) return result;
 	// Voxel shrub anchored on the shared flat plateau; dimensions follow tile scale.
 	const float unit = visual.halfExtent;
-	const auto add = [&](Vector3 offset, Vector3 halfSize, Vector4 color) {
+	const auto add = [&](const Vector3& offset, const Vector3& halfSize, const Vector4& color) {
 		result.parts[result.count++] = {{visual.center.x + offset.x * unit,
 			visual.center.y + offset.y * unit, visual.center.z + offset.z * unit},
 			{halfSize.x * unit, halfSize.y * unit, halfSize.z * unit}, color, false, {},
@@ -290,7 +290,7 @@ inline FarmTileMeshParts BuildFarmTileMeshParts(
 	const float cellHalf = (layout.tileSize + layout.tileGap) * 0.5f;
 	const float groundBottom = layout.center.y - kEarthDepth;
 	const float half = visual.halfExtent;
-	const auto add = [&](Vector3 position, Vector3 scale, Vector4 color, bool water = false, Vector2 slope = {}, FarmMeshShape shape = FarmMeshShape::Box, FarmMeshSurface surface = FarmMeshSurface::None, float rotation = 0.f) {
+	const auto add = [&](const Vector3& position, const Vector3& scale, const Vector4& color, bool water = false, Vector2 slope = {}, FarmMeshShape shape = FarmMeshShape::Box, FarmMeshSurface surface = FarmMeshSurface::None, float rotation = 0.f) {
 		if (result.count >= result.parts.size() || !std::isfinite(position.x) ||
 			!std::isfinite(position.y) || !std::isfinite(position.z) || !std::isfinite(scale.x) ||
 			!std::isfinite(scale.y) || !std::isfinite(scale.z) || !std::isfinite(slope.x) || !std::isfinite(slope.y) ||

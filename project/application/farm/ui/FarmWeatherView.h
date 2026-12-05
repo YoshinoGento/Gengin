@@ -4,7 +4,7 @@
 #include "farm/system/FarmGrowthSystem.h"
 
 namespace farmui {
-inline void BuildWeatherView(View& view, FarmWeatherSystem::View weather,
+inline void BuildWeatherView(View& view, const FarmWeatherSystem::View& weather,
     FarmRainIntakeAdvice advice = FarmRainIntakeAdvice::None) {
     using P = FarmWeatherSystem::Phase;
     // The harvest receipt owns this HUD slot until its feedback expires.

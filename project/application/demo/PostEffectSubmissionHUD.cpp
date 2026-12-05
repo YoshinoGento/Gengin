@@ -22,13 +22,13 @@ constexpr Vector4 kShortcutColor{ 0.72f, 0.92f, 1.0f, 1.0f };
 constexpr Vector4 kShadowColor{ 0.0f, 0.0f, 0.0f, 0.85f };
 constexpr Vector4 kPanelColor{ 0.01f, 0.02f, 0.03f, 0.72f };
 
-Vector2 WithShadow(const Vector2& position) {
+Vector2 WithShadow(Vector2 position) {
 	return { position.x + kShadowOffset.x, position.y + kShadowOffset.y };
 }
 
 void ConfigureText(
 	SpriteText& text,
-	const Vector2& position,
+	Vector2 position,
 	float scale,
 	float spacing,
 	const Vector4& color) {

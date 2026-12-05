@@ -158,15 +158,15 @@ public:
     [[nodiscard]] bool Active() const noexcept { return active_; }
 private:
     float Duration() const noexcept { return arrival_ ? farm::arrival::kDuration : routeCount_ ? kDuration : kOverviewOnlySeconds; }
-    static bool Finite(farm::OverviewPose pose) noexcept {
-        const auto finite = [](Vector3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); };
+    static bool Finite(const farm::OverviewPose& pose) noexcept {
+        const auto finite = [](const Vector3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); };
         return finite(pose.position) && finite(pose.rotation);
     }
     static float Smooth(float t) noexcept { t = std::clamp(t, 0.0f, 1.0f); return t*t*(3.0f - 2.0f*t); }
-    static farm::OverviewPose Blend(farm::OverviewPose a, farm::OverviewPose b, float t) noexcept {
+    static farm::OverviewPose Blend(const farm::OverviewPose& a, const farm::OverviewPose& b, float t) noexcept {
         if (t<=0) return a;
         if (t>=1) return b;
-        const auto lerp = [t](Vector3 x, Vector3 y) {
+        const auto lerp = [t](const Vector3& x, const Vector3& y) {
             return Vector3{x.x+(y.x-x.x)*t, x.y+(y.y-x.y)*t, x.z+(y.z-x.z)*t};
         };
         return {lerp(a.position, b.position), lerp(a.rotation, b.rotation)};

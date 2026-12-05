@@ -5,7 +5,7 @@
 namespace {
 constexpr float kSelectionDeadZone = 44.0f;
 
-bool IsFinite(const Vector2& value) noexcept
+bool IsFinite(Vector2 value) noexcept
 {
 	return std::isfinite(value.x) && std::isfinite(value.y);
 }
@@ -20,7 +20,7 @@ void FarmCropSelectionSystem::Initialize() noexcept
 	open_ = false;
 }
 
-bool FarmCropSelectionSystem::Open(const Vector2& center) noexcept
+bool FarmCropSelectionSystem::Open(Vector2 center) noexcept
 {
 	if (!IsFinite(center)) {
 		return false;
@@ -32,7 +32,7 @@ bool FarmCropSelectionSystem::Open(const Vector2& center) noexcept
 	return true;
 }
 
-void FarmCropSelectionSystem::UpdatePointer(const Vector2& pointer) noexcept
+void FarmCropSelectionSystem::UpdatePointer(Vector2 pointer) noexcept
 {
 	if (!open_ || !IsFinite(pointer)) {
 		return;

@@ -13,6 +13,11 @@
 #pragma comment(lib, "gdiplus.lib")
 
 namespace farmui {
+namespace {
+Vector4 WithOpacity(const Vector4& color, float opacity) noexcept {
+    return {color.x, color.y, color.z, color.w * opacity};
+}
+}
 bool RuntimeUI::Initialize(SpriteCommon* common) {
     return InitializeIncrementally(common).Complete();
 }
@@ -150,31 +155,29 @@ void RuntimeUI::PrepareNames(const View& view) {
     Gdiplus::GdiplusShutdown(token);
 }
 
-void RuntimeUI::Panel(Rect r, Vector4 color, fieldsign::Region uv) {
-    color.w *= opacity_;
+void RuntimeUI::Panel(const Rect& r, const Vector4& color, const fieldsign::Region& uv) {
     if (panelCount_ >= panels_.size()) return;
     auto& sprite = panels_[panelCount_++];
     sprite.SetTextureRect({uv.x,uv.y},{uv.w,uv.h},fieldsign::Border(uv));
     sprite.SetPosition({r.x, r.y}); sprite.SetSize({r.width, r.height});
-    sprite.SetColor(color); sprite.Update(); sprite.Draw();
+    sprite.SetColor(WithOpacity(color, opacity_)); sprite.Update(); sprite.Draw();
 }
-void RuntimeUI::InfoPanel(Rect r,float alpha) {
+void RuntimeUI::InfoPanel(const Rect& r,float alpha) {
     Panel(r,{1,1,1,alpha},fieldsign::Info(r.width,r.height));
 }
-void RuntimeUI::LabelQuad(Label label, Rect r, Vector4 color) {
+void RuntimeUI::LabelQuad(Label label, const Rect& r, const Vector4& color) {
     const auto index = static_cast<std::size_t>(label);
     if (index >= kLabels.size()) return;
     const auto& uv = kLabels[index];
     const float scale = (std::min)(1.0f, (std::max)(0.0f, r.width - 20.0f) / uv.width);
     AtlasQuad(uv, {r.x + 10, r.y + (r.height - uv.height * scale) * .5f, uv.width * scale, uv.height * scale}, color);
 }
-void RuntimeUI::AtlasQuad(const AtlasRect& uv, Rect r, Vector4 color) {
+void RuntimeUI::AtlasQuad(const AtlasRect& uv, const Rect& r, const Vector4& color) {
     if (labelCount_ >= labels_.size()) return;
-    color.w *= opacity_;
     auto& sprite = labels_[labelCount_++];
     sprite.SetTextureRect({uv.x, uv.y}, {uv.width, uv.height});
     sprite.SetPosition({r.x,r.y}); sprite.SetSize({r.width,r.height});
-    sprite.SetColor(color); sprite.Update(); sprite.Draw();
+    sprite.SetColor(WithOpacity(color, opacity_)); sprite.Update(); sprite.Draw();
 }
 void RuntimeUI::DrawGuideBoard() {
     constexpr auto board=GuideLayout::board;
@@ -198,8 +201,8 @@ void RuntimeUI::DrawGuideSign(const Item& item, bool field, bool hover) {
     }
     LabelQuad(item.label,GuideLayout::signText(item.rect,field),item.selected ? Vector4{1,.88f,.56f,1} : Vector4{.98f,.96f,.85f,1});
 }
-void RuntimeUI::ValueText(const std::string& value, Vector2 position, float right, Vector4 color, float scale) {
-    color.w *= opacity_;
+void RuntimeUI::ValueText(const std::string& value, Vector2 position, float right, const Vector4& color, float scale) {
+    const auto tint = WithOpacity(color, opacity_);
     // Numeric/status identifiers only; Japanese labels use whole-line atlas regions.
     for (const unsigned char c : value) {
         if (digitCount_ >= digits_.size() || position.x + 24 * scale > right) break;
@@ -207,12 +210,11 @@ void RuntimeUI::ValueText(const std::string& value, Vector2 position, float righ
         auto& sprite = digits_[digitCount_++];
         sprite.SetTextureRect({static_cast<float>((glyph % 40) * 32), kAsciiY + (glyph / 40) * 40.0f}, {24, 36});
         sprite.SetSize({24 * scale, 36 * scale}); sprite.SetPosition(position);
-        sprite.SetColor(color); sprite.Update(); sprite.Draw();
+        sprite.SetColor(tint); sprite.Update(); sprite.Draw();
         position.x += 14 * scale;
     }
 }
-void RuntimeUI::IconQuad(HUDIcon icon, Rect rect, Vector4 color) {
-    color.w *= opacity_;
+void RuntimeUI::IconQuad(HUDIcon icon, const Rect& rect, const Vector4& color) {
     if (!IsValidIcon(icon) || iconCount_ >= icons_.size()) return;
     auto& sprite = icons_[iconCount_++];
     // The shop uses a larger bake of the same bottle, packed beside its HUD thumbnail.
@@ -220,7 +222,7 @@ void RuntimeUI::IconQuad(HUDIcon icon, Rect rect, Vector4 color) {
         sprite.SetTextureRect({kHUDIconSize,4*kHUDIconSize},{3*kHUDIconSize,3*kHUDIconSize});
     else sprite.SetTextureRect(IconUV(icon), {kHUDIconSize, kHUDIconSize});
     sprite.SetPosition({rect.x, rect.y}); sprite.SetSize({rect.width, rect.height});
-    sprite.SetColor(color); sprite.Update(); sprite.Draw();
+    sprite.SetColor(WithOpacity(color, opacity_)); sprite.Update(); sprite.Draw();
 }
 void RuntimeUI::DrawRadar(const QualityRadar& radar) {
     if (radar.opacity <= 0) return;
@@ -230,7 +232,7 @@ void RuntimeUI::DrawRadar(const QualityRadar& radar) {
         return Vector2{QualityRadar::center.x + radar.offset.x + (point.x - QualityRadar::center.x)*radar.scale,
             QualityRadar::center.y + radar.offset.y + (point.y - QualityRadar::center.y)*radar.scale};
     };
-    const auto line = [&](Vector2 a, Vector2 b, float thickness, Vector4 color) {
+    const auto line = [&](Vector2 a, Vector2 b, float thickness, const Vector4& color) {
         a = transform(a); b = transform(b);
         const float dx = b.x-a.x, dy = b.y-a.y;
         const float length = std::hypot(dx,dy);
@@ -238,8 +240,7 @@ void RuntimeUI::DrawRadar(const QualityRadar& radar) {
         auto& sprite = radarLines_[radarLineCount_++];
         sprite.SetAnchorPoint({0,0.5f}); sprite.SetPosition(a);
         sprite.SetRotation(std::atan2(dy,dx)); sprite.SetSize({length,thickness});
-        color.w *= opacity_;
-        sprite.SetColor(color); sprite.Update(); sprite.Draw();
+        sprite.SetColor(WithOpacity(color, opacity_)); sprite.Update(); sprite.Draw();
     };
     const Vector4 grid{0.35f,0.43f,0.46f,1}, gold = radar.color;
     for (int ring=1; ring<=4; ++ring) for (std::size_t i=0; i<4; ++i)
@@ -281,7 +282,7 @@ void RuntimeUI::DrawFieldWheelHint(const View& view, Vector2 pointer) {
     if (!item) box = PlaceFieldWheelHint(view, pointer, iconSize + groupWidth);
     if (!box.width) return;
     InfoPanel(box,.96f);
-    const auto row = [&](float y, HUDIcon icon, Label label, float width, Vector4 color) {
+    const auto row = [&](float y, HUDIcon icon, Label label, float width, const Vector4& color) {
         IconQuad(icon, {box.x+4, y+3, iconSize, iconSize}, {1,1,1,1});
         LabelQuad(label, {box.x+iconSize, y, width, kWheelHintRowHeight}, color);
     };
@@ -552,7 +553,7 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
                 (item.request.action == Action::Tool || item.request.action == Action::Crop);
             const bool framedGuide=item.lessonOutline && (view.hoePracticeField || item.icon==HUDIcon::Shop || item.icon==HUDIcon::Hoe);
             if (framedGuide) {
-                const auto border=[&](float pad,Vector4 color) {
+                const auto border=[&](float pad,const Vector4& color) {
                     Panel({item.rect.x-pad,item.rect.y-pad,item.rect.width+2*pad,item.rect.height+2*pad},color);
                 };
                 border(6.f,{.08f,.13f,.09f,1});

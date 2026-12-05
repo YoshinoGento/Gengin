@@ -17,7 +17,7 @@ farm::FieldStep farm::ReadFieldStep(const Input& input, bool includeDPad) {
 
 FarmLockedInputResult FarmInputSystem::PollLockedInput(
 	const Input& input,
-	const FarmInputContext& context) const
+	FarmInputContext context) const
 {
 	FarmLockedInputResult result{};
 	if (!context.keyboardEnabled) {
@@ -52,7 +52,7 @@ FarmLockedInputResult FarmInputSystem::PollLockedInput(
 	return result;
 }
 
-bool FarmInputSystem::SelectToolFromKeys(const Input& input, const FarmInputContext& context, FarmToolSystem& tools) {
+bool FarmInputSystem::SelectToolFromKeys(const Input& input, FarmInputContext context, FarmToolSystem& tools) {
 	if (!context.keyboardEnabled) return false;
 	if (context.directToolSelectionEnabled) {
 		if (input.TriggerKey(InputKey::Num1)) { tools.SetTool(FarmTool::Hoe); return true; }
@@ -68,7 +68,7 @@ bool FarmInputSystem::SelectToolFromKeys(const Input& input, const FarmInputCont
 
 FarmInputResult FarmInputSystem::Update(
 	const Input& input,
-	const FarmInputContext& context,
+	FarmInputContext context,
 	farm::FarmGrid& grid,
 	FarmToolSystem& toolSystem,
 	farm::CropType selectedCrop,

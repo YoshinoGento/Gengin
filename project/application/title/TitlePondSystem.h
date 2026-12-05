@@ -31,7 +31,7 @@ class TitlePondSystem final {
 public:
     bool Initialize(const std::string& path = "Resources/title/pond_layout.json");
     void Update(float delta, const Frame& frame) noexcept;
-    bool RequestStart(std::optional<Vector2> pointer = {}) noexcept;
+    bool RequestStart(const std::optional<Vector2>& pointer = {}) noexcept;
     [[nodiscard]] const PondFrame& GetFrame() const noexcept { return frame_; }
     [[nodiscard]] const scene::PondRipplePath& GetStartPath() const noexcept { return path_; }
     [[nodiscard]] const PondLayout& GetLayout() const noexcept { return layout_; }

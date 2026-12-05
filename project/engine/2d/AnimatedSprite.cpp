@@ -5,7 +5,7 @@
 bool AnimatedSprite::Initialize(
     SpriteCommon* spriteCommon,
     const std::string& texturePath,
-    const Vector2& frameSize,
+    Vector2 frameSize,
     int columns,
     int frameCount,
     float frameDuration,
@@ -77,7 +77,7 @@ void AnimatedSprite::Reset() {
     ApplyCurrentFrameRect();
 }
 
-void AnimatedSprite::SetPosition(const Vector2& position) {
+void AnimatedSprite::SetPosition(Vector2 position) {
     if (sprite_ == nullptr) {
         return;
     }
@@ -85,7 +85,7 @@ void AnimatedSprite::SetPosition(const Vector2& position) {
     sprite_->SetPosition(position);
 }
 
-void AnimatedSprite::SetSize(const Vector2& size) {
+void AnimatedSprite::SetSize(Vector2 size) {
     if (sprite_ == nullptr) {
         return;
     }

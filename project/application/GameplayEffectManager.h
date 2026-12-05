@@ -50,8 +50,8 @@ public:
     void SetHarvestPopupDrawListEnabled(bool enabled) { drawHarvestPopupTextInDrawList_ = enabled; }
     void Update(float deltaTime);
     void DrawGameplayEffects(
-        const Vector2& viewportTopLeft,
-        const Vector2& viewportSize,
+        Vector2 viewportTopLeft,
+        Vector2 viewportSize,
         const Matrix4x4* viewProjection = nullptr) const;
     bool DrawGameplayEffectImGui();
 
@@ -70,7 +70,7 @@ public:
     float GetHarvestTimer() const { return harvestTimer_; }
     float GetHarvestDuration() const { return harvestDuration_; }
     float GetHarvestPower() const;
-    HarvestPopupSpriteState GetHarvestPopupSpriteState(const Vector2& textureSize) const;
+    HarvestPopupSpriteState GetHarvestPopupSpriteState(Vector2 textureSize) const;
     int32_t GetDebugHarvestPrice() const { return debugHarvestPrice_; }
     Vector3 GetDebugHarvestPosition() const { return debugHarvestPosition_; }
     Vector3 GetDebugDigitalImpactPosition() const { return debugDigitalPosition_; }

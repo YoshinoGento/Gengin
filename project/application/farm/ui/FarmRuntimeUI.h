@@ -186,10 +186,10 @@ struct View {
     inline static constexpr Rect kTerrainBottom{16, 520, 1248, 184};
     inline static constexpr auto kFarmHudPanels = HUDLayout::panels;
     std::array<std::string, 2> recordNames{};
-    void Add(Label label, Rect rect, Request request = {}, bool enabled = true, bool selected = false) {
+    void Add(Label label, const Rect& rect, const Request& request = {}, bool enabled = true, bool selected = false) {
         if (count < items.size()) items[count++] = {label, rect, request, enabled, selected, {}};
     }
-    void IconButton(Label label, HUDIcon icon, Rect rect, Request request,
+    void IconButton(Label label, HUDIcon icon, const Rect& rect, const Request& request,
         bool enabled = true, bool selected = false, std::string badge = {}) {
         if (count >= items.size()) return;
         Add(label, rect, request, enabled, selected);
@@ -199,7 +199,7 @@ struct View {
     void Value(Label label, float y, std::string value) {
         if (count < items.size()) items[count++] = {label, {176, y, 900, 38}, {}, true, false, std::move(value)};
     }
-    void Metric(Label label, Rect rect, float offset, std::string value, Request request = {}) {
+    void Metric(Label label, const Rect& rect, float offset, std::string value, const Request& request = {}) {
         if (count >= items.size()) return;
         items[count++] = {label, rect, request, true, false, std::move(value), false, offset};
     }
@@ -222,7 +222,7 @@ struct View {
         return false;
     }
     [[nodiscard]] bool Covers(Vector2 point) const noexcept {
-        return AnyHUDRegion([point](Rect r) { return r.Contains(point); });
+        return AnyHUDRegion([point](const Rect& r) { return r.Contains(point); });
     }
     bool ShowsWaterRouteHint() const noexcept {
         for (std::size_t i=0; i<count && i<items.size(); ++i)
@@ -273,15 +273,15 @@ public:
     bool HasWaterDemo() const noexcept { return demoReady_; }
     void Draw(const View& view, Vector2 pointer);
 private:
-    void Panel(Rect rect, Vector4 color, fieldsign::Region surface = fieldsign::kFill);
-    void InfoPanel(Rect rect, float alpha=1.f);
-    void LabelQuad(Label label, Rect rect, Vector4 color);
-    void AtlasQuad(const AtlasRect& uv, Rect rect, Vector4 color);
+    void Panel(const Rect& rect, const Vector4& color, const fieldsign::Region& surface = fieldsign::kFill);
+    void InfoPanel(const Rect& rect, float alpha=1.f);
+    void LabelQuad(Label label, const Rect& rect, const Vector4& color);
+    void AtlasQuad(const AtlasRect& uv, const Rect& rect, const Vector4& color);
     void DrawGuideBoard();
     void DrawGuideSign(const Item& item, bool field, bool hover);
     void ValueText(const std::string& value, Vector2 position, float right,
-        Vector4 color = {1.0f, 0.87f, 0.50f, 1}, float scale = 1.0f);
-    void IconQuad(HUDIcon icon, Rect rect, Vector4 color);
+        const Vector4& color = {1.0f, 0.87f, 0.50f, 1}, float scale = 1.0f);
+    void IconQuad(HUDIcon icon, const Rect& rect, const Vector4& color);
     void DrawBedMark(const View::BedMark& mark);
     void DrawRadar(const QualityRadar& radar);
     void DrawFieldWheelHint(const View& view, Vector2 pointer);

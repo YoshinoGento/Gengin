@@ -10,14 +10,20 @@
 #include <cstdio>
 
 namespace farmui {
+struct CropLabels { Label name; Label reservation; };
+inline CropLabels LabelsForCrop(farm::CropType crop) noexcept {
+    static constexpr std::array rows{
+        CropLabels{Label::Turnip, Label::ContestTurnip},
+        CropLabels{Label::Carrot, Label::ContestCarrot},
+        CropLabels{Label::Tomato, Label::ContestTomato},
+        CropLabels{Label::Pumpkin, Label::ContestPumpkin},
+    };
+    static_assert(rows.size() == farm::kFarmCropTypeCount);
+    const int slot = farm::ToCropSlot(crop);
+    return slot < 0 ? CropLabels{Label::NoCrop, Label::ContestNone} : rows[slot];
+}
 inline Label CropLabel(farm::CropType crop) noexcept {
-    switch(crop) {
-    case farm::CropType::TestCrop: return Label::Turnip;
-    case farm::CropType::Carrot: return Label::Carrot;
-    case farm::CropType::Tomato: return Label::Tomato;
-    case farm::CropType::Pumpkin: return Label::Pumpkin;
-    default: return Label::NoCrop;
-    }
+    return LabelsForCrop(crop).name;
 }
 inline std::string CropSizeText(const FarmCropSizeResult& size) {
     if (!size.known || !size.IsConsistent()) return "--";
@@ -39,13 +45,7 @@ struct HarvestInventoryViewState {
 };
 
 inline Label ContestReservationLabel(farm::CropType crop) noexcept {
-    switch (crop) {
-    case farm::CropType::Carrot: return Label::ContestCarrot;
-    case farm::CropType::TestCrop: return Label::ContestTurnip;
-    case farm::CropType::Tomato: return Label::ContestTomato;
-    case farm::CropType::Pumpkin: return Label::ContestPumpkin;
-    default: return Label::ContestNone;
-    }
+    return LabelsForCrop(crop).reservation;
 }
 
 // The HUD toast owns this area until it expires; status is rebuilt from current values.
@@ -171,8 +171,8 @@ inline void BuildContestSubmissionConfirm(View& view,const FarmEconomySystem::Ha
 }
 
 inline void BuildContestEntryView(View& view, const FarmContestEntryResult& result,
-    FarmContestSubmissionStatus submission = FarmContestSubmissionStatus::NotContestDay, Request submitRequest = {},
-    FarmContestSubmissionSystem::EntryStage stage=FarmContestSubmissionSystem::EntryStage::None, Request nominate={}, bool practice=false) {
+    FarmContestSubmissionStatus submission = FarmContestSubmissionStatus::NotContestDay, const Request& submitRequest = {},
+    FarmContestSubmissionSystem::EntryStage stage=FarmContestSubmissionSystem::EntryStage::None, const Request& nominate={}, bool practice=false) {
     using Stage=FarmContestSubmissionSystem::EntryStage;
     view.Add(Label::DeskTitle, {176,130,550,42});
     if (practice) view.modal=true;
@@ -348,7 +348,7 @@ inline void BuildHarvestWeightNotice(View& view,const FarmHarvestWeightReview& w
     else view.Add(Label::HarvestGoalMet,{r.x+208,top+row,r.width-208,row},open);
 }
 inline void BuildQualityView(View& view, const FarmCropQualityResult& quality, const FarmQualityAdvice& advice,
-    int tileIndex, bool harvested, std::optional<FarmHarvestWeightReview> weight={}) {
+    int tileIndex, bool harvested, const std::optional<FarmHarvestWeightReview>& weight={}) {
     view.Add(Label::QualityCurrent, {170,130,450,48}, {Action::Quality,0}, true, !harvested);
     view.Add(Label::QualityHarvest, {646,130,450,48}, {Action::Quality,1}, true, harvested);
     if (!quality.IsValid()) {

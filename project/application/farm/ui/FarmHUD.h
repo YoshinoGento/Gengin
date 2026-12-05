@@ -121,7 +121,7 @@ private:
 	// Fixed after initialization; each live glyph owns distinct GPU constants.
 	struct TextRun {
 		InitializationTask Initialize(SpriteCommon* common, const BitmapFont& font, std::size_t capacity);
-		void Set(const BitmapFont& font, std::string_view value, farmui::Rect bounds,
+		void Set(const BitmapFont& font, std::string_view value, const farmui::Rect& bounds,
 			float maximumScale, const Vector4& color);
 		void Update();
 		void Draw();

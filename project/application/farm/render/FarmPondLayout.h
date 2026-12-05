@@ -13,7 +13,7 @@ void VisitFarmPond(const FarmGrid& grid, const FarmVisualSystem& visual, Emit em
     const float east = origin.x + (grid.GetWidth()-.5f)*pitch;
     const float surface = layout.center.y + layout.waterBottomOffset + layout.waterMaxDepth + layout.pondLipRise;
     // Coordinates are in tile pitches, relative to the eastern edge and the first row.
-    const auto slab = [&](float x0,float z0,float x1,float z1,float h,Vector4 color,bool water,
+    const auto slab = [&](float x0,float z0,float x1,float z1,float h,const Vector4& color,bool water,
                           FarmMeshShape shape,FarmMeshSurface material) {
         const float bottom = water ? surface-.055f : layout.center.y-.17f;
         const float top = surface+h;

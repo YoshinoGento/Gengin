@@ -26,7 +26,7 @@ public:
 
     // 座標
     const Vector2& GetPosition() const { return position_; }
-    void SetPosition(const Vector2& position) { position_ = position; }
+    void SetPosition(Vector2 position) { position_ = position; }
 
     // 回転 (これが無いとエラーになります！)
     float GetRotation() const { return rotation_; }
@@ -34,7 +34,7 @@ public:
 
     // サイズ（通常はテクスチャサイズが自動設定されますが、手動変更も可能）
     const Vector2& GetSize() const { return size_; }
-    void SetSize(const Vector2& size) { size_ = size; }
+    void SetSize(Vector2 size) { size_ = size; }
 
     // 色
     const Vector4& GetColor() const { return color_; }
@@ -45,10 +45,10 @@ public:
     void SetTexture(uint32_t textureHandle);
 
     // テクスチャ切り出し範囲（左上座標、サイズ）
-    void SetTextureRect(const Vector2& leftTop, const Vector2& size, float frameBorder = 0.0f);
+    void SetTextureRect(Vector2 leftTop, Vector2 size, float frameBorder = 0.0f);
 
     // アンカーポイント（0.5, 0.5で中心、0,0で左上）
-    void SetAnchorPoint(const Vector2& anchorPoint) { anchorPoint_ = anchorPoint; }
+    void SetAnchorPoint(Vector2 anchorPoint) { anchorPoint_ = anchorPoint; }
 
     // 左右・上下反転
     void SetFlip(bool isFlipX, bool isFlipY) { isFlipX_ = isFlipX; isFlipY_ = isFlipY; }

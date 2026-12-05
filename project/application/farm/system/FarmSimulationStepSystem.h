@@ -32,7 +32,7 @@ public:
         bool comparisonEnded = false;
     };
 
-    [[nodiscard]] static Result Step(Context c, float requestedDelta, int targetDay = 0) {
+    [[nodiscard]] static Result Step(const Context& c, float requestedDelta, int targetDay = 0) {
         const auto clock = c.date.CaptureSnapshot();
         if (!std::isfinite(requestedDelta) || requestedDelta <= 0 || !std::isfinite(clock.timeScale) ||
             clock.timeScale <= 0 || c.progression.IsCleared()) return {};

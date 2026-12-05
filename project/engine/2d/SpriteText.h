@@ -13,7 +13,7 @@ public:
     void Initialize(SpriteCommon* spriteCommon, const BitmapFont* font);
 
     void SetText(const std::string& text);
-    void SetPosition(const Vector2& position);
+    void SetPosition(Vector2 position);
     void SetScale(float scale);
     void SetCharacterSpacing(float spacing);
     void SetColor(const Vector4& color);

@@ -53,12 +53,12 @@ float FarmActionParticles::Random() noexcept {
     seed_ = seed_ * 1664525u + 1013904223u;
     return static_cast<float>(seed_ >> 8) / 16777216.f;
 }
-FieldParticle* FarmActionParticles::Emit(FieldGrain kind, Vector3 p, Vector3 v, float floor, float radius, float life) {
+FieldParticle* FarmActionParticles::Emit(FieldGrain kind, const Vector3& p, const Vector3& v, float floor, float radius, float life) {
     if (count_ == kCapacity) return nullptr;
     particles_[count_++] = {kind,p,v,floor,0,life,radius,Random()*kTurn,(Random()-.5f)*8,Random(),false};
     return &particles_[count_-1];
 }
-void FarmActionParticles::Scatter(FieldGrain kind, Vector3 origin, float floor, unsigned count, float spread, float lift, float radius, float contactRadius) {
+void FarmActionParticles::Scatter(FieldGrain kind, const Vector3& origin, float floor, unsigned count, float spread, float lift, float radius, float contactRadius) {
     for (unsigned i = 0; i < count; ++i) {
         const float angle = (static_cast<float>(i)+Random())*kTurn/count;
         const float speed = (.35f+.65f*Random())*spread;

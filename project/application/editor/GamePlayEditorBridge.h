@@ -451,8 +451,8 @@ public:
     virtual bool Execute(const ObjectInspectorEditorCommand& command) = 0;
     virtual bool Execute(const ParticleEditorCommand& command) = 0;
     virtual bool Execute(const SimulationEditorCommand& command) = 0;
-    virtual void SetViewportState(const Vector2& imageTopLeft, const Vector2& imageSize,
-        const Vector2& mousePosition, bool hovered, bool focused) noexcept = 0;
+    virtual void SetViewportState(Vector2 imageTopLeft, Vector2 imageSize,
+        Vector2 mousePosition, bool hovered, bool focused) noexcept = 0;
     virtual Object3d* GetAnimationObjectForDebug() const noexcept = 0;
 };
 
@@ -470,8 +470,8 @@ public:
     bool Execute(const ObjectInspectorEditorCommand& command);
     bool Execute(const ParticleEditorCommand& command);
     bool Execute(const SimulationEditorCommand& command);
-    void SetViewportState(const Vector2& imageTopLeft, const Vector2& imageSize,
-        const Vector2& mousePosition, bool hovered, bool focused) noexcept;
+    void SetViewportState(Vector2 imageTopLeft, Vector2 imageSize,
+        Vector2 mousePosition, bool hovered, bool focused) noexcept;
     Object3d* GetAnimationObjectForDebug() const noexcept;
 private:
     GamePlayEditorTarget* target_ = nullptr;

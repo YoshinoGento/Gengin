@@ -1012,9 +1012,9 @@ bool GamePlaySessionSystem::Execute(const ParticleEditorCommand& command) {
 }
 
 void GamePlaySessionSystem::SetViewportState(
-	const Vector2& imageTopLeft,
-	const Vector2& imageSize,
-	const Vector2& mousePosition,
+	Vector2 imageTopLeft,
+	Vector2 imageSize,
+	Vector2 mousePosition,
 	bool hovered,
 	bool focused) noexcept {
 	if (!framework_) {

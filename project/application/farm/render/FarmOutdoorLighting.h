@@ -5,7 +5,7 @@
 
 namespace farm {
 // Value policy only. Preserve the existing exposure compensation; tint the sky fill independently.
-inline Vector4 BuildOutdoorAmbientTint(Vector4 skyTop, Vector4 skyHorizon) noexcept {
+inline Vector4 BuildOutdoorAmbientTint(const Vector4& skyTop, const Vector4& skyHorizon) noexcept {
     const auto channel = [](float top, float horizon) {
         if (!std::isfinite(top) || !std::isfinite(horizon)) return 1.0f;
         constexpr float kSkyWeight = .35f, kColorAmount = .25f;

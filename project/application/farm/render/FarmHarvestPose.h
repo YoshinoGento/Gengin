@@ -17,8 +17,8 @@ struct Pickup {
     SizeCue size=SizeCue::Regular;
 };
 inline float Smooth(float t) noexcept { t=std::clamp(t,0.f,1.f); return t*t*(3.f-2.f*t); }
-inline Vector3 Mix(Vector3 a,Vector3 b,float u) noexcept { return a+(b-a)*u; }
-inline Vector3 Roll(Vector3 v,float angle) noexcept {
+inline Vector3 Mix(const Vector3& a,const Vector3& b,float u) noexcept { return a+(b-a)*u; }
+inline Vector3 Roll(const Vector3& v,float angle) noexcept {
     const float c=std::cos(angle),s=std::sin(angle);
     return {v.x*c-v.y*s,v.x*s+v.y*c,v.z};
 }
@@ -51,7 +51,7 @@ inline Parts Sample(const Pickup& p,float age) noexcept {
     Parts out;
     const float pack=1.f-Smooth((age-kPack)/(kDuration-kPack));
     if(pack<=.001f || p.unit<=0 || p.crop.count!=2) return out;
-    const auto append=[&](FarmMeshPart part) {
+    const auto append=[&](const FarmMeshPart& part) {
         if(part.scale.x>=.0001f && part.scale.y>=.0001f && part.scale.z>=.0001f && out.count<out.parts.size())
             out.parts[out.count++]=part;
     };
@@ -66,7 +66,7 @@ inline Parts Sample(const Pickup& p,float age) noexcept {
     // Roll about whichever bottom edge bears the weight; the base never sinks through the bed.
     const Vector3 foot{(roll<0.f?1.f:-1.f)*kCrateHalfWidth*width*basketSize,kCrateBase*depth*basketSize,0};
     const Vector3 origin=p.basket+foot-Roll(foot,roll);
-    const auto basket=[&](FarmMeshShape shape,Vector4 color){
+    const auto basket=[&](FarmMeshShape shape,const Vector4& color){
         FarmMeshPart part{}; part.position=origin; part.scale=dimensions*basketSize; part.roll=roll;
         part.shape=shape; part.color=color; append(part);
     };

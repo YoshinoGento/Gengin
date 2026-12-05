@@ -90,7 +90,7 @@ public:
 		Lifetime lifetime = Lifetime::Scene);
     [[nodiscard]] Texture2DHandle CreateSolidColorTexture2D(
         const std::string& assetName,
-        const std::array<uint8_t, 4>& color);
+        std::array<uint8_t, 4> color);
     // Owner-thread, before frame draw recording. Fixed-size single-mip RGBA UI images only.
     [[nodiscard]] Texture2DHandle UpdateUiTexture(const std::string& assetName, DirectX::ScratchImage& image);
 

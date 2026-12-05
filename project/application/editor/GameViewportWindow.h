@@ -25,7 +25,7 @@ public:
 	void Draw(
 		SrvManager& srvManager,
 		uint32_t finalDisplaySrvIndex,
-		const Vector2& virtualResolution,
+		Vector2 virtualResolution,
 		EditorLanguage language,
 		bool expanded = false);
 

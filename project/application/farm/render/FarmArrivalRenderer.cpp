@@ -87,7 +87,7 @@ void FarmArrivalRenderer::Prepare(Camera* camera, const FarmStartPresentationSys
     atmosphere.cloudColor={.92f,.92f,.84f,1};
     atmosphere.groundExposure=.55f; atmosphere.grassWindXZ=wind.bend;
     const float overcast=std::isfinite(weather.cloud) ? std::clamp(weather.cloud,0.0f,1.0f) : 0;
-    const auto tint=[overcast](Vector4 clear,Vector4 rainy) {
+    const auto tint=[overcast](const Vector4& clear,const Vector4& rainy) {
         return Vector4{clear.x+(rainy.x-clear.x)*overcast,clear.y+(rainy.y-clear.y)*overcast,
             clear.z+(rainy.z-clear.z)*overcast,1};
     };
@@ -100,7 +100,7 @@ void FarmArrivalRenderer::Prepare(Camera* camera, const FarmStartPresentationSys
     atmosphere.sun.center={.5f,3}; atmosphere.moon.center={.5f,4};
     sky_.Update(atmosphere,*camera); grass_.Update(atmosphere,*camera);
     visible_.fill(true);
-    const auto pose=[&](Part part,Vector3 position,Vector3 scale,Vector4 color,Vector3 rotation=Vector3{}) {
+    const auto pose=[&](Part part,const Vector3& position,const Vector3& scale,const Vector4& color,const Vector3& rotation=Vector3{}) {
         auto& object=objects_[part]; object.SetPosition(position); object.SetRotation(rotation);
         if(!object.SetScale(scale)) visible_[part]=false;
         object.SetColor(color);

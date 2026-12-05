@@ -2,7 +2,7 @@
 #include "base/Logger.h"
 #include <algorithm>
 #include <cassert>
-#include <new>
+#include <memory>
 #include <utility>
 
 bool Sprite::Initialize(SpriteCommon* spriteCommon, const std::string& texturePath) {
@@ -37,7 +37,7 @@ bool Sprite::InitializeWithHandle(SpriteCommon* spriteCommon, Texture2DHandle te
         Logger::Error("Sprite upload Map failed.");
         return false;
     }
-    auto* data = ::new(mapped) graphics::SpriteBufferData{};
+    auto* data = std::construct_at(static_cast<graphics::SpriteBufferData*>(mapped));
     const auto address = buffer->GetGPUVirtualAddress();
     bufferResource_ = std::move(buffer);
     spriteCommon_ = spriteCommon;
@@ -126,7 +126,7 @@ void Sprite::SetTexture(uint32_t textureHandle) {
     AdjustTextureRect();
 }
 
-void Sprite::SetTextureRect(const Vector2& leftTop, const Vector2& size, float frameBorder) {
+void Sprite::SetTextureRect(Vector2 leftTop, Vector2 size, float frameBorder) {
     frameBorder_ = frameBorder;
     textureLeftTop_ = leftTop;
     textureSize_ = size;

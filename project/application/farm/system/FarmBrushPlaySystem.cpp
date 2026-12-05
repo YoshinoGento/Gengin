@@ -41,7 +41,7 @@ void FarmBrushPlaySystem::Update(const FarmGrid& grid,float seconds,bool active)
         ++i;
     }
 }
-std::optional<Vector2> FarmBrushPlaySystem::MovePointer(std::optional<Vector2> screen) {
+std::optional<Vector2> FarmBrushPlaySystem::MovePointer(const std::optional<Vector2>& screen) {
     if (!active_ || !screen || !std::isfinite(screen->x) || !std::isfinite(screen->y)) { screen_.reset(); return {}; }
     if (!screen_) { screen_=screen; return {}; }
     Vector2 d{screen->x-screen_->x,screen->y-screen_->y};
@@ -56,7 +56,7 @@ Vector2 FarmBrushPlaySystem::Lean(int tile,CropType crop) const {
     }
     return {};
 }
-bool FarmBrushPlaySystem::Stroke(const FarmGrid& grid,FarmBrushContact hit,Vector2 dir) {
+bool FarmBrushPlaySystem::Stroke(const FarmGrid& grid,const FarmBrushContact& hit,Vector2 dir) {
     const auto* tile=grid.GetTile(hit.tile);
     const float n=std::hypot(dir.x,dir.y);
     if (!active_ || &grid!=board_ || !tile || tile->feature!=FarmTileFeature::None ||

@@ -34,10 +34,10 @@ public:
         int hoveredTileIndex = -1, const FarmHarvestVisualSystem* harvest = nullptr, bool showSelection = true,
         const FarmPestVisualSystem* pests = nullptr, const vegetation::WindFrame& wind = {},
         const FarmBrushPlaySystem* brush = nullptr,const FarmActionParticles* actions = nullptr,const FarmerPose* farmer = nullptr,
-        const Vector3* pondHoeTip = nullptr, CarrotGrip grip = {},std::span<const FarmIrrigationTileFlow> flow={},
+        const Vector3* pondHoeTip = nullptr, const CarrotGrip& grip = {},std::span<const FarmIrrigationTileFlow> flow={},
         std::span<const Vector4> waterSamples={},std::span<const Vector4> waterPorts={},float waterClock=0,int guidedTile=-1);
     std::optional<FarmBrushContact> PickBrushContact(const FarmGrid& grid,const FarmVisualSystem& visual,
-        int groundTile,Vector3 origin,Vector3 unitRay) const;
+        int groundTile,const Vector3& origin,const Vector3& unitRay) const;
 	void Draw();
     size_t DrawLayer(bool water,ID3D12PipelineState* staticPipeline=nullptr);
 	void DrawShadow();

@@ -15,7 +15,7 @@ struct WindFrame {
     float phase = 0;
 
     // Same travelling crest as TitleGrass.VS, without the per-tuft phase offset.
-    Vector3 Tilt(Vector3 anchor, float response) const noexcept {
+    Vector3 Tilt(const Vector3& anchor, float response) const noexcept {
         if (response == 0) return {};
         const auto axis = WaveAxis();
         const float crest = .5f + .5f * std::sin(phase - kSpatialFrequency*(anchor.x*axis.x + anchor.z*axis.y));

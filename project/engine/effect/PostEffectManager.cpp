@@ -96,7 +96,7 @@ void PostEffectManager::InitializeChainPasses() {
 
 void PostEffectManager::CreateDummyTexture(
     const char* debugName,
-    const std::array<uint8_t, 4>& color,
+    std::array<uint8_t, 4> color,
     DummyTexture& dummyTexture) {
     assert(dxCommon_);
     assert(srvManager_);

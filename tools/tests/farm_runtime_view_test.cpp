@@ -477,6 +477,14 @@ void TestCaptionLayout() {
 
 #include "farm/ui/FarmWeatherView.h"
 int main() {
+    using Crop = farm::CropType;
+    for (Crop invalid : {Crop::None, static_cast<Crop>(-1), static_cast<Crop>(999)}) {
+        assert(CropLabel(invalid) == Label::NoCrop && ContestReservationLabel(invalid) == Label::ContestNone);
+    }
+    assert(CropLabel(Crop::TestCrop) == Label::Turnip && ContestReservationLabel(Crop::TestCrop) == Label::ContestTurnip);
+    assert(CropLabel(Crop::Carrot) == Label::Carrot && ContestReservationLabel(Crop::Carrot) == Label::ContestCarrot);
+    assert(CropLabel(Crop::Tomato) == Label::Tomato && ContestReservationLabel(Crop::Tomato) == Label::ContestTomato);
+    assert(CropLabel(Crop::Pumpkin) == Label::Pumpkin && ContestReservationLabel(Crop::Pumpkin) == Label::ContestPumpkin);
     for (auto phase : {FarmWeatherSystem::Phase::Clear, FarmWeatherSystem::Phase::Rain,
                        FarmWeatherSystem::Phase::ForecastRain}) {
         farmui::View v{};

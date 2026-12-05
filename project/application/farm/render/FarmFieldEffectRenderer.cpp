@@ -54,7 +54,7 @@ bool FarmFieldEffectRenderer::Initialize(DirectXCommon* dx) {
     return true;
 }
 void FarmFieldEffectRenderer::Draw(const farm::FarmRainFrame& frame, const farm::FarmMoldFrame& mold,
-    const Camera& camera, Vector3 center, float extentX, float extentZ, std::span<const farm::FieldParticle> particles,
+    const Camera& camera, const Vector3& center, float extentX, float extentZ, std::span<const farm::FieldParticle> particles,
     std::span<const farm::rain::Vertex> surfaceEffects,std::span<const farm::FieldParticle> brush) {
     if (!pipeline_ || !dx_ || (frame.rain<=0 && !mold.count && particles.empty() && surfaceEffects.empty() && brush.empty())) return;
     const auto& world=camera.GetWorldMatrix();

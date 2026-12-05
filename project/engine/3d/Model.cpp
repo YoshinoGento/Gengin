@@ -12,7 +12,7 @@
 #include <limits>
 #include <DirectXCollision.h>
 
-bool Model::IntersectStaticTriangles(Vector3 origin,Vector3 direction,float& limit) const noexcept {
+bool Model::IntersectStaticTriangles(const Vector3& origin,const Vector3& direction,float& limit) const noexcept {
     using namespace DirectX;
     if (HasSkinCluster() || !(limit>0)) return false;
     const auto d=XMVectorSet(direction.x,direction.y,direction.z,0);

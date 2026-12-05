@@ -110,7 +110,7 @@ Vector2 TitlePondSystem::ProjectPondPoint(Vector2 point) const noexcept {
         layout_.center.y,layout_.center.z+point.y*layout_.radii.y},viewProjection_);
     return {(projected.x+1)*.5f,(1-projected.y)*.5f};
 }
-bool TitlePondSystem::RequestStart(std::optional<Vector2> pointer) noexcept {
+bool TitlePondSystem::RequestStart(const std::optional<Vector2>& pointer) noexcept {
     if (!ready_ || requested_) return false;
     Vector2 start{kStartCenter.x/kWidth,kStartCenter.y/kHeight};
     if (pointer) {

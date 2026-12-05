@@ -9,7 +9,7 @@ public:
     bool Initialize(
         SpriteCommon* spriteCommon,
         const std::string& texturePath,
-        const Vector2& frameSize,
+        Vector2 frameSize,
         int columns,
         int frameCount,
         float frameDuration,
@@ -19,8 +19,8 @@ public:
     void Stop();
     void Reset();
 
-    void SetPosition(const Vector2& position);
-    void SetSize(const Vector2& size);
+    void SetPosition(Vector2 position);
+    void SetSize(Vector2 size);
     void SetScale(float scale);
     void SetColor(const Vector4& color);
     void SetLoop(bool loop);

@@ -16,7 +16,7 @@ public:
     void Reset() noexcept { advance_.Reset(); held_ = automatic_ = pendingBatch_ = false; }
     void Interrupt() noexcept { advance_.Interrupt(); automatic_ = pendingBatch_ = false; }
     void Cancel() noexcept { advance_.Cancel(); automatic_ = pendingBatch_ = false; }
-    bool Start(FarmTimeAdvanceSystem::Context context, bool blocked, bool automatic) {
+    bool Start(const FarmTimeAdvanceSystem::Context& context, bool blocked, bool automatic) {
         if (advance_.GetStatus().active && automatic_) return false;
         held_ = true;
         if (!advance_.GetStatus().active && !advance_.Start(context, blocked)) return false;
@@ -24,7 +24,7 @@ public:
         pendingBatch_ = true;
         return true;
     }
-    int Tick(FarmTimeAdvanceSystem::Context context, bool blocked) {
+    int Tick(const FarmTimeAdvanceSystem::Context& context, bool blocked) {
         if (!advance_.GetStatus().active) return 0;
         if (blocked) {
             static_cast<void>(advance_.AdvanceBatch(context, true));

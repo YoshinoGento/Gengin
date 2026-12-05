@@ -19,9 +19,9 @@ inline bool IsOpen(const FarmGrid& grid, int i) noexcept {
     const auto& t = *grid.GetTile(i);
     return t.feature == FarmTileFeature::Canal && !t.retainsPondBank && t.heightLevel <= bankLevel;
 }
-inline Vector3 FeederCenter(Vector3 inlet,float pitch) noexcept { return {inlet.x+pitch,inlet.y,inlet.z}; }
+inline Vector3 FeederCenter(const Vector3& inlet,float pitch) noexcept { return {inlet.x+pitch,inlet.y,inlet.z}; }
 // origin is the centre of tile zero. Only the narrow strip touching the three banks is interactive.
-inline int FeederTile(const FarmGrid& grid,Vector3 origin,float pitch,Vector3 point) noexcept {
+inline int FeederTile(const FarmGrid& grid,const Vector3& origin,float pitch,const Vector3& point) noexcept {
     if(!grid.HasPondBank() || !(pitch>0)) return -1;
     const float offset=(point.x-origin.x)/pitch-(grid.GetWidth()-.5f);
     const float row=(point.z-origin.z)/pitch+.5f;
@@ -29,7 +29,7 @@ inline int FeederTile(const FarmGrid& grid,Vector3 origin,float pitch,Vector3 po
     const int i=static_cast<int>(row)*grid.GetWidth()+grid.GetWidth()-1;
     return IsBank(grid,i)?i:-1;
 }
-inline int BankCrossing(const FarmGrid& grid,Vector3 origin,float pitch,Vector3 a,Vector3 b) noexcept {
+inline int BankCrossing(const FarmGrid& grid,const Vector3& origin,float pitch,const Vector3& a,const Vector3& b) noexcept {
     const float edge=origin.x+(grid.GetWidth()-.5f)*pitch;
     if(!(pitch>0) || a.x==b.x) return -1;
     const float t=(edge-a.x)/(b.x-a.x);
@@ -67,7 +67,7 @@ struct Stroke {
     uint64_t generation = 0;
     bool keyboard = false, engaged = false, inFeeder = false;
     Vector3 start{}, tip{};
-    bool Begin(const FarmGrid& grid,int index,Vector3 point,bool keys) {
+    bool Begin(const FarmGrid& grid,int index,const Vector3& point,bool keys) {
         const auto* tile=grid.GetTile(index);
         if (!grid.HasPondBank() || !tile || !(tile->feature==FarmTileFeature::Canal ||
             (IsBank(grid,index) && CanStartCanal(*tile)))) return false;
@@ -75,7 +75,7 @@ struct Stroke {
         return true;
     }
     template<class Dig>
-    bool Pull(const FarmGrid& grid,int target,Vector3 point,float pitch,Dig dig,int crossedBank=-1) {
+    bool Pull(const FarmGrid& grid,int target,const Vector3& point,float pitch,Dig dig,int crossedBank=-1) {
         if (last<0 || generation!=grid.GetGeneration() || !grid.GetTile(target)) return false;
         tip=point;
         const float dx=tip.x-start.x, dz=tip.z-start.z;

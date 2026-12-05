@@ -21,7 +21,7 @@ public:
         const LightingSystem::DirectionalLight& light) noexcept;
     bool Begin();
     void Draw(Model* model, const Matrix4x4& world, Texture2DHandle texture,
-        Vector4 color, bool lit = true);
+        const Vector4& color, bool lit = true);
     void End();
     [[nodiscard]] std::uint32_t GetSrv() const noexcept { return srvIndex_; }
 private:

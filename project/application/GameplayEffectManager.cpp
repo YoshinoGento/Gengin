@@ -22,8 +22,8 @@ float Squared(float value) {
 Vector2 ProjectWorldToViewport(
     const Vector3& worldPosition,
     const Matrix4x4* viewProjection,
-    const Vector2& viewportTopLeft,
-    const Vector2& viewportSize) {
+    Vector2 viewportTopLeft,
+    Vector2 viewportSize) {
     const Vector2 fallback{
         viewportTopLeft.x + viewportSize.x * 0.5f,
         viewportTopLeft.y + viewportSize.y * 0.5f,
@@ -299,7 +299,7 @@ float GameplayEffectManager::GetFlashPower() const {
     return flashPower_ * effectPower_ * demoFlashBoost * Squared(fade);
 }
 
-GameplayEffectManager::HarvestPopupSpriteState GameplayEffectManager::GetHarvestPopupSpriteState(const Vector2& textureSize) const {
+GameplayEffectManager::HarvestPopupSpriteState GameplayEffectManager::GetHarvestPopupSpriteState(Vector2 textureSize) const {
     HarvestPopupSpriteState state{};
     if (!harvestActive_ || popupDuration_ <= 0.0f || textureSize.x <= 0.0f || textureSize.y <= 0.0f) {
         return state;
@@ -464,8 +464,8 @@ uint32_t GameplayEffectManager::GetHarvestBurstParticleCount() const {
 }
 
 void GameplayEffectManager::DrawGameplayEffects(
-    const Vector2& viewportTopLeft,
-    const Vector2& viewportSize,
+    Vector2 viewportTopLeft,
+    Vector2 viewportSize,
     const Matrix4x4* viewProjection) const {
 #ifndef USE_IMGUI
     (void)viewportTopLeft;

@@ -1,4 +1,5 @@
 #include "gameplay/GamePlaySessionSystem.h"
+#include "farm/data/FarmStartingSeeds.h"
 #include "farm/system/FarmDevelopmentSystem.h"
 #include "farm/system/FarmPondBank.h"
 #include "scene/SceneManager.h"
@@ -448,7 +449,10 @@ InitializationTask GamePlaySessionSystem::InitializeIncrementally() {
 	farmToolSystem_.Initialize();
 	farm::FarmRules startingRules{};
 	if (firstPersonEdition) {
-		startingRules.initialCarrotSeedCount=9; startingRules.initialTomatoSeedCount=6; startingRules.initialPumpkinSeedCount=6;
+		farm::FarmStartingSeeds seeds;
+		if (!farm::FarmStartingSeeds::Load("Resources/farm/first_person_starting_seeds.json", seeds))
+			Logger::Warning("Invalid or missing first-person seed configuration; using original starting stock.");
+		seeds.Apply(startingRules);
 	}
 	farmEconomySystem_.Initialize(startingRules);
 	farmGrowthSystem_.Initialize();
@@ -2655,7 +2659,7 @@ void GamePlaySessionSystem::HandleFieldMouseSelection() {
 #endif
 }
 
-bool GamePlaySessionSystem::ConvertMouseToVirtualScreen(const Vector2& mouseScreenPos, Vector2& outVirtualPos) const {
+bool GamePlaySessionSystem::ConvertMouseToVirtualScreen(Vector2 mouseScreenPos, Vector2& outVirtualPos) const {
 	outVirtualPos = { -1.0f, -1.0f };
 	if (viewportImageSize_.x <= 1.0f || viewportImageSize_.y <= 1.0f) {
 		return false;
@@ -2673,7 +2677,7 @@ bool GamePlaySessionSystem::ConvertMouseToVirtualScreen(const Vector2& mouseScre
 	return std::isfinite(outVirtualPos.x) && std::isfinite(outVirtualPos.y);
 }
 
-bool GamePlaySessionSystem::CreateRayFromVirtualScreen(const Vector2& virtualScreenPos, Ray& outRay) const {
+bool GamePlaySessionSystem::CreateRayFromVirtualScreen(Vector2 virtualScreenPos, Ray& outRay) const {
 	outRay = {};
 	if (!camera_ ||
 		!std::isfinite(virtualScreenPos.x) ||

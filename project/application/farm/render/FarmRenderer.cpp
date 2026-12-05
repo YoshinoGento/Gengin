@@ -53,7 +53,7 @@ bool FarmRenderer::Initialize(Object3dCommon* common, ModelManager* models, Text
 void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual, Camera* camera,
 	int hoveredTileIndex, const FarmHarvestVisualSystem* harvest, bool showSelection, const FarmPestVisualSystem* pests,
 	const vegetation::WindFrame& wind,const FarmBrushPlaySystem* brush,const FarmActionParticles* actions,const FarmerPose* farmer,
-    const Vector3* pondHoeTip,CarrotGrip grip,std::span<const FarmIrrigationTileFlow> flow,std::span<const Vector4> waterSamples,
+    const Vector3* pondHoeTip,const CarrotGrip& grip,std::span<const FarmIrrigationTileFlow> flow,std::span<const Vector4> waterSamples,
     std::span<const Vector4> waterPorts,float waterClock,int guidedTile) {
     liveCrops_.clear(); preparedBoard_=nullptr;
 	parts_.clear();
@@ -214,7 +214,7 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
 }
 
 std::optional<FarmBrushContact> FarmRenderer::PickBrushContact(const FarmGrid& grid,const FarmVisualSystem& visual,
-    int groundTile,Vector3 origin,Vector3 ray) const {
+    int groundTile,const Vector3& origin,const Vector3& ray) const {
     if (!visible_ || preparedBoard_!=&grid || preparedGeneration_!=grid.GetGeneration()) return {};
     std::optional<FarmBrushContact> hit;
     float limit=(std::numeric_limits<float>::max)();
