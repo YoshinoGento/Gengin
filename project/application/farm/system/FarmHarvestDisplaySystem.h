@@ -29,27 +29,40 @@ public:
         return false;
     }
     enum class Selection { FirstAvailable, Explicit };
-    [[nodiscard]] Snapshot Observe(const FarmEconomySystem& economy, int day, Selection mode=Selection::FirstAvailable) noexcept {
+    void Sync(const FarmEconomySystem& economy, Selection mode=Selection::FirstAvailable) noexcept {
+        page_ = std::clamp(page_, 0, PageCount(economy) - 1);
+        const int slot = SelectedSlot(economy, page_, mode);
+        selectedId_ = slot >= 0 ? economy.GetHarvestRecord(page_ * kSlots + slot)->id : 0;
+    }
+    [[nodiscard]] Snapshot Read(const FarmEconomySystem& economy, int day, Selection mode=Selection::FirstAvailable) const noexcept {
         Snapshot result;
         result.pages = PageCount(economy);
-        result.page = page_ = std::clamp(page_, 0, result.pages - 1);
+        result.page = std::clamp(page_, 0, result.pages - 1);
+        result.selectedSlot = SelectedSlot(economy, result.page, mode);
         result.generation = economy.GetInventoryGeneration();
         result.reservationId = economy.GetContestReservationId();
         result.unknownCount = economy.GetUnrecordedCropCount();
         for (int i = 0; i < kSlots; ++i) {
-            if (const auto* record = economy.GetHarvestRecord(page_ * kSlots + i)) {
+            if (const auto* record = economy.GetHarvestRecord(result.page * kSlots + i)) {
                 result.records[result.count++] = *record;
-                if (record->id == selectedId_) result.selectedSlot = i;
             }
         }
-        if (result.selectedSlot < 0 && result.count > 0 && mode==Selection::FirstAvailable) result.selectedSlot = 0;
         const auto* selected = result.selectedSlot >= 0 ? &result.records[result.selectedSlot] : nullptr;
-        selectedId_ = selected ? selected->id : 0;
         result.judge = FarmContestJudgeSystem::Evaluate(selected);
         result.entry = FarmContestEntrySystem::Evaluate(day, selected);
         return result;
     }
 private:
+    int SelectedSlot(const FarmEconomySystem& economy, int page, Selection mode) const noexcept {
+        int fallback = -1;
+        for (int i = 0; i < kSlots; ++i) {
+            const auto* record = economy.GetHarvestRecord(page * kSlots + i);
+            if (!record) break;
+            if (record->id == selectedId_) return i;
+            if (i == 0 && mode == Selection::FirstAvailable) fallback = i;
+        }
+        return fallback;
+    }
     static int PageCount(const FarmEconomySystem& economy) noexcept {
         return (std::max)(1, (static_cast<int>(economy.GetHarvestRecordCount()) + kSlots - 1) / kSlots);
     }

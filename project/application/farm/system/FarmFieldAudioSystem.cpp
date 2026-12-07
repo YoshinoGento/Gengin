@@ -15,7 +15,8 @@ constexpr Effect kEffects[]{
     {FieldCue::Seep,"seep",.66f,.55f,true}, {FieldCue::Ripple,"ripple",.42f,.44f,true},
     {FieldCue::BrushSoil,"brush_soil",.38f,.38f,false}, {FieldCue::BrushLeaf,"brush_leaf",.46f,.40f,false},
     {FieldCue::Equip,"equip",.45f,.13f,false},
-    {FieldCue::StepEarth,"step_earth",.36f,.08f,false}, {FieldCue::StepTimber,"step_timber",.48f,.08f,false}
+    {FieldCue::StepEarth,"step_earth",.36f,.08f,false}, {FieldCue::StepTimber,"step_timber",.48f,.08f,false},
+    {FieldCue::StepWater,"step_water",.62f,.12f,true}
 };
 static_assert(std::size(kEffects)==static_cast<std::size_t>(FieldCue::Count));
 }

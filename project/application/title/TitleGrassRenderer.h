@@ -1,6 +1,7 @@
 #pragma once
 #include "title/TitlePresentationSystem.h"
 #include "math/Matrix.h"
+#include "environment/GrassPressureTrail.h"
 #include <d3d12.h>
 #include <wrl.h>
 
@@ -19,7 +20,7 @@ public:
     TitleGrassRenderer& operator=(const TitleGrassRenderer&) = delete;
     bool Initialize(Object3dCommon* common, ModelManager* models,
         Landscape landscape = Landscape::Title);
-    void Update(const Frame& frame, const Camera& camera) noexcept;
+    void Update(const Frame& frame, const Camera& camera,const vegetation::GrassPressureTrail::Samples& trail={}) noexcept;
     void DrawShadow();
     void Draw();
     void DrawReflection(float waterHeight);
@@ -38,9 +39,10 @@ private:
         Vector4 lightDirectionIntensity{};
         Vector4 wind{};
         Vector4 wave{};
+        vegetation::GrassPressureTrail::Samples trail{};
     };
     static_assert(sizeof(Instance) == 48);
-    static_assert(sizeof(Constants) == 128);
+    static_assert(sizeof(Constants) == 240);
     static_assert(sizeof(Constants) <= D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
     bool CreatePipelines(Landscape landscape);
     void BindAndDraw(bool shadow);

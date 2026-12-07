@@ -45,6 +45,7 @@ void Object3d::Initialize(Object3dCommon* object3dCommon) {
     auto* data = std::construct_at(static_cast<graphics::ObjectBufferData*>(mapped));
     constantBuffer_ = std::move(buffer);
     materialData_ = &data->material;
+    passParameters_ = &data->passParameters;
     transformationMatrixData_ = &data->transform;
     shadowTransformationMatrixData_ = &data->shadow;
 	object3dCommon_ = object3dCommon;
@@ -80,6 +81,10 @@ bool Object3d::SetSurfaceDetail(const Vector4& detail) {
 		std::clamp(detail.x, 0.0f, 1.0f), std::clamp(detail.y, 0.0f, 0.5f),
 		std::clamp(detail.z, 0.0f, 64.0f), std::clamp(detail.w, 0.0f, 0.3f)};
 	return true;
+}
+
+void Object3d::SetStaticPassParameters(const graphics::StaticPassParameters& values) noexcept {
+    if(constantBuffer_ && passParameters_) *passParameters_=values;
 }
 
 bool Object3d::SetSurfaceFront(const Vector4& plane) {

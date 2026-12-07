@@ -26,7 +26,6 @@ VertexShaderOutput main(VertexShaderInput input)
     // 座標変換 (スクリーン空間)
     output.position = mul(input.position, gTransformationMatrix.WVP);
     
-    // ★追加：座標変換 (ワールド空間) - ピクセルシェーダーでの反射計算に使用
     output.worldPosition = mul(input.position, gTransformationMatrix.World).xyz;
     
     output.texcoord = input.texcoord;

@@ -4,6 +4,7 @@
 cbuffer Pond : register(b0) {
     float4 horizonNight : packoffset(c0);
     float4 zenithPhase : packoffset(c8);
+    float4 footWaves[3] : packoffset(c9);
 };
 ConstantBuffer<DirectionalLight> sun : register(b1);
 ConstantBuffer<Camera> eye : register(b2);
@@ -20,13 +21,40 @@ float patch(float2 p) {
     return lerp(lerp(grain(i),grain(i+float2(1,0)),f.x),
                 lerp(grain(i+float2(0,1)),grain(i+1),f.x),f.y);
 }
+// Fade wave normals whose period the pixel footprint can no longer resolve.
+float resolvedCos(float phase) {
+    return cos(phase)*(1-smoothstep(.75,3.14,fwidth(phase)));
+}
+// A short crest/trough pair travels on the water mesh, never across the dry bank.
+float3 contactWave(float2 p) {
+    float3 sum=0;
+    float pixel=max(length(ddx(p)),length(ddy(p)));
+    [unroll] for(uint i=0;i<3;i++) {
+        float4 hit=footWaves[i];
+        if(hit.w<=0) continue;
+        float2 d=(p-hit.xy)*float2(1,.90);
+        float radius=length(d);
+        float front=radius-(.045+hit.z*(.84+.42*hit.w));
+        if(abs(front)>.35) continue;
+        float width=.046+.048*hit.z;
+        float a=front/width, b=a+1.60;
+        float h=exp2(-a*a)-.56*exp2(-b*b);
+        float slope=(-a*exp2(-a*a)+.56*b*exp2(-b*b));
+        float strength=hit.w*saturate(hit.z*18)*(1-smoothstep(.10,1.35,hit.z))*
+            (1-smoothstep(.035,.17,pixel));
+        sum+=float3(d/max(radius,.025)*slope*.47,h)*strength;
+    }
+    return sum;
+}
 PondOut main(VertexShaderOutput input) {
     float2 p=input.worldPosition.xz;
     float t=zenithPhase.w, night=saturate(horizonNight.w);
     float depth=1-smoothstep(.18,1,saturate(input.texcoord.x));
-    float2 slope=float2(.085,.024)*cos(dot(p,float2(4.7,1.3))+t*3)
-                +float2(-.021,.064)*cos(dot(p,float2(-2.4,7.3))-t*4)
-                +float2(.023,-.011)*cos(dot(p,float2(13.4,-6.1))+t*7);
+    float2 slope=float2(.085,.024)*resolvedCos(dot(p,float2(4.7,1.3))+t*3)
+                +float2(-.021,.064)*resolvedCos(dot(p,float2(-2.4,7.3))-t*4)
+                +float2(.023,-.011)*resolvedCos(dot(p,float2(13.4,-6.1))+t*7);
+    float3 contact=contactWave(p)*(1-smoothstep(.94,1,input.texcoord.x));
+    slope+=contact.xy;
     float3 n=normalize(float3(-slope.x,1,-slope.y));
     float3 v=normalize(eye.worldPosition-input.worldPosition);
     float3 reflection=reflect(-v,n);
@@ -45,12 +73,14 @@ PondOut main(VertexShaderOutput input) {
     float detail=(patch(bed*28)-.5)*.085+pebble*(tone-.41)*.25;
     detail*=1-smoothstep(.4,1.1,max(fwidth(scalePos.x),fwidth(scalePos.y)));
     float3 shallows=lerp(float3(.126,.233,.164),float3(.32,.37,.236),mottled)+detail;
-    float3 water=lerp(shallows,float3(.032,.29,.29),smoothstep(.01,.53,depth));
-    water=lerp(water,float3(.022,.115,.175),smoothstep(.40,.98,depth));
+    // UV depth is an artistic proxy, not a depth-buffer read or underwater mesh.
+    float opticalPath=(.035+depth*1.30)/max(.46,saturate(v.y));
+    float3 transmission=exp2(-float3(3.9,2.05,1.40)*opticalPath);
+    float3 water=lerp(float3(.029,.139,.155),shallows,transmission);
     float strands=abs(sin(bed.x*8+sin(bed.y*5-t*2))+.68*sin(bed.y*9+t*2+cos(bed.x*5)));
     float caustic=1-smoothstep(.04,.12+fwidth(strands),strands);
     water+=float3(.065,.105,.066)*caustic*(1-depth)*(.25+.75*silt)*(1-night);
-    water*=lerp(1,.27,night);
+    water*=lerp(1,.27,night)*(1+.18*contact.z);
     float3 rgb=lerp(water,sky,fresnel);
     float3 towardLight=normalize(-sun.direction);
     float spec=pow(saturate(dot(reflection,towardLight)),90);

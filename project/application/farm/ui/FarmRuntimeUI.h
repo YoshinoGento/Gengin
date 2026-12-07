@@ -196,6 +196,10 @@ struct View {
         items[count - 1].icon = icon;
         items[count - 1].value = std::move(badge);
     }
+    void MarkFocused(int index) noexcept {
+        if (index >= 0 && static_cast<std::size_t>(index) < (std::min)(count, items.size()))
+            items[index].focused = true;
+    }
     void Value(Label label, float y, std::string value) {
         if (count < items.size()) items[count++] = {label, {176, y, 900, 38}, {}, true, false, std::move(value)};
     }
@@ -242,7 +246,8 @@ struct View {
     [[nodiscard]] Request Hit(Vector2 point) const noexcept {
         for (std::size_t i = count < items.size() ? count : items.size(); i > 0; --i) {
             const auto& item = items[i - 1];
-            if (item.enabled && item.request.action != Action::None && item.rect.Contains(point)) return item.request;
+            if (item.request.action != Action::None && item.rect.Contains(point))
+                return item.enabled ? item.request : Request{};
         }
         return {};
     }

@@ -87,7 +87,7 @@ bool FarmRuntimeController::UpdateWalk(const FarmRuntimeContext& s,const Input& 
         (inside && click && view_.Hit(pointer_).action==Action::WalkToggle));
     if (walk_.Active() && (!offered || !walk_.SameBoard(s.farmGrid) || toggle || input.TriggerKey(InputKey::Escape))) {
         s.host.ApplyCameraPose(walk_.Leave(),false);
-        walkDestination_=-1; fieldInputConsumed_=true; BuildView(s); return true;
+        walkDestination_=-1; fieldInputConsumed_=true; Refresh(s); return true;
     }
     const bool entering=!walk_.Active();
     if (entering && (!toggle || !walk_.Enter(s.farmGrid,s.host.ReadCameraPose()))) return false;
@@ -124,6 +124,6 @@ bool FarmRuntimeController::UpdateWalk(const FarmRuntimeContext& s,const Input& 
     // Fixed azimuth keeps screen directions stable when the player turns a corner.
     constexpr float back=5.7f, rise=4.5f, downwardPitch=.60f;
     s.host.ApplyCameraPose({feet+Vector3{0,rise,-back},{downwardPitch,0,0}},false);
-    if (entering) { hotbarSlot_=-1; wheelNotice_.Clear(); BuildView(s); }
+    if (entering) { hotbarSlot_=-1; wheelNotice_.Clear(); Refresh(s); }
     return true;
 }

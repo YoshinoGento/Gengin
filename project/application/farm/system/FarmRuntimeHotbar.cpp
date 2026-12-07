@@ -28,11 +28,11 @@ bool FarmRuntimeController::UpdateShopFocus(const FarmRuntimeContext& s,const In
         shopKeyFocus_=false;
     } else {
         // A different field command gives focus back without consuming that command.
-        for (int k=0;k<KeyboardState::kKeyCount;++k) if (input.TriggerKey(static_cast<BYTE>(k))) { shopKeyFocus_=false; break; }
-        if (!shopKeyFocus_) BuildView(s);
+        if (input.AnyKeyTriggered()) shopKeyFocus_ = false;
+        if (!shopKeyFocus_) Refresh(s);
         return false;
     }
-    BuildView(s); fieldInputConsumed_=true;
+    Refresh(s); fieldInputConsumed_=true;
     return true;
 }
 
@@ -75,7 +75,7 @@ bool FarmRuntimeController::UpdateFungicideTarget(const FarmRuntimeContext& s,co
         if (index>=0 && s.farmGrid.SetSelectedIndex(index))
             Execute(s,{Action::ApplyFungicide,index,0,generation,s.farmGrid.GetHealthRevision()});
     }
-    BuildView(s);
+    Refresh(s);
     // Aiming owns the field input, not the simulation clock (including the protection timer).
     fieldInputConsumed_=true;
     return true;
@@ -136,7 +136,7 @@ bool FarmRuntimeController::UpdateRightTap(const FarmRuntimeContext& s, const In
         sowing_.ChooseTool(s.farmToolSystem.GetCurrentTool());
         const auto route = WheelRoute(s);
         wheelNotice_.Record(route, previousSlot, CurrentWheelSlot(s, route), now);
-        BuildView(s);
+        Refresh(s);
     }
     return true;
 }
@@ -161,7 +161,7 @@ bool FarmRuntimeController::UpdateHotbarFocus(const FarmRuntimeContext& s, const
         const auto hit = insideViewport ? view_.Hit(pointer_) : farmui::Request{};
         if (hit.action == Action::Tool && hit.argument == static_cast<int>(FarmTool::Seed)) {
             hotbarSlot_ = seedSlot();
-            BuildView(s);
+            Refresh(s);
             return true;
         }
         hotbarSlot_ = -1;
@@ -209,6 +209,6 @@ bool FarmRuntimeController::UpdateHotbarFocus(const FarmRuntimeContext& s, const
             wheelNotice_.Record(farm::FieldWheelRoute::SeedPicker, beforeWheel, hotbarSlot_, farm::FieldWheelNotice::Clock::now());
     }
     wheelCaptured_ = delta != 0;
-    if (hotbarSlot_ != previous) BuildView(s);
+    if (hotbarSlot_ != previous) Refresh(s);
     return true;
 }

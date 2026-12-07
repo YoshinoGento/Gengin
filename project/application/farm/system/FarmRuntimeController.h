@@ -10,6 +10,7 @@
 #include "farm/ui/FarmControlGuideView.h"
 #include "farm/system/FarmGrowthComparisonSystem.h"
 #include "farm/system/FarmPlayFlow.h"
+#include "farm/system/views/FarmScreenPolicy.h"
 #include "farm/system/FarmStartPresentationSystem.h"
 #include "farm/system/FarmArrivalAudioSystem.h"
 #include "farm/system/FarmSeedShopSystem.h"
@@ -26,6 +27,7 @@
 #include "farm/system/FarmWalkSystem.h"
 #include "farm/system/FarmFirstPerson.h"
 #include "farm/system/FarmTourSystem.h"
+#include "farm/system/FarmTourFootfalls.h"
 #include "farm/system/FarmTourTalk.h"
 #include "farm/system/FarmTourVoice.h"
 #include "farm/system/FarmCarrotPull.h"
@@ -33,6 +35,8 @@
 #include <optional>
 
 struct FarmRuntimeContext;
+struct FarmHUDViewData;
+struct FarmWaterGuidance;
 struct FarmInputResult;
 namespace farmui { struct TerrainViewState; }
 class Input;
@@ -64,6 +68,7 @@ public:
     }
     bool PlayerCameraActive() const noexcept { return fps_.active || tour_.active; }
     const farm::tour::Visit& Tour() const noexcept { return tour_; }
+    auto TourParticles() const noexcept { return tourFeet_.Read(); }
     auto TakeTourStep() noexcept { return tour_.TakeStep(); }
     farm::CarrotGrip CarrotGripPose() const noexcept { return fps_.active ? carrotPull_.Pose(fps_.yaw) : farm::CarrotGrip{}; }
     void UpdateTourSpeech(const Vector3& eye,const Matrix4x4& viewProjection,float dt);
@@ -106,10 +111,10 @@ public:
     void ObserveProgress(const FarmRuntimeContext& context);
     void ObserveFieldInput(const farm::FarmGrid&,const farm::FarmIrrigationSystem&,FarmTool,const FarmInputResult&);
     void ObserveSeedPurchase(const FarmPurchaseResult& purchase) { sowing_.Bought(purchase); }
-    void Refresh(const FarmRuntimeContext& context) { BuildView(context); }
+    void Refresh(const FarmRuntimeContext& context);
     void RequestSeasonRetry(const FarmRuntimeContext& context) {
         if (!ready_) return;
-        Execute(context, {farmui::Action::SeasonRetry}); BuildView(context);
+        Execute(context, {farmui::Action::SeasonRetry}); Refresh(context);
     }
     void CommitScreenTransition(const FarmRuntimeContext& context);
     void OpenLayoutLibrary(const FarmRuntimeContext& context);
@@ -178,7 +183,24 @@ private:
     void BuildMenuOverview(const FarmRuntimeContext& context);
     bool UpdateMenuAudio(const FarmRuntimeContext& context, const Input& input);
     void ExecuteExhibition(const FarmRuntimeContext& context, const farmui::Request& request);
-    void BuildView(const FarmRuntimeContext& context);
+    void BuildView(const FarmRuntimeContext& context, farm::presentation::Screen screen,
+                   FarmContestOutcomeSystem::Notice notice);
+    void BuildGuideScreen();
+    void BuildLessonScreen(const FarmRuntimeContext& s);
+    void BuildContestScreen(const FarmRuntimeContext& s, FarmContestOutcomeSystem::Notice notice);
+    void BuildProgressScreen(const FarmRuntimeContext& s);
+    void BuildShopScreen(const FarmRuntimeContext& s);
+    void BuildFieldScreen(const FarmRuntimeContext& s);
+    void BuildTerrainScreen(const FarmRuntimeContext& s);
+    void BuildFieldToolbar(const FarmRuntimeContext& s, const FarmHUDViewData& hud, std::size_t menuIndex);
+    void AppendFieldGoal(const FarmRuntimeContext& s, const FarmHUDViewData& hud, const FarmWaterGuidance& water, std::size_t menuIndex);
+    void BuildMenuScreen(const FarmRuntimeContext& s);
+    void ReconcileMenuSelection(const FarmRuntimeContext& s);
+    void BuildConfirmationScreen(const FarmRuntimeContext& s);
+    void BuildCategoryPage(const FarmRuntimeContext& s);
+    bool TryBuildSpecialPage(const FarmRuntimeContext& s);
+    void BuildInventoryPage(const FarmRuntimeContext& s, int day);
+    void BuildSoilPage(const FarmRuntimeContext& s, const FarmHUDViewData& hud);
     bool UpdateWalk(const FarmRuntimeContext&,const Input&,bool inside,bool click);
     bool UpdateFirstPerson(const FarmRuntimeContext&,const Input&);
     bool UpdateTour(const FarmRuntimeContext&);
@@ -191,6 +213,7 @@ private:
         tourGuide_.SetPosition({18,632}); tourGuide_.SetSize({780,70}); tourGuide_.Update(); return true;
     }
     farm::tour::Visit tour_;
+    farm::tour::Footfalls tourFeet_;
     farm::tour::RoadTalk roadTalk_;
     Sprite talkSprite_;
     farm::tour::RoadVoice roadVoice_;
@@ -217,6 +240,29 @@ private:
     bool UpdateContestDetailInput(const FarmRuntimeContext& context,const Input& input,bool click,const farmui::Request& hit);
     // Keep the clicked item's request independent of any view rebuilt by this action.
     void Execute(const FarmRuntimeContext& context, farmui::Request request, bool allowTransition = true);
+    static constexpr int kSoilCarePage = 5;
+    static constexpr int kQualityCurrentPage = 6;
+    static constexpr int kQualityHarvestPage = 7;
+    static constexpr int kContestPreviewPage = 9;
+    static constexpr int kContestEntryPage = 10;
+    static constexpr int kContestResultsPage = 11;
+    static constexpr int kHarvestDisplayPage = 12;
+    static constexpr int kStageGuidePage = 13;
+    static constexpr int kContestOutcomePage = 14;
+    static constexpr int kDevelopmentPage = 15;
+    static constexpr int kCropBookPage = 16;
+    static constexpr int kRepellentPage = 17;
+    static constexpr int kRecoveryPage = 18;
+    // Handlers return true when they own the request, even if its preconditions reject it.
+    bool HandleShopRequest(const FarmRuntimeContext& s, const farmui::Request& request, bool allowTransition);
+    bool HandleContestRequest(const FarmRuntimeContext& s, const farmui::Request& request, bool allowTransition);
+    bool HandleFieldCareRequest(const FarmRuntimeContext& s, const farmui::Request& request);
+    bool HandleLessonRequest(const FarmRuntimeContext& s, const farmui::Request& request);
+    bool HandleNavigationRequest(const FarmRuntimeContext& s, const farmui::Request& request, bool allowTransition);
+    bool HandleDocumentRequest(const FarmRuntimeContext& s, const farmui::Request& request);
+    void AcceptPendingRequest(const FarmRuntimeContext& s);
+    bool HandleSupportRequest(const FarmRuntimeContext& s, const farmui::Request& request);
+    void ExecuteFieldCommand(const FarmRuntimeContext& s, const farmui::Request& request);
     bool DeferScreenTransition(const FarmRuntimeContext& context, const farmui::Request& request);
     void EnterObservation(const FarmRuntimeContext& context);
     void EnterTerrain(const FarmRuntimeContext& context);

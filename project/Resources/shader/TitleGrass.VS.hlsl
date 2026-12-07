@@ -82,6 +82,24 @@ GrassOutput main(GrassInput input) {
     float3 displacement = float3(wind.x,0,wind.y);
     // Inverse-transpose of I + displacement * gradient^T; spatial wave gradients matter too.
     normal -= gradient*dot(displacement,normal)/(1+dot(displacement,gradient));
+#ifdef FARM_MEADOW
+    const float brushRadius=.82;
+    float pressure=0;
+    float2 away=0;
+    [unroll] for(uint i=0;i<7;++i) {
+        float2 d=world.xz-wind.xy*weight-footTrail[i].xy;
+        float mask=saturate(1-dot(d,d)/(brushRadius*brushRadius));
+        float strength=mask*mask*footTrail[i].w;
+        away=strength>pressure ? d : away;
+        pressure=max(pressure,strength);
+    }
+    float2 bend=away*(1.55*pressure);
+    float flex=saturate(height/.50);
+    world.xz+=bend*(flex*flex)-wind.xy*(weight*pressure*.75);
+    world.y-=height*.68*pressure;
+    normal.y/=1-.68*pressure;
+    normal.y-=dot(normal.xz,bend)*(height<.50 ? 4*flex : 0);
+#endif
     output.position = mul(float4(world,1),viewProjection);
     output.worldPosition = world;
     output.normal = normalize(normal);

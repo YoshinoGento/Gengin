@@ -192,7 +192,7 @@ bool Input::UpdateKeyboardState()
 		return false;
 	}
 	keyboardState_.BeginFrame();
-	KeyboardState::Snapshot snapshot{};
+	engine::input::KeyboardState::Snapshot snapshot{};
 	HRESULT result = keyboard->GetDeviceState(sizeof(snapshot), snapshot.data());
 	if (FAILED(result) && IsRecoverableInputError(result)) {
 		keyboardSynchronized_ = false;
@@ -211,7 +211,7 @@ bool Input::UpdateKeyboardState()
 		if (result == DI_BUFFEROVERFLOW || count > events.size()) return ResynchronizeKeyboard();
 		for (DWORD i = 0; i < count; ++i) {
 			const auto& event = events[i];
-			if (event.dwOfs < KeyboardState::kKeyCount)
+			if (event.dwOfs < engine::input::KeyboardState::kKeyCount)
 				keyboardState_.Apply(static_cast<int>(event.dwOfs), (event.dwData & 0x80) != 0);
 		}
 	} else keyboardState_.ApplySnapshot(snapshot);
@@ -226,7 +226,7 @@ bool Input::ResynchronizeKeyboard()
 		DWORD count = INFINITE;
 		if (FAILED(keyboard->GetDeviceData(sizeof(DIDEVICEOBJECTDATA), nullptr, &count, 0))) return false;
 	}
-	KeyboardState::Snapshot snapshot{};
+	engine::input::KeyboardState::Snapshot snapshot{};
 	if (FAILED(keyboard->GetDeviceState(sizeof(snapshot), snapshot.data()))) return false;
 	keyboardState_.Synchronize(snapshot);
 	keyboardSynchronized_ = true;
@@ -376,6 +376,11 @@ bool Input::PushKey(InputKey inputKey) const
 bool Input::TriggerKey(BYTE keyNumber) const
 {
 	return keyboardState_.Pressed(keyNumber);
+}
+
+bool Input::AnyKeyTriggered() const
+{
+	return keyboardState_.AnyPressed();
 }
 
 bool Input::TriggerKey(InputKey inputKey) const

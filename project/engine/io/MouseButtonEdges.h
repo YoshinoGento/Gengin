@@ -2,6 +2,8 @@
 #include <array>
 #include <cstddef>
 
+namespace engine::input {
+
 // One frame snapshot: short press/release pulses survive, multiple clicks coalesce.
 class MouseButtonEdges final {
 public:
@@ -57,3 +59,5 @@ private:
     std::array<const State*, kCount> states_{};
     std::array<Edges, kCount> edges_{};
 };
+
+} // namespace engine::input

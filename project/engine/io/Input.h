@@ -42,6 +42,7 @@ public:
 	/// <returns>トリガーか</returns>
 	bool TriggerKey(BYTE keyNumber) const; 
 	bool TriggerKey(InputKey key) const;
+	bool AnyKeyTriggered() const;
 	bool ConsumeTriggerKey(BYTE keyNumber);
 	bool ConsumeTriggerKey(InputKey key);
 	bool ReleaseKey(BYTE keyNumber) const;
@@ -84,13 +85,13 @@ private:
 	ComPtr<IDirectInput8> directInput = nullptr;
 
 	static constexpr DWORD kKeyboardEventCapacity = 256;
-	KeyboardState keyboardState_;
+	engine::input::KeyboardState keyboardState_;
 	bool keyboardBuffered_ = false;
 	bool keyboardSynchronized_ = false;
 
-	static constexpr int kMouseButtonCount = MouseButtonEdges::kCount;
+	static constexpr int kMouseButtonCount = engine::input::MouseButtonEdges::kCount;
 	static constexpr DWORD kMouseEventCapacity = 256;
-	MouseButtonEdges mouseEdges_;
+	engine::input::MouseButtonEdges mouseEdges_;
 	bool mouseBuffered_ = false;
 	bool mouseSynchronized_ = false;
 	Vector2 mousePosition_ = { 0.0f, 0.0f };

@@ -7,6 +7,8 @@
 
 namespace farm {
 
+// Owns the board. Systems submit candidate tiles here so irrigation and health caches
+// are invalidated at the same point as the edit, including when an edit is undone.
 class FarmGrid {
 public:
 	struct Snapshot {
@@ -30,11 +32,14 @@ public:
 	void UpdateGrowth(float deltaTime);
 	bool SelectTile(int index);
 
+	// Null outside the board. Do not retain the borrow across initialization or snapshot restore.
 	const FarmTile* GetTile(int index) const;
 	const FarmTile* GetSelectedTile() const;
+	// An invalid index or tile returns false without updating the board or its revisions.
 	bool SetTile(int index, const FarmTile& tile);
 	[[nodiscard]] static bool IsValidTile(const FarmTile& tile) noexcept;
 	void CaptureSnapshot(Snapshot& output) const;
+	// Undo may restore contents but not dimensions; all tiles are validated before mutation.
 	bool RestoreSnapshot(const Snapshot& snapshot);
 	// Explicit document/development replacement; ordinary Undo remains dimension-strict.
 	bool ReplaceSnapshot(const Snapshot& snapshot);

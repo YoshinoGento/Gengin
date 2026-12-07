@@ -4,6 +4,7 @@ cbuffer GrassScene : register(b0) {
     float4 lightDirectionIntensity;
     float4 wind; // world X/Z slopes, signed traveling phase, inverse bend reference height
     float4 wave; // fixed cloud-motion axis X/Z, spatial frequency, local phase spread
+    float4 footTrail[7]; // Current pressure first; previous positions remain in world space.
 };
 struct GrassOutput {
     float4 position : SV_POSITION;

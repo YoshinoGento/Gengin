@@ -65,8 +65,8 @@ public:
     FarmContestSubmissionSystem::Desk ReadPracticeDesk() const noexcept {
         return FarmContestSubmissionSystem::InspectDesk(practiceEconomy_,practiceDay_);
     }
-    FarmHarvestDisplaySystem::Snapshot ReadPracticeShelf() {
-        return practiceShelf_.Observe(practiceEconomy_,practiceDay_,FarmHarvestDisplaySystem::Selection::Explicit);
+    FarmHarvestDisplaySystem::Snapshot ReadPracticeShelf() const {
+        return practiceShelf_.Read(practiceEconomy_,practiceDay_,FarmHarvestDisplaySystem::Selection::Explicit);
     }
     bool NeedsMoreWaterHint() const noexcept { return waterHint_; }
     bool PinsWaterMeter() const noexcept;

@@ -6,7 +6,6 @@
 #include <cstdint>
 class GamePlaySessionSystem;
 class Camera;
-class FieldManager;
 class SkyboxManager;
 namespace editor { class GamePlayEditorBridge; }
 class GamePlayScene final : public BaseScene, public editor::GamePlayEditorScene {
