@@ -763,6 +763,7 @@
   <ItemGroup>
     <ClCompile Include="application\farm\render\FarmRenderer.cpp" />
     <ClCompile Include="application\farm\render\FarmArrivalRenderer.cpp" />
+    <ClCompile Include="application\farm\render\FarmFireflyRenderer.cpp" />
     <ClCompile Include="application\farm\system\FarmArrivalAudioSystem.cpp" />
     <ClCompile Include="application\farm\system\FarmContestAudioSystem.cpp" />
     <ClCompile Include="application\farm\system\FarmPestAudioSystem.cpp" />
@@ -823,6 +824,10 @@
     <ClInclude Include="application\farm\lab\TrialWaterPass.h" />
     <ClInclude Include="application\farm\lab\TrialWaterProbe.h" />
     <None Include="Resources\shader\TrialWater.PS.hlsl" />
+    <None Include="Resources\shader\FarmScenicPond.PS.hlsl" />
+    <None Include="Resources\shader\FarmScenicStream.PS.hlsl" />
+    <None Include="Resources\shader\FarmFirefly.VS.hlsl" />
+    <None Include="Resources\shader\FarmFirefly.PS.hlsl" />
     <None Include="Resources\shader\TrialRoutedWater.PS.hlsl" />
     <None Include="Resources\shader\TrialActiveWater.PS.hlsl" />
     <None Include="Resources\shader\TrialNoLaneWater.PS.hlsl" />
@@ -878,6 +883,7 @@
     <ClInclude Include="application\farm\system\FarmArrivalAudioSystem.h" />
     <ClInclude Include="application\farm\system\FarmContestAudioSystem.h" />
     <ClInclude Include="application\farm\render\FarmArrivalRenderer.h" />
+    <ClInclude Include="application\farm\render\FarmFireflyRenderer.h" />
     <ClInclude Include="application\farm\ui\FarmRuntimeLabels.h" />
     <ClInclude Include="application\farm\ui\FarmRuntimeAtlas.h" />
     <ClInclude Include="application\farm\system\FarmRuntimeController.h" />

@@ -5,9 +5,15 @@ import json
 import math
 import random
 import struct
+import tempfile
 import wave
 import generate_title_landscape as landscape
 import generate_title_grass as grass
+import farm_tour_land as tour
+import farm_scenic_river as river
+import farm_pier_path as trail
+import farm_walk_foliage as foliage
+import farm_meadow
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "project/Resources/farm/arrival"
@@ -15,7 +21,7 @@ Mesh = landscape.Mesh
 TREE_POSITIONS = ((-13,22),(-22,36),(6,30),(18,25),(28,42))
 GRASS_SEED = 71893
 SHADOW_PATCHES = 60
-GRASS_BOUNDS = (-30,30,-14,46)
+GRASS_BOUNDS = (-40,40,-24,56)
 GRASS_JITTER = .06
 GRASS_SCALE = (.95,1.05)
 # Runtime plot, two-track road, tool bench and close-up leaf, before wind/patch expansion.
@@ -24,49 +30,93 @@ GRASS_KEEPOUTS = (PLOT_KEEPOUT,(7.1,8.95,-15,24),
                  (-5.65,-3.60,6.5,7.7),(-5.6,-4.35,2.35,3.25))
 
 
-def build_grass_layout():
+def build_grass_layout(rows=None):
+    rows=river.sections() if rows is None else rows
     rng = random.Random(GRASS_SEED)
     patches = []
+    cells = {}
     x0,x1,z0,z1 = GRASS_BOUNDS
     for zi in range(int((z1-z0)/grass.PATCH_SPACING)+1):
         for xi in range(int((x1-x0)/grass.PATCH_SPACING)+1):
             x = x0+xi*grass.PATCH_SPACING+rng.uniform(-GRASS_JITTER,GRASS_JITTER)
             z = z0+zi*grass.PATCH_SPACING+rng.uniform(-GRASS_JITTER,GRASS_JITTER)
             scale = rng.uniform(*GRASS_SCALE)
+            west_core = -30.1<=x<=-14.9 and -14.1<=z<=46.1
+            if not west_core and (abs(x)>33+3.4*math.sin(z*.19)+2.1*math.sin(z*.41) or
+                                  z < -17+3.6*math.sin(x*.13) or z>49+3.8*math.cos(x*.22)):
+                continue
             extent = (scale*(grass.PATCH_RADIUS+grass.MAX_LEAN+grass.MAX_WIDTH/2)
                       +grass.MAX_WIND*(grass.MAX_HEIGHT*scale)**2/grass.BEND_HEIGHT)
-            if any(x+extent >= a and x-extent <= b and z+extent >= c and z-extent <= d
+            if trail.too_close(x,z,extent) or tour.in_scenic_gap(x,z,extent) or river.overlaps_grass(x,z,extent,rows) or any(x+extent >= a and x-extent <= b and z+extent >= c and z-extent <= d
                    for a,b,c,d in GRASS_KEEPOUTS):
                 continue
             patches.append({"position":[x,grass.terrain_height(x,z),z],"scale":scale,
-                            "yaw":0,"tint":[.40,.55,.22,1]})
+                            "yaw":((xi+3*zi+xi*zi)%4)*math.pi/2,"tint":foliage.meadow_tint(x,z)})
+            cells[xi,zi]=patches[-1]
+    for (xi,zi),patch in cells.items():
+        patch['exposedEdges']=sum(bit for dx,dz,bit in ((-1,0,1),(1,0,2),(0,-1,4),(0,1,8))
+                                  if (xi+dx,zi+dz) not in cells)
     patches.sort(key=lambda p: math.hypot(p["position"][0],p["position"][2]-8))
     if not 0 < len(patches) <= grass.MAX_PATCHES:
         raise ValueError("Arrival grass instance budget exceeded")
     return {"version":1,"shadowCount":min(SHADOW_PATCHES,len(patches)),"patches":patches}
 
 
+def write_asset_json(path,text):
+    # Readers may still hold the previous asset; never truncate its backing file in place.
+    with tempfile.NamedTemporaryFile(mode='w',encoding='ascii',dir=path.parent,delete=False) as out:
+        temp=Path(out.name)
+        out.write(text)
+    try:
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def save_grass():
     layout = build_grass_layout()
-    (OUT/"grass_layout.json").write_text(json.dumps(layout),encoding="ascii")
+    farm_meadow.bake_land(ROOT/'project/Resources/title/countryside_atlas.png',OUT/'meadow_land.png')
+    trail.bake_texture(OUT/'meadow_land.png',OUT/'pier_path.png')
+    for far,name in ((False,'meadow_near'),(True,'meadow_far')):
+        save(farm_meadow.build(far),name,raw_uv=True,indexed=True)
+    write_asset_json(OUT/"grass_layout.json",json.dumps(layout))
     return len(layout["patches"])
 
 
-def save(mesh, name, raw_uv=False):
+def save(mesh, name, raw_uv=False, out=OUT, indexed=False):
     lines = ["# Original geometry: tools/title/generate_farm_arrival.py", "s off"]
+    tables=({}, {}, {}) if indexed else None
+    faces=[]
+    def intern(table,line):
+        if line not in table:
+            table[line]=len(table)+1
+            lines.append(line)
+        return table[line]
     for points, uv, normal, material, _ in mesh.triangles:
+        face=[]
+        n=f"vn {-normal[0]:.6f} {normal[1]:.6f} {normal[2]:.6f}"
         for i in (0, 2, 1):
             p = points[i]
-            lines.append(f"v {-p[0]:.6f} {p[1]:.6f} {p[2]:.6f}")
+            position=f"v {-p[0]:.6f} {p[1]:.6f} {p[2]:.6f}"
             u, v = uv[i]
             if not raw_uv:
                 u = (material % 3 + .025 + u * .95) / 3
                 v = (material // 3 + .025 + v * .95) / 2
-            lines.append(f"vt {u:.6f} {1-v:.6f}")
-        lines.append(f"vn {-normal[0]:.6f} {normal[1]:.6f} {normal[2]:.6f}")
-    for i in range(len(mesh.triangles)):
-        lines.append("f " + " ".join(f"{3*i+j+1}/{3*i+j+1}/{i+1}" for j in range(3)))
-    (OUT / (name + ".obj")).write_text("\n".join(lines) + "\n", encoding="ascii")
+            texcoord=f"vt {u:.6f} {1-v:.6f}"
+            if tables is None:
+                lines.extend((position,texcoord))
+            else:
+                face.append('/'.join(str(intern(t,line)) for t,line in zip(tables,(position,texcoord,n))))
+        if tables is None:
+            lines.append(n)
+        else:
+            faces.append("f "+" ".join(face))
+    if tables is None:
+        for i in range(len(mesh.triangles)):
+            lines.append("f " + " ".join(f"{3*i+j+1}/{3*i+j+1}/{i+1}" for j in range(3)))
+    else:
+        lines.extend(faces)
+    (out / (name + ".obj")).write_text("\n".join(lines) + "\n", encoding="ascii")
     return len(mesh.triangles)
 
 
@@ -89,36 +139,42 @@ def cylinder(mesh, start, end, radius, material, section, segments=12):
         mesh.triangle((end,ring(end,i),ring(end,i+1)),((.5,.5),(0,0),(1,1)),material,section)
 
 
-def build_scenery(crowns=None):
+def build_scenery(crowns=None, water_out=None, rows=None):
     mesh = Mesh()
     mesh.ground()
+    tour.horizon(mesh)
     # Below all legal terrain levels (minimum=0); replaces only the flat ground draw.
     mesh.rectangle(*PLOT_KEEPOUT,-.225,landscape.DIRT,"under_plot",2)
-    mesh.rectangle(7.1,7.7,-15,24,-.227,landscape.DIRT,"road",1)
-    mesh.rectangle(8.35,8.95,-15,24,-.227,landscape.DIRT,"road",1)
+    rows=river.sections() if rows is None else rows
+    water=tour.shoreline(mesh,river.INLET)
+    tour.pier(mesh)
+    if water_out is not None:
+        water_out.append(water)
     for index,(x,z) in enumerate(TREE_POSITIONS):
-        tree = Mesh()
-        tree.tree(x,z,4.3,1.45,20261041+index,"trunk")
-        pivot = (x, landscape.ground_height(x,z)+2.0, z)
         crown = Mesh()
-        for tri in tree.triangles:
-            if tri[3] != landscape.FOLIAGE:
-                mesh.triangles.append(tri)
-                continue
-            local = tuple(tuple(p[i]-pivot[i] for i in range(3)) for p in tri[0])
-            crown.triangles.append((local,*tri[1:]))
+        pivot = foliage.tree(mesh,crown,x,z,20261041+index)
         if crowns is not None:
             crowns.append((pivot,crown))
+    river.add_channel(mesh,water,rows)
+    trail.append_verge(mesh)
     return mesh
 
 
 def save_scenery():
+    tour.bake_roads(save,ROOT)
     crowns = []
-    counts = {"scenery":save(build_scenery(crowns),"scenery")}
+    water=[]
+    rows=river.sections()
+    scenery=build_scenery(crowns,water,rows)
+    patch=trail.split_ground(scenery)
+    counts = {"scenery":save(scenery,"scenery"),"pier_path":save(patch,"pier_path",True),
+              "tour_pool":save(water[0],"tour_pool",raw_uv=True)}
+    for route in range(2):
+        counts[f'tour_road_{route}']=6*((tour.NORTH-tour.SOUTH)//tour.STEP)
     for i,(_,mesh) in enumerate(crowns):
         name = f"crown_{i}"
-        counts[name] = save(mesh,name)
-    return counts,[p for p,_ in crowns]
+        counts[name] = save(mesh,name,indexed=True)
+    return counts,[p for p,_ in crowns],river.bank_data(rows)
 
 
 def closed_rings(mesh,rings,material,section):
@@ -208,7 +264,7 @@ def save_tools():
 
 def build():
     OUT.mkdir(parents=True, exist_ok=True)
-    counts,pivots = save_scenery()
+    counts,pivots,banks = save_scenery()
 
     leaf = Mesh()
     # All blades grow upward from one rooted clump. The hero tip droops without folding back in X.
@@ -272,7 +328,7 @@ def build():
         with wave.open(str(OUT/'morning.wav'),'wb') as target:
             target.setparams(source.getparams())
             target.writeframes(source.readframes(source.getframerate()*16))
-    (OUT/"manifest.json").write_text(json.dumps({"triangles":counts,"crownPivots":pivots,"grassInstances":grass_count,
+    (OUT/"manifest.json").write_text(json.dumps({"triangles":counts,"crownPivots":pivots,"grassInstances":grass_count,"riverBanks":banks,
         "plotKeepout":PLOT_KEEPOUT,"authorship":"Original procedural geometry and impact sound; existing project countryside/packet textures and grass models reused."},indent=2)+'\n',encoding="ascii")
     print(json.dumps(counts),grass_count,"grass instances")
 
@@ -285,13 +341,14 @@ if __name__ == '__main__':
     group.add_argument('--tools-only', action='store_true')
     args = parser.parse_args()
     if args.scenery_only:
-        counts,pivots = save_scenery()
+        counts,pivots,banks = save_scenery()
         path = OUT/'manifest.json'
         manifest = json.loads(path.read_text(encoding='ascii'))
         manifest['triangles'].update(counts)
         manifest['crownPivots'] = pivots
         manifest['plotKeepout'] = PLOT_KEEPOUT
-        path.write_text(json.dumps(manifest,indent=2)+'\n',encoding='ascii')
+        manifest.update(riverBanks=banks,grassInstances=save_grass())
+        write_asset_json(path,json.dumps(manifest,indent=2)+'\n')
         print(f'PASS arrival scenery: {counts}')
     elif args.tools_only:
         path=OUT/'manifest.json'
@@ -304,6 +361,6 @@ if __name__ == '__main__':
         manifest = json.loads(path.read_text(encoding='ascii'))
         manifest['grassInstances'] = count
         path.write_text(json.dumps(manifest,indent=2)+'\n',encoding='ascii')
-        print(f'PASS arrival grass: {count} instances; other assets untouched')
+        print(f'PASS arrival grass: {count} instances; meadow meshes, turf and path texture baked')
     else:
         build()

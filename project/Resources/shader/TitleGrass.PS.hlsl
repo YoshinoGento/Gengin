@@ -32,13 +32,22 @@ PixelOutput main(GrassOutput input, bool front : SV_IsFrontFace) {
     PixelOutput output;
     float3 normal = normalize(input.normal)*(front ? 1 : -1);
     float3 direction = normalize(-lightDirectionIntensity.xyz);
+#ifdef FARM_MEADOW
+    float shade = saturate(input.shade);
+    float3 pigment = lerp(float3(.18,.30,.085),float3(.64,.81,.32),shade)*input.tint.rgb;
+#else
     float shade = min(3,floor(saturate(input.shade)*4))/3;
     float3 pigment = lerp(float3(.11,.22,.055),float3(.30,.44,.14),shade)*input.tint.rgb;
+#endif
     float visibility = Visibility(input.worldPosition,normal,direction);
     // Thin opaque leaves receive backlighting too; alpha/sorting are not involved.
     // Diffuse sky fill dominates: horizon ray changes cannot amplify ground-compensated light.
     float illumination = .90+.10*abs(dot(normal,direction))*visibility;
     float waveTint = .80+.20*input.wave;
+#ifdef FARM_MEADOW
+    // At grazing angles the bent tips catch more sky; do not brighten the whole ground.
+    waveTint += .21*saturate((shade-.32)*2)*input.wave*input.wave;
+#endif
     output.color = float4(pigment*lightColor.rgb*lightDirectionIntensity.w*illumination*waveTint,1);
 #ifndef TITLE_REFLECTION
     output.normal = float4(normal*.5+.5,1);

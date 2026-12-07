@@ -197,7 +197,9 @@ void RuntimeUI::DrawGuideSign(const Item& item, bool field, bool hover) {
         const Rect key=GuideLayout::keycap(item.rect);
         Panel(key,{.033f,.059f,.047f,1});
         const bool detail=item.request.action==Action::FieldDetails;
-        ValueText(detail ? "Tab" : item.request.action==Action::WalkToggle ? "F4" : "H",{key.x+(detail ? 6 : 10),key.y+2},key.x+key.width,{.93f,.82f,.57f,1},.65f);
+        const char* shortcut = detail ? "Tab" : item.request.action==Action::WalkToggle ? "F4" :
+            item.request.action==Action::EnterTour ? "F7" : "H";
+        ValueText(shortcut,{key.x+(detail ? 6 : 10),key.y+2},key.x+key.width,{.93f,.82f,.57f,1},.65f);
     }
     LabelQuad(item.label,GuideLayout::signText(item.rect,field),item.selected ? Vector4{1,.88f,.56f,1} : Vector4{.98f,.96f,.85f,1});
 }
@@ -542,7 +544,8 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
             Panel({item.rect.x-8,item.rect.y-2,item.rect.width+16,84},{.055f,.085f,.07f,.83f});
         }
         const bool fieldSign=view.compactHUD && (item.request.action==Action::FieldDetails ||
-            item.request.action==Action::OpenControlGuide || item.request.action==Action::WalkToggle);
+            item.request.action==Action::OpenControlGuide || item.request.action==Action::WalkToggle ||
+            item.request.action==Action::EnterTour);
         if (fieldSign || (view.controlGuide && button)) {
             DrawGuideSign(item,fieldSign,item.rect.Contains(pointer));
             continue;

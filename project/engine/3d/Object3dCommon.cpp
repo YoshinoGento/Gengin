@@ -482,6 +482,50 @@ void Object3dCommon::CreateShadowRootSignature() {
 	}
 }
 
+namespace {
+D3D12_GRAPHICS_PIPELINE_STATE_DESC OpaqueObjectDesc(ID3D12RootSignature* root,IDxcBlob* vs,IDxcBlob* ps) {
+    static const D3D12_INPUT_ELEMENT_DESC inputLayout[] = {
+        { "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
+        { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 16, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
+        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, 28, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
+    };
+
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc = {};
+    psoDesc.pRootSignature = root;
+    psoDesc.InputLayout = { inputLayout, _countof(inputLayout) };
+    psoDesc.VS = { vs->GetBufferPointer(), vs->GetBufferSize() };
+    psoDesc.PS = { ps->GetBufferPointer(), ps->GetBufferSize() };
+    psoDesc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+    psoDesc.BlendState.RenderTarget[1].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+    psoDesc.DepthStencilState.DepthEnable = true;
+    psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
+    psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
+    psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+    psoDesc.NumRenderTargets = 2;
+    psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+    psoDesc.RTVFormats[1] = DXGI_FORMAT_R8G8B8A8_UNORM;
+    psoDesc.SampleDesc.Count = 1;
+    psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
+	// Clip geometry outside the camera depth range before depth testing.
+	psoDesc.RasterizerState.DepthClipEnable = TRUE;
+    psoDesc.RasterizerState.FillMode=D3D12_FILL_MODE_SOLID;
+    return psoDesc;
+}
+}
+
+Microsoft::WRL::ComPtr<ID3D12PipelineState> Object3dCommon::CreateStaticOpaquePass(const wchar_t* pixelPath) const {
+    if(!dxCommon_ || !rootSignature_ || !pixelPath) return {};
+    const auto vs=dxCommon_->CompileShader(L"Resources/shader/Object3D.VS.hlsl",L"vs_6_0");
+    const auto ps=dxCommon_->CompileShader(pixelPath,L"ps_6_0");
+    if(!vs || !ps) return {};
+    auto desc=OpaqueObjectDesc(rootSignature_.Get(),vs.Get(),ps.Get());
+    desc.RasterizerState.CullMode=D3D12_CULL_MODE_NONE;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> result;
+    if(FAILED(dxCommon_->GetDevice()->CreateGraphicsPipelineState(&desc,IID_PPV_ARGS(&result)))) return {};
+    return result;
+}
+
 void Object3dCommon::CreateGraphicsPipelineStates() {
     ID3D12Device* device = dxCommon_->GetDevice(); // ★ここでも device を定義
     auto vs = dxCommon_->CompileShader(L"Resources/shader/Object3D.VS.hlsl", L"vs_6_0");
@@ -503,31 +547,7 @@ void Object3dCommon::CreateGraphicsPipelineStates() {
         return;
     }
 
-    D3D12_INPUT_ELEMENT_DESC inputLayout[] = {
-        { "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
-        { "NORMAL",   0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 16, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
-        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT,       0, 28, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
-    };
-
-    D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc = {};
-    psoDesc.pRootSignature = rootSignature_.Get();
-    psoDesc.InputLayout = { inputLayout, _countof(inputLayout) };
-    psoDesc.VS = { vs->GetBufferPointer(), vs->GetBufferSize() };
-    psoDesc.PS = { ps->GetBufferPointer(), ps->GetBufferSize() };
-    psoDesc.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-    psoDesc.BlendState.RenderTarget[1].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-    psoDesc.DepthStencilState.DepthEnable = true;
-    psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
-    psoDesc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-    psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
-    psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-    psoDesc.NumRenderTargets = 2;
-    psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-    psoDesc.RTVFormats[1] = DXGI_FORMAT_R8G8B8A8_UNORM;
-    psoDesc.SampleDesc.Count = 1;
-    psoDesc.SampleMask = D3D12_DEFAULT_SAMPLE_MASK;
-	// Clip geometry outside the camera depth range before depth testing.
-	psoDesc.RasterizerState.DepthClipEnable = TRUE;
+    auto psoDesc=OpaqueObjectDesc(rootSignature_.Get(),vs.Get(),ps.Get());
 
     D3D12_CULL_MODE cullModes[] = { D3D12_CULL_MODE_NONE, D3D12_CULL_MODE_FRONT, D3D12_CULL_MODE_BACK };
     for (int i = 0; i < 3; ++i) {

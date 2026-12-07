@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>池に注ぐ小川｜水路農業 技術調査・実装計画</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#222e2c;background:#fafbf8;font:16px/1.8 "Yu Gothic",Meiryo,sans-serif}
+main{max-width:920px;margin:auto;padding:40px 22px 80px}header{border-bottom:3px solid #29644f;padding:14px 0 22px}
+h1{font-size:2.15rem;margin:0}h2{font-size:1.45rem;border-top:1px solid #adbbb1;padding-top:20px;margin-top:40px}h3{font-size:1.05rem;margin-bottom:3px}
+p{margin:.5em 0 1em}a{color:#075b76;text-underline-offset:3px}nav{display:flex;gap:1em;flex-wrap:wrap}
+figure{margin:1.2em 0}figure img,svg{display:block;width:100%;max-width:760px;height:auto}figcaption,small{color:#465953;font-size:.9rem}
+dt{font-weight:bold;margin-top:14px}dd{margin:.2em 0 .8em}li{margin:.5em 0}code{font:.92em Consolas,monospace;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:560px}td,th{border-bottom:1px solid #c6cec7;text-align:left;padding:9px;vertical-align:top}th{background:#e3eee7}strong{color:#214d3c}
+@media print{main{max-width:none;padding:0}nav{display:none}figure,tr,h2,h3{break-inside:avoid}h2,h3{break-after:avoid}a{color:inherit}}
+</style>
+<main>
+<header><small>水路農業 / 散策景観 / 2026年12月5日 / 調査・提案、未実装</small>
+<h1>池に注ぐ小川</h1>
+<p>昼は石の下流側にだけ白い筋がほどける。夜は流れ込みで月の光が細かく割れ、その隣の静かな池ではゆっくり揺れる。同じ光が、水の動きの違いで別の表情に見える川を目指す。</p>
+<nav><a href="#site">配置図</a><a href="#evidence">調査と判断</a><a href="#design">実装設計</a><a href="#steps">作業順</a><a href="#gate">採用基準</a></nav></header>
+
+<h2>結論：川底を止めて、水の動きだけを描く</h2>
+<p>最初に試すのは、<strong>地形に沿う静的な帯メッシュ＋川の長さに沿って動く波＋石の後ろだけの泡</strong>。水を毎フレーム物理計算しない。急な曲がりや石の両脇で流れが不自然な場合だけ、場所ごとの流向を記録した小さなテクスチャ（Flow Map）を試す。どちらを採用するかは同じ川で比較する。初めから「最も美しく速い」とは断定しない。</p>
+<p><b>守るもの：</b>畑の水量・水門・収穫、道路2種と歩行者、桟橋への徒歩経路・足音、飛行と着地、池の月明かり・ホタル。小川は灌漑の新しい水源ではない。泳ぎ・渡渉・水汲み・増水は今回の対象外。</p>
+
+<h2 id="site">01　どこから眺めるか</h2>
+<figure>
+<svg viewBox="0 0 720 375" role="img" aria-label="上が北。畑の西の池へ、北西から小川が流れ込む候補。南岸の桟橋と東の道はそのまま。">
+<rect width="720" height="375" fill="#eef2df"/>
+<path d="M621 0 L621 375" stroke="#c0ac82" stroke-width="19"/>
+<rect x="432" y="224" width="88" height="106" fill="#b8cf83" stroke="#788959"/>
+<ellipse cx="377" cy="255" rx="35.2" ry="23.1" fill="#72acb4" stroke="#347e89" stroke-width="2"/>
+<path d="M212 24 Q255 79 247 123 T277 161 Q309 167 310 185 T351 239" fill="none" stroke="#adbea2" stroke-width="22"/>
+<path d="M212 24 Q255 79 247 123 T277 161 Q309 167 310 185 T351 239" fill="none" stroke="#387d96" stroke-width="10" stroke-dasharray="10 4"/>
+<g fill="#647e60"><circle cx="333" cy="123" r="8"/><circle cx="542" cy="35" r="8"/></g>
+<path d="M535 343 L379 321 Q363 317 368 291" fill="none" stroke="#705a37" stroke-width="3" stroke-dasharray="5 4"/>
+<rect x="360" y="259" width="15" height="32" fill="#bb935c" stroke="#675135"/>
+<g font-family="sans-serif" font-size="15" fill="#243936">
+<text x="31" y="34">北 ↑　+Z</text><text x="232" y="30">① 上流の湧き口（候補）</text>
+<text x="52" y="133">② 曲がりと石の瀬</text><text x="323" y="203">③ 減速する流れ込み</text>
+<text x="301" y="298">桟橋</text><text x="459" y="278">畑</text><text x="556" y="358">散策開始</text>
+<text x="642" y="164">道路</text><text x="20" y="353">破線：川の候補線 ／ 茶の点線：既存の徒歩経路の概略</text></g></svg>
+<figcaption>設計模式図。川の幅・岸・木の大きさ・曲線は説明用。水色の池と南岸の桟橋は現行、破線の川はまだ存在しない。東の道は直線型だけを図示。</figcaption></figure>
+<p>候補中心線（ワールド X,Z、m）は <code>(-24,31) → (-20,26) → (-20.8,22) → (-18.1,18.5) → (-15.2,17.8) → (-14.2,14.5) → (-11.4,11.5)</code>。折れ線長は約25.4 m。幅1.2～2.4 mは試作値。終端は固定座標を池に突き刺さず、実際の岸の頂点列に合わせる。既存の池中心は(-9,10)、桟橋中心Xは-9.85、編集可能な畑を保護する範囲はX=-4～4。両岸とも歩けるか、飛行で湧き口の裏が見えても破綻しないかは未確認。</p>
+<figure><img src="river_research_20261205/pier-night.png" width="1280" height="720" alt="現行の桟橋の先端から見た夜の池。手前に月の反射、対岸に小さなホタルの光が見える。">
+<figcaption>比較の基準：通常版で以前に撮影した実画面。手前の反射と対岸のホタルが見どころ。新しい川の完成予想図ではない。川全域に発光粒や白い泡を足すとこの明暗差を失う。</figcaption></figure>
+
+<h2 id="evidence">02　一次資料から選ぶ</h2>
+<div class="scroll"><table><thead><tr><th>手法・資料</th><th>このゲームで借りる点</th><th>採らない点・理由</th></tr></thead><tbody>
+<tr><td><a href="https://irma.nps.gov/DataStore/FileSource/Get/2248118?filename=WadeableStreams_SOP04-SiteEstablishment.pdf#page=4">米国国立公園局：瀬・淵・平瀬の区別</a>、<a href="https://www.usgs.gov/water-science-school/science/water-color">USGS：水の色</a></td><td>浅い礫の瀬だけ波を細かくし、流れ込みの脇では水面を静める。砂・泥・水を通る距離で色を変える。</td><td>白波やターコイズ色を全面に敷かない。現実の河川分類は観察の手本で、本作の流速や水質の測定値ではない。</td></tr>
+<tr><td><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/water-body-actors-in-unreal-engine">Epic：Water Body Actors</a></td><td>中心線の制御点に幅・深さ・速さを持たせ、岸と流れを一緒に編集する。</td><td>広域タイル管理やエディタを移植しない。短い固定景観なら既存のPython生成器で焼ける。</td></tr>
+<tr><td><a href="https://cdn.fastly.steamstatic.com/apps/valve/2010/siggraph2010_vlachos_waterflow.pdf">Valve：Water Flow、特にスライド9・19～40</a></td><td>水面の模様を流向に沿って移動させる。石を避ける局所流が必要なら流向マップ＋半周期ずらした2層を試す。</td><td>2層にするだけでは反復や脈動が残る。石の周囲と合流部で確認する。Valveの機種・命令数・プレイテスト結果は本作の成績ではない。</td></tr>
+<tr><td><a href="https://www.gdcvault.com/play/1015309/Water-Technology-of">Naughty Dog：Water Technology of Uncharted</a>、<a href="https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models">GPU Gems：Effective Water Simulation</a></td><td>輪郭はメッシュ、細波は照明用の法線で表す。近距離で必要な水面の細かさを川全体の頂点数に転嫁しない。</td><td>大洋のLODや船を揺らす波は、狭い小川の岸・浅瀬・石裏の説得力に直接効かない。</td></tr>
+<tr><td><a href="https://doi.org/10.1111/j.1467-8659.2009.01618.x">Brunetonほか：距離に応じた波と反射</a></td><td>遠くの細波が1画素未満になったら、鋭い点滅を弱め、少し広い反射に移す。徒歩だけでなく飛行時にも効く考え方。</td><td>論文の海面全体の手法を再現しない。画素微分で短い波を減衰させる小さな近似から始める。</td></tr>
+<tr><td><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/single-layer-water-shading-model-in-unreal-engine">Epic：Single Layer Water</a></td><td>水底の見え方と、水面で反射する空を分ける。深みの色を単なる青い上塗りにしない。</td><td>同手法の実屈折には既に描いたシーンの色・深度と専用パスが要る。初版は不透明な疑似水底。水中の動く物や木の本物の屈折像は映らない。</td></tr>
+<tr><td><a href="https://gpuopen.com/manuals/fidelityfx_sdk/techniques/stochastic-screen-space-reflections/">AMD：SSSR</a>、<a href="https://dev.epicgames.com/documentation/unreal-engine/planar-reflections?application_version=4.27">Epic：Planar Reflections</a></td><td>映り込みが本当に不足した場合の比較対象。まず静的な対岸シルエットを含む低解像度環境表現を1地点で試す。</td><td>SSRは画面外の情報を失い、AMD版は階層深度・ノイズ除去等が必要。平面反射は反射視点で再描画し、曲がり・高低差のある水面も一平面では合わない。初版は両方見送る。</td></tr>
+<tr><td><a href="https://matthias-research.github.io/pages/publications/hfFluid.pdf">Chentanez・Müller：高さ場と飛沫粒子</a></td><td>将来、水門で水位を変えたり物体で波を起こしたりするなら再検討する。</td><td>固定の景観にはシミュレーション状態・計算格子・粒子の相互作用を持つ理由がない。FFTの海面や全面の流体粒子も候補外。</td></tr>
+</tbody></table></div>
+
+<h2>03　このプロジェクトで確認した事実</h2>
+<ul>
+<li><a href="../../project/Resources/shader/FarmScenicPond.PS.hlsl">池のPixel Shader</a>には既に3方向の波の傾き、視線角で変わる空の反射、Directional Lightのハイライト、砂利・浅瀬の集光模様・夜の光点がある。岸からの座標で深さを近似し、シーン色・深度はサンプルしていない。<strong>足りないのは「青さ」より、曲がりを下る流れと、止まって見える川底の対比。</strong></li>
+<li><a href="../../tools/title/farm_tour_land.py">景観生成器</a>では、池の水面と湿った岸が同じ輪郭頂点を使う。<a href="../../project/application/farm/system/FarmTourSystem.h">徒歩・着地</a>の池判定は逆に楕円近似＋桟橋例外。そこへ別の矩形判定を継ぎ足すと、見える岸と歩ける岸がずれる。地面は歩行側でも格子の対角線を含めて高さを再現している。</li>
+<li><a href="../../project/application/farm/render/FarmArrivalRenderer.cpp">景観Renderer</a>は池を専用の不透明PSOで描き、草の後でホタルを描く。<a href="../../project/Resources/shader/Object3D.VS.hlsl">既存VS</a>の入力は位置・UV1組・法線。自由な第2UVや頂点カラーはない。<a href="../../project/engine/3d/Model.cpp">Model</a>はAssimpのUV反転も使う。属性をいくつも無償で渡せる前提にしない。</li>
+<li><a href="water_integration/README.md">既存の灌漑試験</a>では、RTX 4060 Laptop・内部1080p・15水路で、現行PSの中央値56.43µsに対し「活動辺だけ列挙」が92.38µsだった。これは別の画面・別の描画区間の過去測定。<strong>川の予測値には使わない。</strong> 処理を減らしたつもりでも速くなるとは限らない、という比較方法だけ受け継ぐ。</li></ul>
+
+<h2 id="design">04　作り方と責務</h2>
+<dl>
+<dt>地形と当たり判定を同時に焼く</dt><dd>景観専用の中心線に幅・深さ・見せたい速さを付ける。曲がりで細かく再サンプルし、岸・水面・湿った土・草の除外範囲を同じ断面列から生成。陸のメッシュを局所的に切るか岸まで再三角形化し、水面と地面を同じ高さで重ねない。複製した全地形を毎フレーム変形しない。合流部は池の岸を1区間だけ開け、最後の断面と頂点・高さを共有。岸の重なり、逆勾配、ゼロ長・自己交差・反転した三角形は生成時に拒否する。</dd>
+<dt>A：追加テクスチャなしの流れ</dt><dd>横断方向をUV.x（両岸が±1）、上流からの距離または通過時間をUV.yとする。水面の模様はこの座標で下流へ、砂利と濡れ土はワールド座標に固定。川底の歪みは小さく、横に流さない。曲がりではUV方向とワールド法線を一致させる。必要なら座標の画素微分から接線を復元し、行列式がほぼゼロなら大きな波だけに戻す。岸と深さは初版では横断形状から導く近似。任意の深度・流向・泡を1組のUVに同時に詰めない。</dd>
+<dt>B：曲がりと石裏だけ詳しくする</dt><dd>Aで流れが石を貫いて見えたら、小さな線形データテクスチャを1枚、生成時に焼く。例：RG＝符号付きの流向を0～1に変換、B＝泡の出やすさ、A＝相対深さ。読み出しはリニア、sRGB変換なし。ベクトルが相殺される岸やMipでは正規化前に長さを検査する。流向0なら静水。2位相で流すのは波模様だけ。泡は石の風下でなく<strong>下流側</strong>に短く発生し消える。石の位置とマスクの座標を共通化する。</dd>
+<dt>水色・光の設計</dt><dd>昼は浅い部分に河床の灰褐色を残し、深い部分だけ青緑へ。水深に相当する光路長が増えるほど底色を減衰させる（必要なら <code>T=exp(-吸収係数×光路長)</code>、これは焼いた深さに基づく近似）。光路長には上限を設け、浅い角度では空の反射を優先。夕方・夜は既存の光源方向と空色を共有し、川独自の月や時計を作らない。速い浅瀬の月光は細切れ、池では幅のある光にする。ホタルは既存の岸を主体にし、川全域に発光点を複製しない。</dd>
+<dt>低負荷にする順序</dt><dd>まず帯1枚・材質1つ・カメラ外カリング。石・岸は既存景観に焼く。遠くは波の振幅・微細な泡を画素被覆で減衰させる。詳細を消すだけでは演算は減らないので、必要なら遠景用の簡略PSを区間単位で比較する。石の数だけDrawや粒子を増やさない。時間は有界にし、異なる速さの模様が時計の折り返しで跳ねないよう、周期に整合する位相で駆動する。</dd>
+<dt>所有者とDirectX 12の境界</dt><dd>生成器が固定データを所有し、散策Systemは岸と歩行面だけを読む。Rendererは昼夜・天候・時刻を受け取って描くだけ。Game・UI・FarmIrrigationSystemに川の更新を追加しない。既存のStatic Object Passを使い、色・法線MRT／Depth Writeの契約を維持。水面はShadow casterに追加しない。岩や岸が既存の影メッシュに入る分はGPU計測に含める。</dd>
+<dd>初版はシーン色コピー・新規RT・Compute・UAVなし。固定VB/IBと必要なSRVはロード時だけ確保。欠損・NaN・範囲外・空配列・生成失敗では川の表示と通行禁止範囲を一緒に無効化し、既存の散策は残す。無効時用に川で切っていない元の地形を選ぶ。池を含む既存必須資産の失敗規約を変えない。リロード・終了時のUpload領域／Descriptor／Resourceの再利用は利用QueueのFence完了後。将来屈折を足す場合も書込中のRTVを同時にSRVとして読まない。<a href="https://learn.microsoft.com/en-us/windows/win32/direct3d12/using-resource-barriers-to-synchronize-resource-states-in-direct3d-12">Microsoft：Resource Barrier</a>、<a href="https://learn.microsoft.com/en-us/windows/win32/direct3d12/executing-and-synchronizing-command-lists">QueueとFence</a>。</dd>
+</dl>
+
+<h2 id="steps">05　実装の順番と止めどころ</h2>
+<ol>
+<li><b>基準を採る。</b> 現行Releaseの複製で、畑・桟橋昼／夜・上空の同一カメラと入力軌跡を保存。新しい川を眺める地点も座標を控える。通常版とユーザーのセーブはそのまま。</li>
+<li><b>灰色の川で歩く。</b> 直線・カーブ1つ・石1つ・合流部だけを地形に置く。光や泡は不要。両岸・桟橋へ歩ける、最速移動でも水面にすり抜けない、飛行から川上で降りても届く岸に着地することを先に通す。道が分断される案はコースを引き直す。新しい通行制限や橋が必要なら通常版に入れる前に相談。</li>
+<li><b>Aを作る。</b> 固定した砂利の上を細波が曲がりながら通るところまで。まず昼の下流方向をUI・音なしで判別できるか見る。見下ろし時の縞、カーブ内側の伸び、池へ入った途端に模様が切れる問題を解消する。</li>
+<li><b>Bを同じ川で比較。</b> 石の後ろと細い瀬だけ流向・泡を足す。カメラ・時刻・水色・光源・川幅は固定し、Aとの差だけを録画。違いが通常の歩行距離で判別できない、または予算を超えるならAで止める。</li>
+<li><b>池の改善を別の比較にする。</b> 川の採否と切り離し、現行の池と、月光の広がり・遠距離のちらつきだけを改善した池を比較。昼の浅瀬、夜の桟橋、時間切替、雨天、視点を振った動画を見る。静水の落ち着きやホタルの視認性が落ちるなら池だけ従来版に戻す。</li>
+<li><b>検証してから通常版へ。</b> 景観・移動・カメラ・桟橋の音・農作業を回帰。独立した中間フォルダでx64 Releaseをビルドし、検証コピーでタイトル→畑→池→川沿い→飛行→着地→畑へ復帰。採用した実行ファイル・資産とmanifestを照合。既存セーブ、提出用ZIP、GitHubは更新対象外。</li>
+</ol>
+
+<h2 id="gate">06　何をもって採用するか</h2>
+<p><strong>以下は合否を決めるための暫定予算で、測定結果ではない。</strong> 基準A0＝従来版、A＝同じカメラで基本の川あり、B＝同じ川＋詳細。A0→Aで川全体、A→Bで追加表現の価値を判定する。池の変更は独立のON/OFFで測る。</p>
+<div class="scroll"><table><thead><tr><th>観点</th><th>試験と判定</th></tr></thead><tbody>
+<tr><td>きれいか、流れが読めるか</td><td>岸の目線・桟橋・飛行から昼夕夜を各10秒撮影。A/Bの名を伏せ、できれば初見3人に下流を指してもらう。目安は3人中2人以上が岩の両側で方向を判別。好みは別に聞く。停止した砂利、石裏の白筋、桟橋の夜景という3つの見どころを個別に確認。</td></tr>
+<tr><td>ちらつき・継ぎ目</td><td>時間を固定して移動した映像と、カメラを固定して時刻を進めた映像を分ける。上空の白い点滅、岸の草の貫通、池との二重面、25秒の位相折り返し、夜の白飛びを検査。上空でも湧き口や河口が切りっぱなしなら不採用。</td></tr>
+<tr><td>CPU／GPU</td><td>RTX 4060 Laptopを一次基準、x64 Release、内部1280×720／1920×1080。近距離最大水面占有・桟橋・飛行・川が映らない畑で、温度・電源モード・VSync・他プロセスの条件を記録。順番を交替して各3回、ウォームアップ後に各300フレーム以上。CPU、Direct Queueの川パス、フレーム全体の中央値／P95を別々に集計。<b>1080pの最悪視点で全体のGPU P95増分≤0.30ms、CPU P95増分≤0.10ms</b>を仮目安とし、元のフレーム時間に余裕がないならさらに厳しくする。差が測定のばらつきに埋もれる場合は「高速化した」としない。</td></tr>
+<tr><td>描画・メモリ</td><td>初版の川面は可視時＋1 Draw目標、不可視時は川面0。追加画面サイズRTは0、毎フレーム動的確保は0を目標。カリングと岸の追加によるShadow/GPU全体の負荷も記録。PIXでDraw・PS実行・パス順を確認。Bの例：128×64 RGBA8＝Mipなし32KiBの画素データ。これは実VRAMではない。Mip・配置アラインメント・アップロード・PSO・VB/IB・Descriptor数を別に確認。<a href="https://learn.microsoft.com/en-us/windows/win32/direct3d12/timing">Microsoft：GPU Timestampの単位・PIX</a>。</td></tr>
+<tr><td>遊びを変えていないか</td><td>同一初期条件で畑の給水・収穫・Undo/Redo・ロード前後を比較。桟橋までの往復、土／板の足音、視点だけの回転、Tab着地・着地取消、道2種と農家の通行を確認。同一点に着地できない場合の安全な復帰も試す。異常資産・シーン切替の反復で解放漏れや消えない通行禁止帯がないか確認。</td></tr>
+</tbody></table></div>
+<p>測定の出発点は本作の <a href="../../project/application/farm/lab/TrialWaterProbe.h">TrialWaterProbe</a>。既存の試験用スコープは農場の川の計測ではない。通常版用の独立検証構成で適切な区間にマーカーを置き、Queryの読出しはFence完了後に行う。</p>
+<h3>次の一手</h3><p>次は「灰色の川」の隔離試作。畑から池へ向かう途中で水の入口に気づくか、桟橋から左を見たときに川をたどりたくなるか。ここを歩いて確かめてから、流向マップや泡に時間をかける。</p>
+</main></html>

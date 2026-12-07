@@ -81,18 +81,28 @@ foreach ($clip in $speech.clips) {
     if ((Get-FileHash -LiteralPath $copied).Hash.ToLowerInvariant() -ne $clip.sha256) { throw 'Copied speech hash mismatch' }
 }
 $copiedBinary = $null
+$roadVoices = Join-Path $resources 'farm/farmer/voice'
+foreach ($row in 0..11) {
+    $file = 'road_{0:D2}.wav' -f $row
+    if ((Get-FileHash -LiteralPath (Join-Path $roadVoices $file)).Hash -ne
+        (Get-FileHash -LiteralPath (Join-Path $target "Resources/farm/farmer/voice/$file")).Hash) {
+        throw "Road voice copy differs: $file"
+    }
+}
 foreach ($name in @('dxcompiler.dll','dxil.dll')) { Copy-Item -LiteralPath (Join-Path $release $name) -Destination $target }
 Get-ChildItem -LiteralPath $release -Filter '*.cso' -File | Copy-Item -Destination $target
 Copy-Item -LiteralPath (Join-Path $root 'generated/codex_checks/contest_finish_20261027/review/Licenses') -Destination $target -Recurse
-$edition = if ($FirstPerson) { '一人称農業' } elseif ($CanalLab) { '水路の試験田' } elseif ($PondBank) { '池岸の畑' } elseif ($MainGame) { '大会本編' } elseif ($ParticleShowcase) { 'パーティクルエフェクト' } else { 'ゲームシステム体験版' }
+$edition = if ($FirstPerson) { '農場散策' } elseif ($CanalLab) { '水路の試験田' } elseif ($PondBank) { '池岸の畑' } elseif ($MainGame) { '大会本編' } elseif ($ParticleShowcase) { 'パーティクルエフェクト' } else { 'ゲームシステム体験版' }
 $credits = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'exhibition/CREDITS.txt')).Replace('ゲームオーバー演出デモ版',$edition)
 $credits += "`r`n雨音・害虫駆除音: プロジェクト内の音声合成で生成。Resources/farm/weather/audio と pests/audio の manifest.json を参照。`r`n"
+$credits += [Environment]::NewLine + [IO.File]::ReadAllText((Join-Path $roadVoices 'CREDITS.txt'))
 [IO.File]::WriteAllText((Join-Path $target 'CREDITS.txt'), $credits, [Text.UTF8Encoding]::new($true))
 New-Item -ItemType Directory -Path (Join-Path $target 'Settings') | Out-Null
 if ($FirstPerson) {
     New-Item -ItemType Directory -Path (Join-Path $target 'Settings/runtime') | Out-Null
     New-Item -ItemType File -Path (Join-Path $target 'Settings/runtime/first_person.flag') | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'first_person_readme.txt') -Destination (Join-Path $target 'README.txt')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch_farm_tour.cmd') -Destination (Join-Path $target 'Play.cmd')
 } elseif ($CanalLab) {
     New-Item -ItemType Directory -Path (Join-Path $target 'Settings/runtime') | Out-Null
     New-Item -ItemType File -Path (Join-Path $target 'Settings/runtime/canal_workshop.flag') | Out-Null

@@ -8,6 +8,7 @@
 #include "farm/render/FarmCarrotGripPose.h"
 #include "farm/render/FarmPondLayout.h"
 #include "3d/Object3d.h"
+#include "3d/Camera.h"
 #include "3d/ModelManager.h"
 #include <filesystem>
 
@@ -38,13 +39,16 @@ bool FarmRenderer::Initialize(Object3dCommon* common, ModelManager* models, Text
 	}
 	meshModels_=loaded;
 	cropsReady_=cropsReady;
+    auto* textures=TextureManager::GetInstance();
+    spectatorAlbedo_=textures->LoadTexture2D("Resources/farm/farmer/spectator_albedo.png");
+    if(!spectatorAlbedo_.IsValid() || spectatorAlbedo_==textures->GetFallback2D()) return false;
 	common_=common;
     liveCrops_.reserve(kMaximumCropParts);
 	whiteTexture_=whiteTexture;
     farmerPalette_=TextureManager::GetInstance()->LoadTexture2D("Resources/farm/farmer/palette.png");
     constexpr size_t kToolParts=4+2; // Four simultaneous cans and the handle/blade of one hoe.
     constexpr size_t kReserve=kMaximumParts+kMaximumTargetParts+kMaximumCropParts+kMaximumHarvestParts+FarmPestMeshParts::kCapacity+kToolParts;
-    constexpr size_t kFarmerParts=6+2; // Six body/tool pieces and the two transient furrow pieces.
+    constexpr size_t kFarmerParts=6+2+7*tour::Traffic::capacity;
 	parts_.reserve(kReserve+kFarmerParts+kFarmPondParts+kGripParts);
 	objects_.reserve(kReserve+kFarmerParts+kFarmPondParts+kGripParts);
 	return true;
@@ -54,7 +58,7 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
 	int hoveredTileIndex, const FarmHarvestVisualSystem* harvest, bool showSelection, const FarmPestVisualSystem* pests,
 	const vegetation::WindFrame& wind,const FarmBrushPlaySystem* brush,const FarmActionParticles* actions,const FarmerPose* farmer,
     const Vector3* pondHoeTip,const CarrotGrip& grip,std::span<const FarmIrrigationTileFlow> flow,std::span<const Vector4> waterSamples,
-    std::span<const Vector4> waterPorts,float waterClock,int guidedTile) {
+    std::span<const Vector4> waterPorts,float waterClock,int guidedTile,const tour::Traffic* traffic) {
     liveCrops_.clear(); preparedBoard_=nullptr;
 	parts_.clear();
 	lastDrawTileCount_ = 0;
@@ -120,6 +124,7 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
 		lastDrawTileCount_ += tileParts.count > 0 ? 1 : 0;
 	}
 	const auto livePartEnd = parts_.size();
+    if(traffic) VisitSpectators(*traffic,camera->GetTranslate(),[this](const FarmMeshPart& p){parts_.push_back(p);});
     if (farmer) {
         const auto body=BuildFarmerModel(*farmer);
         parts_.insert(parts_.end(),body.begin(),body.end());
@@ -187,7 +192,7 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
 		Model* desired=meshModels_[shape];
 		if (object.GetModel() != desired) { object.SetModel(desired); }
         const bool farmerMesh=part.shape>=FarmMeshShape::FarmerBody && part.shape<=FarmMeshShape::FarmerHoe;
-        object.SetTexture(farmerMesh ? farmerPalette_ : whiteTexture_);
+        object.SetTexture(part.shape>=FarmMeshShape::SpectatorStraw ? spectatorAlbedo_ : farmerMesh ? farmerPalette_ : whiteTexture_);
         Vector3 touch{};
         if (cropCursor<liveCrops_.size() && liveCrops_[cropCursor].part==index) {
             const auto& crop=liveCrops_[cropCursor++];

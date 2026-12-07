@@ -24,7 +24,7 @@ inline constexpr std::array<std::array<Label,4>, static_cast<std::size_t>(FarmCo
         {Label::CheerPortraitL0,Label::CheerPortraitL1,Label::CheerPortraitR0,Label::CheerPortraitR1},
         {Label::CheerGuestsL0,Label::CheerGuestsL1,Label::CheerGuestsR0,Label::CheerGuestsR1}
 }};
-inline void Build(View& view, const FarmContestCheerSystem::Frame& frame) {
+inline void Build(View& view, const FarmContestCheerSystem::Frame& frame,bool besideSpecimen=false) {
     using Side = FarmContestCheerSystem::Side;
     const int pair = static_cast<int>(frame.pair);
     if (pair < 0 || pair >= static_cast<int>(kLines.size()) ||
@@ -32,6 +32,7 @@ inline void Build(View& view, const FarmContestCheerSystem::Frame& frame) {
         !std::isfinite(frame.opacity) || frame.opacity <= 0 || !std::isfinite(frame.entrance)) return;
     const bool left = frame.side == Side::Left;
     auto body = left ? kLeftBody : kRightBody;
+    if(besideSpecimen) body.y=530.f;
     const float offset = kSlidePixels * (1 - std::clamp(frame.entrance,0.f,1.f));
     body.x += left ? -offset : offset;
     view.cheerBubble = {true, {body.x-(left?kTailWidth:0.f),body.y,body.width+kTailWidth,body.height},

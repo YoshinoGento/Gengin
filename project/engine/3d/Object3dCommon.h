@@ -15,6 +15,7 @@ public:
 	void Initialize(DirectXCommon* dxCommon, SrvManager* srvManager, LightingSystem* lightingSystem);
 
 	void CommonDrawSettings();
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> CreateStaticOpaquePass(const wchar_t* pixelPath) const;
 	void BeginObjectPass();
 	void EndObjectPass();
 	[[nodiscard]] bool IsObjectPassActive() const noexcept { return objectPassActive_; }

@@ -15,19 +15,71 @@ import generate_title_landscape as landscape
 
 
 class ArrivalAssets(unittest.TestCase):
+    def test_pier_walk_surface_matches_export(self):
+        pier=arrival.tour
+        mesh=landscape.Mesh()
+        pier.pier(mesh)
+        tops=[t for t in mesh.triangles if t[4]=='pier_plank']
+        self.assertEqual(len(tops),32)
+        vertices={tuple(map(float,line.split()[1:])) for line in
+                  (OUT/'scenery.obj').read_text().splitlines() if line.startswith('v ')}
+        for points,_,normal,material,_ in tops:
+            self.assertGreater(normal[1],.95)
+            self.assertEqual(material,landscape.WOOD)
+            for x,y,z in points:
+                self.assertAlmostEqual(abs(x-pier.PIER_X),pier.PIER_HALF)
+                self.assertAlmostEqual(y,landscape.GROUND_Y+min(1,max(0,(z-pier.PIER_START)/pier.PIER_RAMP))*pier.PIER_RISE)
+                self.assertIn(tuple(round(v,6) for v in (-x,y,z)),vertices)
+        for points,_,_,_,kind in arrival.build_scenery().triangles:
+            if kind=='rush':
+                self.assertFalse(any(abs(x-pier.PIER_X)<=pier.PIER_HALF and
+                                     pier.PIER_START<=z<=pier.PIER_END for x,_,z in points))
+
     def test_crowns_reassemble_at_rest(self):
         crowns = []
         static = arrival.build_scenery(crowns)
-        self.assertFalse(any(tri[3]==landscape.FOLIAGE for tri in static.triangles))
+        self.assertFalse(any(tri[3]==landscape.FOLIAGE and tri[4] not in ('rush','lily','sedge','path_grass','path_rosette') for tri in static.triangles))
         manifest = json.loads((OUT/'manifest.json').read_text())
         self.assertEqual(manifest["crownPivots"],[list(p) for p,_ in crowns])
         for i,((x,z),(pivot,crown)) in enumerate(zip(arrival.TREE_POSITIONS,crowns,strict=True)):
-            tree = landscape.Mesh()
-            tree.tree(x,z,4.3,1.45,20261041+i,"trunk")
-            original = [p for t in tree.triangles if t[3]==landscape.FOLIAGE for p in t[0]]
-            restored = [tuple(p[k]+pivot[k] for k in range(3)) for t in crown.triangles for p in t[0]]
-            self.assertEqual(len(restored),manifest['triangles'][f'crown_{i}']*3)
-            self.assertTrue(all(math.dist(a,b)<1e-10 for a,b in zip(original,restored,strict=True)))
+            shape=arrival.foliage.make_tree_shape(arrival.foliage.TREE_HEIGHT,arrival.foliage.TREE_SPREAD,20261041+i)
+            self.assertEqual(pivot,(x,landscape.ground_height(x,z)+2,z))
+            self.assertEqual(len(crown.triangles),manifest['triangles'][f'crown_{i}'])
+            self.assertLessEqual(len(crown.triangles),arrival.foliage.MAX_CROWN_TRIANGLES)
+            # Independent OBJ indices must restore the same corners, UVs and shading normals.
+            rows=[line.split() for line in (OUT/f'crown_{i}.obj').read_text().splitlines()]
+            attrs=[[tuple(map(float,r[1:])) for r in rows if r[0]==tag] for tag in ('v','vt','vn')]
+            faces=[r[1:] for r in rows if r[0]=='f']
+            self.assertLess(len(attrs[0]),len(faces)*2)
+            for n in (*range(0,len(faces),113),len(faces)-1):
+                pts,uv,normal,mat,_=crown.triangles[n]
+                for token,k in zip(faces[n],(0,2,1)):
+                    px,py,pz=pts[k];u,v=uv[k]
+                    expected=((-px,py,pz),((mat%3+.025+.95*u)/3,1-(mat//3+.025+.95*v)/2),
+                              (-normal[0],normal[1],normal[2]))
+                    for idx,table,want in zip(map(int,token.split('/')),attrs,expected):
+                        self.assertGreater(idx,0)
+                        self.assertLess(math.dist(table[idx-1],want),1e-6)
+            leaves=[t for t in crown.triangles if t[4]=='leaf']
+            fans=len(shape.canopies)*arrival.foliage.SPRAYS*arrival.foliage.FANS
+            self.assertEqual(len(leaves),fans*10)
+            self.assertEqual(sum(t[4]=='inner_leaf' for t in crown.triangles),fans*(arrival.foliage.LEAVES-1)*4)
+            for j in range(0,len(leaves),10):
+                self.assertGreater(leaves[j][2][1],0)
+                self.assertLess(leaves[j+6][2][1],0)
+            twigs=[t for t in crown.triangles if t[4]=='twig']
+            reference=landscape.Mesh()
+            arrival.foliage.tree(reference,landscape.Mesh(),x,z,20261041+i)
+            for j,(tip,_) in enumerate(shape.canopies):
+                idx=next(k for k,b in enumerate(shape.branches) if b[1]==tip)
+                ring=[reference.triangles[idx*28+14+2*k][0][0] for k in range(7)]
+                a=tuple(sum(v)/7 for v in zip(*ring))
+                b=(x+tip[0],landscape.ground_height(x,z)+tip[1],z+tip[2])
+                for spray in range(arrival.foliage.SPRAYS):
+                    start=(j*arrival.foliage.SPRAYS+spray)*12
+                    ring=[twigs[start+2*k][0][0] for k in range(3)]
+                    center=tuple(sum(v)/3+p for v,p in zip(zip(*ring),pivot))
+                    self.assertAlmostEqual(math.dist(a,center)+math.dist(center,b),math.dist(a,b),places=8)
 
     def test_rooted_leaf_no_backward_hook(self):
         vertices=[]
@@ -64,7 +116,8 @@ class ArrivalAssets(unittest.TestCase):
                 elif line.startswith('f '):
                     faces.append([int(x.split('/')[0])-1 for x in line.split()[1:]])
             self.assertEqual(count,len(faces))
-            self.assertLess(count,10000)
+            limit=arrival.foliage.MAX_CROWN_TRIANGLES if name.startswith('crown_') else 9999
+            self.assertLessEqual(count,limit)
             for face in faces:
                 self.assertEqual(len(face),3)
                 self.assertTrue(all(0<=i<len(vertices) for i in face))
@@ -88,15 +141,17 @@ class ArrivalAssets(unittest.TestCase):
         self.assertGreater(len(layout['patches']),400)
         self.assertLessEqual(len(layout['patches']),1024)
         self.assertEqual(layout['shadowCount'],60)
+        self.assertGreater(len({tuple(p['tint']) for p in layout['patches']}),100)
         previous_distance = -1
         for patch in layout['patches']:
             x,y,z=patch['position']
             scale=patch['scale']
             self.assertTrue(all(math.isfinite(v) for v in (*patch['position'],scale,*patch['tint'])))
             self.assertTrue(.95<=scale<=1.05)
-            self.assertEqual(patch['yaw'],0)
+            self.assertIn(patch['yaw'],[j*math.pi/2 for j in range(4)])
             self.assertAlmostEqual(y,grass.terrain_height(x,z))
             extent=scale*(grass.PATCH_RADIUS+grass.MAX_LEAN+grass.MAX_WIDTH/2)+grass.MAX_WIND*(grass.MAX_HEIGHT*scale)**2/grass.BEND_HEIGHT
+            self.assertFalse(arrival.trail.too_close(x,z,extent))
             self.assertTrue(-50<x-extent<x+extent<50 and -74<z-extent<z+extent<86)
             for a,b,c,d in arrival.GRASS_KEEPOUTS:
                 self.assertFalse(x+extent>=a and x-extent<=b and z+extent>=c and z-extent<=d)
@@ -106,11 +161,19 @@ class ArrivalAssets(unittest.TestCase):
 
     def test_grass_contiguous_background_rows(self):
         patches=arrival.build_grass_layout()['patches']
-        # Away from the authored road/props, no missing cells or random square rotations.
+        uncut=arrival.build_grass_layout(rows=[])['patches']
+        kept={tuple(p['position']) for p in patches}
+        channel=arrival.river.sections()
+        for p in uncut:
+            x,_,z=p['position']
+            sc=p['scale']
+            radius=sc*(grass.PATCH_RADIUS+grass.MAX_LEAN+grass.MAX_WIDTH/2)+grass.MAX_WIND*(grass.MAX_HEIGHT*sc)**2/grass.BEND_HEIGHT
+            self.assertEqual(tuple(p['position']) not in kept,arrival.river.overlaps_grass(x,z,radius,channel))
+        # The underlying meadow has no missing cells; only the authored river may interrupt it.
         for zi in range(25):
             z=-14+zi*2.5
-            row=sorted(p['position'][0] for p in patches if abs(p['position'][2]-z)<.061 and p['position'][0]<-10)
-            self.assertGreaterEqual(len(row),8)
+            row=sorted(p['position'][0] for p in uncut if abs(p['position'][2]-z)<.061 and p['position'][0]<-15)
+            self.assertGreaterEqual(len(row),6)
             for a,b in zip(row,row[1:]):
                 self.assertLessEqual(b-a,2.62)
 
@@ -135,7 +198,12 @@ class ArrivalAssets(unittest.TestCase):
         # Check exported UVs too, including rounding and the Model loader's winding conversion.
         for path,digits in ((OUT/'scenery.obj',6),(ROOT/'project/Resources/title/countryside.obj',7)):
             exported=[tuple(map(float,line.split()[1:])) for line in path.read_text().splitlines() if line.startswith('vt ')]
-            for i,(_,uv,_,_,_) in enumerate(mesh.triangles):
+            expected_mesh=landscape.Mesh()
+            expected_mesh.ground()
+            if path.name=='scenery.obj':
+                patch=arrival.trail.split_ground(expected_mesh)
+                self.assertEqual(len(patch.triangles),30)
+            for i,(_,uv,_,_,_) in enumerate(expected_mesh.triangles):
                 for j,k in enumerate((0,2,1)):
                     expected=((.025+uv[k][0]*.95)/3,1-(.025+uv[k][1]*.95)/2)
                     for a,b in zip(exported[i*3+j],expected):

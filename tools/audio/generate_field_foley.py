@@ -64,7 +64,7 @@ class Take:
 
 def bake():
     DEST.mkdir(parents=True,exist_ok=True)
-    names = "hoe seed cover pour pull pick cut basket heavy_basket bend seep ripple brush_soil brush_leaf equip".split()
+    names = "hoe seed cover pour pull pick cut basket heavy_basket bend seep ripple brush_soil brush_leaf equip step_earth step_timber".split()
     for i,name in enumerate(names):
         a = Take(6100+i)
         if name=="hoe":
@@ -91,6 +91,15 @@ def bake():
             a.grain(.01,.044,.7,780 if name=="pick" else 390,220)
             a.grain(.012,.065,1.2,4800,1600,True)
             a.grit(.02,.11,9,4700,.30)
+        elif name=="step_earth":
+            a.grain(.004,.095,.75,106,55)
+            a.grain(.012,.14,1.1,1700,460,True,.012)
+            a.grit(.027,.085,13,2800,.32)
+        elif name=="step_timber":
+            a.grain(.002,.036,.55,2700,800,True,.001)
+            for f,amp,decay in ((174,.85,.18),(392,.32,.13),(918,.14,.07)):
+                a.grain(.005,decay,amp,f,f*.975,attack=.0018)
+            a.grain(.083,.055,.13,610,495)
         else:
             a.wood(1.55 if name=="heavy_basket" else 1.)
         a.write(name)

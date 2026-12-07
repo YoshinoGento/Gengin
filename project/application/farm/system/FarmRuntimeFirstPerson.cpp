@@ -3,9 +3,11 @@
 #include "farm/system/FarmVisualSystem.h"
 #include "farm/system/FarmCropSelectionSystem.h"
 #include "farm/system/FarmProgressionSystem.h"
+#include "farm/render/FarmArrivalRenderer.h"
 #include "base/Framework.h"
 #include "base/FrameClock.h"
 #include "io/Input.h"
+#include <chrono>
 
 namespace {
 constexpr std::array<FarmTool,4> belt{FarmTool::Hoe,FarmTool::Seed,FarmTool::Water,FarmTool::Harvest};
@@ -15,6 +17,79 @@ template<class T,size_t N> int Slot(const std::array<T,N>& slots,T value) {
     const auto it=std::find(slots.begin(),slots.end(),value);
     return it==slots.end()?0:static_cast<int>(it-slots.begin());
 }
+}
+
+void FarmRuntimeController::UpdateTourSpeech(const Vector3& eye,const Matrix4x4& vp,float dt) {
+    talkVisible_=false;
+    const auto* app=Framework::GetInstance();
+    const auto* window=app ? app->GetWinApp() : nullptr;
+    if(!tour_.active || !talkReady_ || !window || GetForegroundWindow()!=window->GetHwnd()) {
+        roadTalk_.Interrupt(); roadVoice_.Stop(); return;
+    }
+    const auto bubble=roadTalk_.Step(tour_.traffic,eye,vp,dt);
+    roadVoice_.Update(bubble,EffectVolume());
+    if(!bubble) return;
+    using Talk=farm::tour::RoadTalk;
+    talkSprite_.SetTextureRect({0,float(Talk::height*bubble->line)},{Talk::width,Talk::height});
+    talkSprite_.SetPosition(bubble->tip);
+    talkSprite_.Update();
+    talkVisible_=true;
+}
+
+bool FarmRuntimeController::TourAvailable(const FarmRuntimeContext& s) const {
+    return s.farmArrivalRenderer.IsReady() && FarmDevelopmentSystem::StandardSize(s.farmGrid.GetWidth(),s.farmGrid.GetHeight()) &&
+        !open_ && !terrain_ && !observation_ && !walk_.Active() && !s.host.IsTimelineScrubbing() &&
+        !flow_.BlocksSimulation() && !lesson_ && !controlGuide_ && !shop_.IsOpen() && !contestPresentation_.Active() &&
+        !HasBlockingContestNotice() && !s.farmCropSelectionSystem.IsOpen() && !s.farmIrrigationPreviewSystem.IsActive();
+}
+
+void FarmRuntimeController::EnterTour(const FarmRuntimeContext& s) {
+    auto* app=Framework::GetInstance();
+    if (!app || !s.window || tour_.active || !TourAvailable(s)) return;
+    tour_.Enter(fps_.active?fps_.saved:s.host.ReadCameraPose(),s.farmArrivalRenderer.River());
+    roadTalk_.Start(static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fpsAutoEnter_=false; fps_.active=false; carrotPull_.Cancel();
+    s.host.SetFieldLens(true);
+    app->SetFieldMouseLook(true);
+    s.host.ApplyCameraPose(tour_.pose,false);
+    fieldInputConsumed_=wheelCaptured_=frameCaptured_=true;
+}
+
+bool FarmRuntimeController::UpdateTour(const FarmRuntimeContext& s) {
+    auto* app=Framework::GetInstance();
+    if(!app || !app->GetFrameClock() || !s.window) return false;
+    const auto pressed=[&](unsigned key){return s.window->WindowKeyPressed(key);};
+    const auto held=[&](unsigned key){return int(s.window->WindowKeyHeld(key));};
+    const bool available=TourAvailable(s);
+    const float dt=app->GetFrameClock()->GetRealDeltaSeconds();
+    if(available && (!paused_ || tour_.active)) tour_.traffic.Step(dt);
+    if(!tour_.active) {
+        if(!available || (!pressed(VK_F7) && !fpsAutoEnter_)) return false;
+        EnterTour(s);
+    } else if(!available || pressed(VK_F7) || pressed(VK_ESCAPE) || pressed('J')) {
+        const bool gallery=available && pressed('J');
+        app->SetFieldMouseLook(false); s.host.SetFieldLens(false);
+        s.host.ApplyCameraPose(tour_.saved,false);
+        tour_.active=false; fpsWaitRelease_=true;
+        if(gallery) { exhibition_.OpenGallery(); focusedItem_=-1; }
+        BuildView(s);
+    } else {
+        app->SetFieldMouseLook(true);
+        if(pressed(VK_TAB)) tour_.ToggleFlight();
+        if(pressed('R')) tour_.traffic.ChangeRoad();
+        if(pressed('T')) tour_.ChangeTime();
+        if(pressed('H')) tour_.help=!tour_.help;
+        const auto look=s.window->SampleFieldLookDelta();
+        tour_.Move(float(held('D')-held('A')),float(held('W')-held('S')),float(held(VK_SPACE)-held(VK_CONTROL)),
+            float(look.x),float(look.y),held(VK_SHIFT)!=0,dt);
+        auto& p=tour_.pose.position;
+        float soil{};
+        if(s.farmVisualSystem.TryGetSoilHeight(s.farmGrid,p,soil))
+            p.y=(std::max)(p.y,soil+farm::tour::eyeHeight+tour_.altitude);
+        s.host.ApplyCameraPose(tour_.pose,false);
+    }
+    fieldInputConsumed_=wheelCaptured_=frameCaptured_=true;
+    return true;
 }
 
 bool FarmRuntimeController::UpdateFirstPerson(const FarmRuntimeContext& s,const Input& input) {

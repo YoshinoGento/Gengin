@@ -14,7 +14,7 @@ namespace farm {
 enum class FarmMeshShape { Box, TriangleLower, TriangleUpper, Turnip, Carrot, Leaves, CarrotLeaves,
     Tomato, TomatoStems, Pumpkin, PumpkinVines, SoilRidge, BankStone, BendWater, BendLining, BendFillet, WateringCan, HoeHandle, HoeBlade,
     HarvestBasket, HarvestBasketRim, PickedTomatoLarge, PickedTomatoSmall, FarmerBody, FarmerLeg, FarmerArm, FarmerHoe,
-    BedSingle, BedEnd, BedRow, Count };
+    BedSingle, BedEnd, BedRow, SpectatorStraw, SpectatorScarf, SpectatorCap, SpectatorArm, SpectatorThigh, SpectatorBoot, SpectatorRightArm, Count };
 inline constexpr std::array kFarmMeshPaths{"farm/unit_box.obj","farm/triangle_lower.obj","farm/triangle_upper.obj",
     "farm/crop_turnip.obj","farm/crop_carrot.obj","farm/crop_turnip_leaves.obj","farm/crop_carrot_leaves.obj",
     "farm/crop_tomato.obj","farm/crop_tomato_stems.obj","farm/crop_pumpkin.obj","farm/crop_pumpkin_vines.obj",
@@ -22,7 +22,9 @@ inline constexpr std::array kFarmMeshPaths{"farm/unit_box.obj","farm/triangle_lo
     "farm/arrival/hoe_handle.obj","farm/arrival/hoe_blade.obj","farm/arrival/harvest_basket.obj","farm/arrival/harvest_basket_rim.obj",
     "farm/arrival/picked_tomato_0.obj","farm/arrival/picked_tomato_1.obj",
     "farm/farmer/body.obj","farm/farmer/leg.obj","farm/farmer/arm.obj","farm/farmer/hoe.obj",
-    "farm/bed_single.obj","farm/bed_end.obj","farm/bed_row.obj"};
+    "farm/bed_single.obj","farm/bed_end.obj","farm/bed_row.obj","farm/farmer/spectator_0.obj",
+    "farm/farmer/spectator_1.obj","farm/farmer/spectator_2.obj","farm/farmer/spectator_arm.obj",
+    "farm/farmer/spectator_thigh.obj","farm/farmer/spectator_boot.obj","farm/farmer/spectator_arm_right.obj"};
 static_assert(kFarmMeshPaths.size()==static_cast<std::size_t>(FarmMeshShape::Count));
 enum class FarmMeshSurface { None, CanalBed, CanalBank, SoilBoundary, Selection, Hover, Crop,
 	Earth, Soil, Grass, PestCue };

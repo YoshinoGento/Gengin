@@ -74,6 +74,17 @@ def in_body_space(p, crop, bend):
 
 def run():
     errors = []
+    # Reject accidental voxelization even when its bounding box still fits the stage.
+    for crop in PARTS:
+        field=FARM/f"crop_{crop}.obj"
+        stage=FARM/"contest/ceremony"/field.name
+        def geometry(path):
+            return [s for s in path.read_text(encoding="ascii").splitlines() if s.startswith(("v ","vn "))]
+        if crop!="tomato":
+            assert geometry(stage)==geometry(field), f"stage no longer uses the authored {crop} sculpt"
+        else:
+            normals=np.array([[float(v) for v in s.split()[1:]] for s in geometry(stage) if s.startswith("vn ")])
+            assert (np.abs(normals)>.05).all(axis=1).sum()>100, "harvested tomato lost curved skin normals"
     for crop in PARTS:
         for ceremony in (False, True):
             body, foliage = parts(crop, ceremony)

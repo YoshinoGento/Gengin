@@ -114,7 +114,7 @@ bool TitleSkyRenderer::CreatePipeline() {
     return SUCCEEDED(dx_->GetDevice()->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&pipeline_)));
 }
 
-void TitleSkyRenderer::Update(const Frame& frame, const Camera& camera, bool reflection) noexcept {
+void TitleSkyRenderer::Update(const Frame& frame, const Camera& camera, bool reflection,const Vector3* worldSun) noexcept {
     if (!mapped_) return;
     const auto& projection = camera.GetProjectionMatrix();
     const float horizontalScale = projection.m[0][0], verticalScale = projection.m[1][1];
@@ -130,6 +130,10 @@ void TitleSkyRenderer::Update(const Frame& frame, const Camera& camera, bool ref
     };
     mapped_->sun = bodyDirection(frame.sun);
     mapped_->moon = bodyDirection(frame.moon);
+    if(worldSun) {
+        mapped_->sun={worldSun->x,worldSun->y,worldSun->z,1};
+        mapped_->moon={-worldSun->x,-worldSun->y,-worldSun->z,1};
+    }
     const float sunRadius = std::atan(kSunHeightFraction/verticalScale);
     const float moonRadius = std::atan(kMoonHeightFraction/verticalScale);
     mapped_->discs = {std::cos(sunRadius),std::cos(sunRadius*(1-kDiscEdgeFraction)),

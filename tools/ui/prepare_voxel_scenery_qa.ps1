@@ -57,6 +57,9 @@ if (!$VerifyOnly) {
         'farm/arrival/harvest_basket.obj','farm/arrival/harvest_basket_rim.obj',
         'farm/arrival/picked_tomato_0.obj','farm/arrival/picked_tomato_1.obj',
         'farm/contest/ceremony/manifest.json')
+    if ($Variant -eq 'current') {
+        $paths += 'farm/arrival/meadow_near.obj','farm/arrival/meadow_far.obj','farm/arrival/meadow_land.png','farm/arrival/pier_path.png'
+    }
     foreach ($part in @('carrot','carrot_leaves','tomato','tomato_stems','pumpkin','pumpkin_vines')) {
         $paths += "farm/crop_$part.obj","farm/contest/ceremony/crop_$part.obj"
     }

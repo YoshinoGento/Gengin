@@ -12,12 +12,13 @@ class Camera;
 namespace title {
 class TitleGrassRenderer final {
 public:
+    enum class Landscape { Title, Farm };
     TitleGrassRenderer() = default;
     ~TitleGrassRenderer() { Finalize(); }
     TitleGrassRenderer(const TitleGrassRenderer&) = delete;
     TitleGrassRenderer& operator=(const TitleGrassRenderer&) = delete;
     bool Initialize(Object3dCommon* common, ModelManager* models,
-        const char* layoutPath = "Resources/title/grass_layout.json");
+        Landscape landscape = Landscape::Title);
     void Update(const Frame& frame, const Camera& camera) noexcept;
     void DrawShadow();
     void Draw();
@@ -29,7 +30,7 @@ private:
         Vector4 positionScale{};
         Vector4 tint{};
         Vector2 yaw{};
-        Vector2 padding{};
+        Vector2 edgeMaskAndPadding{};
     };
     struct Constants {
         Matrix4x4 viewProjection{};
@@ -41,7 +42,7 @@ private:
     static_assert(sizeof(Instance) == 48);
     static_assert(sizeof(Constants) == 128);
     static_assert(sizeof(Constants) <= D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
-    bool CreatePipelines();
+    bool CreatePipelines(Landscape landscape);
     void BindAndDraw(bool shadow);
     // Backend/Model/shadow SRV are borrowed; retained buffers outlive both passes until PostDraw Fence.
     Object3dCommon* common_ = nullptr;

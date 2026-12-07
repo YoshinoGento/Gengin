@@ -770,10 +770,18 @@ void GamePlaySessionSystem::Update() {
         !farmRuntimeController_.HidesFarmHUD() && !farmProgressionSystem_.IsCleared();
     auto fieldSounds=UpdateFieldPointerFeedback(waterPlay) | farmActionParticles_.TakeSounds();
     if (farmRuntimeController_.TakeWalkHit()) farm::Mark(fieldSounds,farm::FieldCue::Hoe);
+    using Step = farm::tour::Visit::StepSound;
+    const auto step=farmRuntimeController_.TakeTourStep();
+    if (farmRuntimeController_.Tour().active) {
+        fieldSounds.reset();
+        if (step==Step::Earth) farm::Mark(fieldSounds,farm::FieldCue::StepEarth);
+        if (step==Step::Timber) farm::Mark(fieldSounds,farm::FieldCue::StepTimber);
+    }
     // A consumed click can be the very action that produced a sound.
     const bool audibleField=showActions && viewportFocused_ && farmGameMode_ && farmRenderer_.IsVisible() &&
         (practice || (!farmRuntimeController_.HidesFarmHUD() && !farmProgressionSystem_.IsCleared()));
-    farmFieldAudio_.Update(fieldSounds,audibleField,realDeltaTime_,
+    const bool audibleTour=farmRuntimeController_.Tour().active && viewportFocused_;
+    farmFieldAudio_.Update(fieldSounds,audibleTour || audibleField,realDeltaTime_,
         farmRuntimeController_.EffectVolume(),farmRuntimeController_.WaterVolume(),
         farmToolSystem_.GetCurrentTool(),static_cast<int>(farmCropSelectionSystem_.GetSelectedCrop()));
 	PrepareRenderFrame(sceneDeltaTime_);
@@ -825,6 +833,9 @@ void GamePlaySessionSystem::PrepareRenderFrame(float presentationDeltaTime) {
 	camera_->SetTranslate(cameraPos_);
 	camera_->SetRotate(cameraRot_);
 	camera_->Update();
+#ifndef USE_IMGUI
+	farmRuntimeController_.UpdateTourSpeech(camera_->GetTranslate(),camera_->GetViewProjectionMatrix(),realDeltaTime_);
+#endif
 	sprite_->SetPosition(spritePos_);
 	sprite_->Update();
 	if (farmHudInitialized_) {
@@ -1719,11 +1730,11 @@ void GamePlaySessionSystem::Draw() {
     const bool arrivalScenery = farmGameMode_ && farmArrivalRenderer_.IsReady() &&
         FarmDevelopmentSystem::StandardSize(displayedFarmGrid.GetWidth(), displayedFarmGrid.GetHeight());
     farmArrivalRenderer_.Prepare(camera_.get(),farmRuntimeController_.StartFrame(),arrivalScenery,realDeltaTime_,
-        farmRainPresentation_.GetFrame(),farmWind_.GetFrame());
+        farmRainPresentation_.GetFrame(),farmWind_.GetFrame(),farmRuntimeController_.Tour());
 	const farm::FarmIrrigationSystem& displayedIrrigation = irrigationPreviewActive ? *previewIrrigation : lesson ? lesson->Water() : farmIrrigationSystem_;
 	farmRenderer_.Prepare(displayedFarmGrid, farmVisualSystem_, camera_.get(),
 		farmHoveredTile_, irrigationPreviewActive || lesson ? nullptr : &farmHarvestVisualSystem_,
-        !farmRuntimeController_.FirstPersonActive() && !farmRuntimeController_.Farmer() &&
+        !farmRuntimeController_.PlayerCameraActive() && !farmRuntimeController_.Farmer() &&
         (lesson ? lesson->HoePractice()!=farm::FarmCanalLessonSystem::HoeStep::Equip : farmRuntimeController_.ShowsLiveGap() || !farmRuntimeController_.PresentsIntroduction()),
         !irrigationPreviewActive && !timelineScrubbing_ && farmProgressionSystem_.PestsEnabled() &&
         !farmRuntimeController_.PresentsIntroduction() ? &farmPestVisualSystem_ : nullptr, farmWind_.GetFrame(),
@@ -1734,7 +1745,8 @@ void GamePlaySessionSystem::Draw() {
         {},{},{},0.f,lesson && (lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::Till ||
             lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::Sow ||
             lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::ReadWater ||
-            lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::WaterBed) ? lesson->Target() : -1);
+            lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::WaterBed) ? lesson->Target() : -1,
+        arrivalScenery && !lesson && !farmRuntimeController_.PresentsIntroduction()? &farmRuntimeController_.Tour().traffic:nullptr);
 
 	auto DrawLevelObjects = [&]() {
 		if (!showLevelObjects_) {
@@ -1912,7 +1924,7 @@ void GamePlaySessionSystem::Draw() {
 	if (farmHudInitialized_ || stageClearHudInitialized_) {
 		spriteCommon->PreDraw();
 #ifndef USE_IMGUI
-        if (!farmRuntimeController_.HidesFarmHUD() && !farmRuntimeController_.Farmer() && !farmRuntimeController_.FirstPersonActive()) {
+        if (!farmRuntimeController_.HidesFarmHUD() && !farmRuntimeController_.Farmer() && !farmRuntimeController_.PlayerCameraActive()) {
 #endif
 		if (farmHudInitialized_) {
 			farmHud_.Draw(farmRuntimeController_.SimpleField());
@@ -2500,7 +2512,7 @@ void GamePlaySessionSystem::ToggleCameraMode() {
 }
 
 void GamePlaySessionSystem::UpdatePlayerCamera() {
-	if (farmRuntimeController_.FirstPersonActive()) return;
+	if (farmRuntimeController_.PlayerCameraActive()) return;
 	if (!usePlayerCamera_ || !levelGameplay_.HasPlayer()) {
 		return;
 	}
@@ -2528,6 +2540,7 @@ void GamePlaySessionSystem::ClampCameraPitch() {
 }
 
 void GamePlaySessionSystem::HandleCameraInput(float deltaTime, bool suppressArrowKeys) {
+    if (farmRuntimeController_.PlayerCameraActive()) return;
 	if (!cameraInputEnabled_ || usePlayerCamera_ || !framework_ || !viewportHovered_ || ImGuiManager::GetInstance()->WantsCaptureKeyboard()) {
 		return;
 	}
