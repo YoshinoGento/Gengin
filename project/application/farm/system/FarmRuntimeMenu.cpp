@@ -62,7 +62,7 @@ bool FarmRuntimeController::UpdateControlGuide(const FarmRuntimeContext& s, cons
     }
     // The closing frame still belongs to the guide, including the wheel and held field gestures.
     frameCaptured_ = fieldInputConsumed_ = wheelCaptured_ = true;
-    BuildView(s);
+    Refresh(s);
     return true;
 }
 
@@ -138,7 +138,6 @@ void FarmRuntimeController::BuildMenuOverview(const FarmRuntimeContext& s) {
     state.nextEvent=FarmContestSeasonSystem::Next(hud.day,contestOutcome_.GetFrame().season).day;
     if (page_==2) {
         const auto& docs=s.farmDocumentSystem.GetDocuments();
-        documentIndex_=std::clamp(documentIndex_,0,(std::max)(0,static_cast<int>(docs.size())-1));
         state.documentIndex=documentIndex_; state.documents=static_cast<int>(docs.size());
         state.canSaveCopy=!s.farmIrrigationPreviewSystem.IsActive();
         state.canSave=state.canSaveCopy && s.farmDocumentSystem.FileExists();
@@ -176,7 +175,7 @@ bool FarmRuntimeController::UpdateMenuAudio(const FarmRuntimeContext& s,const In
     (void)menuAudio_.Update(request);
     if (!menuAudio_.GetFrame().open && menuAudio_.GetFrame().saveFailed)
         status_=farmui::Label::MenuAudioFailed;
-    BuildView(s);
+    Refresh(s);
     frameCaptured_=true;
     return true;
 }

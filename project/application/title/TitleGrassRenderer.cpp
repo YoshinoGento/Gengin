@@ -161,10 +161,11 @@ bool TitleGrassRenderer::CreatePipelines(Landscape landscape) {
     return SUCCEEDED(dx->GetDevice()->CreateGraphicsPipelineState(&pso,IID_PPV_ARGS(&shadowPipeline_)));
 }
 
-void TitleGrassRenderer::Update(const Frame& frame, const Camera& camera) noexcept {
+void TitleGrassRenderer::Update(const Frame& frame, const Camera& camera,const vegetation::GrassPressureTrail::Samples& trail) noexcept {
     if (!ready_) return;
     const auto& light = common_->GetLightingSystem()->GetDirectionalLight();
     mainMapped_->viewProjection = camera.GetViewProjectionMatrix();
+    mainMapped_->trail = trail;
     mainMapped_->lightColor = light.color;
     // Horizontal-ground compensation is not valid for two-sided leaves at sunrise.
     const float exposure = GrassExposure(frame.groundExposure);

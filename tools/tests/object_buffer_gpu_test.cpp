@@ -33,7 +33,7 @@ int main() try {
     HR(D3D12CreateDevice(nullptr,D3D_FEATURE_LEVEL_11_0,IID_PPV_ARGS(&device)));
     ComPtr<ID3D12InfoQueue> info;
     if (validation) HR(device.As(&info));
-    constexpr unsigned count = 8, fields = 12;
+    constexpr unsigned count = 8, fields = 15;
     std::array<ComPtr<ID3D12Resource>,count> resources;
     std::array<std::array<Vector4,fields>,count> expected{};
     const D3D12_RANGE noRead{0,0};
@@ -54,6 +54,7 @@ int main() try {
         data->material.surfaceDetail = expected[i][3];
         data->material.outdoorAmbient = expected[i][4];
         data->material.surfaceFront = expected[i][11];
+        for(unsigned j=0;j<3;++j) data->passParameters[j]=expected[i][12+j];
         std::memcpy(data->transform.WVP.m[1],&expected[i][5],sizeof(Vector4));
         std::memcpy(data->transform.World.m[2],&expected[i][6],sizeof(Vector4));
         std::memcpy(data->transform.WorldInverseTranspose.m[3],&expected[i][7],sizeof(Vector4));
@@ -67,19 +68,20 @@ int main() try {
     }
     const char shader[] = R"(
 #include "Object3d.hlsli"
-cbuffer Surface : register(b0) { Material mat; };
+cbuffer Surface : register(b0) { Material mat : packoffset(c0); float4 impulses[3] : packoffset(c9); };
 cbuffer MainTransform : register(b1) { float4x4 wvp; float4x4 world; float4x4 normal; };
 cbuffer ShadowTransform : register(b2) { float4x4 swvp; float4x4 sworld; float4x4 snormal; };
 RWStructuredBuffer<float4> results : register(u0);
 cbuffer Index : register(b3) { uint index; };
 [numthreads(1,1,1)] void main() {
- uint p=index*12;
+ uint p=index*15;
  results[p]=mat.color;
  results[p+1]=float4(mat.enableLighting,mat.shininess,mat.environmentCoefficient,mat.specularType);
  results[p+2]=mat.uvTransform[2]; results[p+3]=mat.surfaceDetail; results[p+4]=mat.outdoorAmbient;
  results[p+5]=wvp[1]; results[p+6]=world[2]; results[p+7]=normal[3];
  results[p+8]=swvp[1]; results[p+9]=sworld[2]; results[p+10]=snormal[3];
  results[p+11]=mat.surfaceFront;
+ results[p+12]=impulses[0]; results[p+13]=impulses[1]; results[p+14]=impulses[2];
 })";
     ComPtr<ID3DBlob> code, errors, serialized;
     const auto compiled = D3DCompile(shader,sizeof(shader),"project/Resources/shader/ObjectBufferValidation.hlsl",nullptr,

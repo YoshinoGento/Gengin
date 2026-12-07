@@ -9,7 +9,8 @@
 #include <span>
 
 namespace farm {
-enum class FieldGrain { Clod, Dust, Leaf, Drop, Foam, Ripple, WetSoil, Seed, CoverSoil, PourDrop, Soak, Seep, LandingPuff };
+enum class FieldGrain { Clod, Dust, Leaf, Drop, Foam, Ripple, WetSoil, Seed, CoverSoil, PourDrop, Soak, Seep, LandingPuff,
+    FootSpray, FootSheet };
 struct FieldParticle {
     FieldGrain kind{};
     Vector3 position{}, velocity{};

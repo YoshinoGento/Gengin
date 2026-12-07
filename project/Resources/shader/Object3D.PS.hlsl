@@ -17,7 +17,6 @@ cbuffer cbCamera : register(b2) // Index 3
     Camera gCamera;
 };
 
-// ★追加：スポットライト (Index 4)
 struct SpotLight
 {
     float4 color;
@@ -50,7 +49,7 @@ cbuffer cbShadowScene : register(b4)
 };
 
 Texture2D<float4> gTexture : register(t0); // Index 5
-TextureCube<float4> gEnvironmentTexture : register(t1); // ★追加
+TextureCube<float4> gEnvironmentTexture : register(t1);
 Texture2D<float> gDirectionalShadowMap : register(t3);
 SamplerState gSampler : register(s0);
 SamplerComparisonState gShadowSampler : register(s1);
@@ -254,7 +253,6 @@ PixelShaderOutput main(VertexShaderOutput input)
     float3 diffuse_spot = baseColor * gSpotLight.color.rgb * NdotL_spot * spotFactor;
     float3 specular_spot = gSpotLight.color.rgb * spotFactor * EvaluateSpecular(N, L_spot, V, gMaterial.shininess) * specularGain;
     
-     // --- 3. 環境マップ (★追加) ---
     // カメラから点への入射ベクトルを法線で反射させる
     float3 cameraToPosition = SafeNormalize(input.worldPosition - gCamera.worldPosition, -N);
     float3 reflectedVector = reflect(cameraToPosition, N);

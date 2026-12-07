@@ -3,6 +3,23 @@
 #include "farm/ui/FarmHUD.h"
 
 namespace farmui {
+// A preview owns the two edit controls even if the crop picker hasn't closed yet.
+// Return true only when the caller should append the ordinary field toolbar.
+[[nodiscard]] inline bool BuildFieldHeader(View& view, const FarmHUDViewData& hud, bool details,
+                                           std::optional<bool> previewCanConfirm, bool pickingCrop) {
+    view.compactHUD = true;
+    view.simpleField = !details;
+    view.selectedTile = details && hud.selectedTileValid;
+    view.goalVisible = details && !hud.freeFarming;
+    view.feedback = hud.feedback != FarmHUDFeedback::None;
+    view.IconButton(Label::Menu, HUDIcon::Menu, HUDLayout::UtilitySlot(5), {Action::Menu});
+    if (previewCanConfirm.has_value()) {
+        view.Add(Label::Confirm, {1040, 544, 216, 44}, {Action::Confirm}, *previewCanConfirm);
+        view.Add(Label::Cancel, {1040, 596, 216, 44}, {Action::Cancel});
+        return false;
+    }
+    return !pickingCrop;
+}
 inline constexpr std::array kToolLabels{Label::Hoe, Label::Water, Label::Seed, Label::Harvest};
 inline constexpr int kFirstSeedSlot = static_cast<int>(kToolLabels.size());
 inline constexpr int kHotbarSlots = kFirstSeedSlot + farm::kPlayableCropCount;

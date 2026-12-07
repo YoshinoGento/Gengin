@@ -3,7 +3,7 @@ struct VertexShaderOutput
     float4 position : SV_POSITION;
     float2 texcoord : TEXCOORD0;
     float3 normal : NORMAL0;
-    float3 worldPosition : POSITION0; // ★追加：反射計算用
+    float3 worldPosition : POSITION0; // Reflections use the same space as Camera.worldPosition.
 };
 
 struct Material
@@ -26,7 +26,6 @@ struct DirectionalLight
     float intensity;
 };
 
-// ★追加：カメラ情報を渡すための構造体
 struct Camera
 {
     float3 worldPosition;

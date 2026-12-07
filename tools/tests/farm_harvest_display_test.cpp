@@ -58,20 +58,29 @@ FarmCropQualityResult Quality(farm::CropType crop) {
 int main(int argc, char** argv) {
     FarmEconomySystem economy; economy.Initialize();
     FarmHarvestDisplaySystem display;
-    auto state=display.Observe(economy,1);
+    auto state=display.Read(economy,1);
     Check(state.count==0 && state.selectedSlot==-1 && state.pages==1,"empty"); Layout(state);
     Check(economy.AddHarvest(farm::CropType::Carrot,2),"legacy inventory");
-    state=display.Observe(economy,1); Check(state.unknownCount==2 && state.count==0,"unknown records not invented"); Layout(state);
+    state=display.Read(economy,1); Check(state.unknownCount==2 && state.count==0,"unknown records not invented"); Layout(state);
     const auto turnip=Quality(farm::CropType::TestCrop), carrot=Quality(farm::CropType::Carrot);
     Check(economy.AddHarvest(turnip,1,1) && economy.AddHarvest(turnip,1,2) && economy.AddHarvest(carrot,1,3),"three distinct records");
     const int money=economy.GetMoney(), total=economy.GetTotalCropCount();
-    state=display.Observe(economy,3); Check(state.pages==2 && state.count==2 && state.selectedSlot==0,"first page"); Layout(state);
+    state=display.Read(economy,3); Check(state.pages==2 && state.count==2 && state.selectedSlot==0,"first page"); Layout(state);
+    const FarmHarvestDisplaySystem& reader = display;
+    for (int i = 0; i < 100; ++i) {
+        Check(reader.Read(economy,3).selectedSlot == 0, "farm previews first slot");
+        Check(reader.Read(economy,3,FarmHarvestDisplaySystem::Selection::Explicit).selectedSlot == -1,
+              "reading does not persist a preview");
+    }
+    display.Sync(economy);
+    Check(reader.Read(economy,3,FarmHarvestDisplaySystem::Selection::Explicit).selectedSlot == 0,
+          "only the update commits fallback selection");
     {
         FarmHarvestDisplaySystem practice;
-        auto shelf=practice.Observe(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
+        auto shelf=practice.Read(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
         Check(shelf.selectedSlot==-1,"opening practice shelf does not reveal a receipt"); Layout(shelf,farmui::ShelfVisit::FindHarvest);
         Check(practice.Select(economy,shelf.records[1].id,shelf.generation),"normal record selection");
-        shelf=practice.Observe(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
+        shelf=practice.Read(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
         Layout(shelf,farmui::ShelfVisit::Checked);
         farmui::View storage; farmui::BuildHarvestDisplayView(storage,shelf,true,farmui::ShelfVisit::Checked);
         const auto protect=storage.Hit({1030,464});
@@ -81,7 +90,7 @@ int main(int argc, char** argv) {
             protect.argument==shelf.records[1].id && protect.inventoryGeneration==shelf.generation &&
             storage.Hit({1030,400}).action==farmui::Action::None,"same protection button and identity, no booking action");
         Check(economy.SetHarvestProtection(protect.argument,true,protect.inventoryGeneration),"commit hold in fixture");
-        shelf=practice.Observe(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
+        shelf=practice.Read(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
         Layout(shelf,farmui::ShelfVisit::Held);
         farmui::View farmHeld; farmui::BuildHarvestDisplayView(farmHeld,shelf,true);
         Check(farmHeld.Hit({290,668}).action==farmui::Action::ContestPreview && farmHeld.Hit({290,668}).argument==1,
@@ -130,7 +139,7 @@ int main(int argc, char** argv) {
         Check(done.Hit({405,533}).action==farmui::Action::None && done.Hit({930,644}).action==farmui::Action::LessonExit &&
             done.Hit({860,532}).action==farmui::Action::ContestResults && onDay.Hit({860,532}).action==farmui::Action::None,
             "only the receipt offers results; it cannot submit twice");
-        shelf=practice.Observe(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
+        shelf=practice.Read(economy,3,FarmHarvestDisplaySystem::Selection::Explicit);
         Layout(shelf,farmui::ShelfVisit::Checked);
         farmui::View revisit; farmui::BuildHarvestDisplayView(revisit,shelf,true,farmui::ShelfVisit::Checked);
         Check(revisit.Hit({1030,404}).action==farmui::Action::CancelContestReservation && revisit.Hit({1030,464}).action==farmui::Action::None,
@@ -141,7 +150,7 @@ int main(int argc, char** argv) {
     const int second=state.records[1].id;
     Check(!display.Select(economy,-1,state.generation) && !display.Select(economy,second,state.generation+1),"bad stale selection");
     Check(display.Select(economy,second,state.generation),"select second same crop");
-    state=display.Observe(economy,3);
+    state=display.Read(economy,3);
     Check(state.selectedSlot==1 && state.records[1].id==second && state.records[1].harvestedDay==2,"correct record projection");
     Check(economy.GetMoney()==money && economy.GetTotalCropCount()==total && economy.GetContestReservationId()==0,"browsing does not mutate");
     const auto stale=state.generation;
@@ -149,28 +158,30 @@ int main(int argc, char** argv) {
     Check(economy.RestoreSnapshot(economy.CaptureSnapshot()),"reload invalidates generation");
     Check(!display.Select(economy,second,stale),"generation changes invalidate old clicks");
     Check(!economy.SetContestReservation(state.records[0].id,true,stale),"stale mutation rejected");
-    state=display.Observe(economy,3); Check(state.reservationId==second && state.selectedSlot==1,"reservation stays identifiable"); Layout(state);
+    state=display.Read(economy,3); Check(state.reservationId==second && state.selectedSlot==1,"reservation stays identifiable"); Layout(state);
     Check(state.judge.recordId==second && state.entry.harvestedDay==2,"judge and period match reserved record");
-    display.MovePage(economy,1); state=display.Observe(economy,3);
+    display.MovePage(economy,1); state=display.Read(economy,3);
     Check(state.page==1 && state.count==1 && state.records[0].quality.crop==farm::CropType::Carrot,"last partial page"); Layout(state);
     Check(!display.Select(economy,second,state.generation),"off-page selection rejected");
-    display.MovePage(economy,999); Check(display.Observe(economy,3).page==1,"invalid step");
-    display.MovePage(economy,1); Check(display.Observe(economy,3).page==1,"upper bound");
+    display.MovePage(economy,999); Check(display.Read(economy,3).page==1,"invalid step");
+    display.MovePage(economy,1); Check(display.Read(economy,3).page==1,"upper bound");
     Check(economy.SetHarvestProtection(state.records[0].id,true,state.generation),"protect for period preview");
-    state=display.Observe(economy,20); Check(state.entry.issue==FarmContestEntryIssue::OutsidePeriod,"period rejection"); Layout(state);
+    state=display.Read(economy,20); Check(state.entry.issue==FarmContestEntryIssue::OutsidePeriod,"period rejection"); Layout(state);
     Check(economy.SetHarvestProtection(state.records[0].id,false,state.generation),"unprotect nonreserved fixture");
-    state=display.Observe(economy,31); Check(state.entry.issue==FarmContestEntryIssue::SeasonEnded,"ended"); Layout(state);
+    state=display.Read(economy,31); Check(state.entry.issue==FarmContestEntryIssue::SeasonEnded,"ended"); Layout(state);
     Check(economy.SellAll().Succeeded(),"sell unprotected records");
-    state=display.Observe(economy,3); Check(state.page==0 && state.count==1 && state.records[0].id==second,"shrinking page clamped to remaining reserved record"); Layout(state);
+    state=display.Read(economy,3); Check(state.page==0 && state.count==1 && state.records[0].id==second,"shrinking page clamped to remaining reserved record"); Layout(state);
+    display.Sync(economy);
+    Check(display.Select(economy,second,state.generation),"selection input uses reconciled page after sale");
     Check(!FarmContestSubmissionSystem::Submit(economy,10,second,state.generation+1) &&
         !FarmContestSubmissionSystem::Submit(economy,10,second+1,state.generation),"stale and wrong submission rejected");
     Check(FarmContestSubmissionSystem::Submit(economy,10,second,state.generation),"selected reserved record submits through existing system");
     Check(!FarmContestSubmissionSystem::Submit(economy,10,second,state.generation),"duplicate submission rejected");
-    state=display.Observe(economy,10); Check(state.count==0 && state.reservationId==0 && economy.GetContestResults()[0].harvest.id==second,"submitted record consumed exactly once"); Layout(state);
+    state=display.Read(economy,10); Check(state.count==0 && state.reservationId==0 && economy.GetContestResults()[0].harvest.id==second,"submitted record consumed exactly once"); Layout(state);
     economy.Initialize(); display.Reset();
     Check(economy.AddHarvest(carrot,1,0),"unknown harvest date");
     Check(economy.SetHarvestProtection(economy.GetHarvestRecord(0)->id,true,economy.GetInventoryGeneration()),"protect unknown-day fixture");
-    state=display.Observe(economy,3); Check(state.entry.issue==FarmContestEntryIssue::UnknownHarvestDay,"unknown day"); Layout(state);
+    state=display.Read(economy,3); Check(state.entry.issue==FarmContestEntryIssue::UnknownHarvestDay,"unknown day"); Layout(state);
     farmui::View view; farmui::BuildHarvestDisplayView(view,state,true);
     Check(view.Hit({1000,400}).action==farmui::Action::None,"ineligible cannot reserve");
     state.records[0].id=(std::numeric_limits<int>::max)();

@@ -61,19 +61,16 @@
     <IntDir>$(SolutionDir)..\generated\obj\$(ProjectName)\$(Configuration)\</IntDir>
     <OutDir>$(SolutionDir)..\generated\outputs\$(Configuration)\</OutDir>
     <LibraryPath>$(ProjectDir)externals\imgui;$(LibraryPath)</LibraryPath>
-    <IncludePath>$(SolutionDir)imgui;$(SolutionDir)DirectTex;$(IncludePath)</IncludePath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Development|x64'">
     <IntDir>$(SolutionDir)..\generated\obj\$(ProjectName)\$(Configuration)\</IntDir>
     <OutDir>$(SolutionDir)..\generated\outputs\$(Configuration)\</OutDir>
     <LibraryPath>$(ProjectDir)externals\imgui;$(LibraryPath)</LibraryPath>
-    <IncludePath>$(SolutionDir)imgui;$(SolutionDir)DirectTex;$(IncludePath)</IncludePath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <IntDir>$(SolutionDir)..\generated\obj\$(ProjectName)\$(Configuration)\</IntDir>
     <OutDir>$(SolutionDir)..\generated\outputs\$(Configuration)\</OutDir>
     <LibraryPath>$(ProjectDir)externals\imgui;$(LibraryPath)</LibraryPath>
-    <IncludePath>$(SolutionDir)imgui;$(SolutionDir)DirectTex;$(IncludePath)</IncludePath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
@@ -97,8 +94,8 @@
       <AdditionalLibraryDirectories>$(SolutionDir)..\generated\outputs\$(Configuration);$(ProjectDir)externals\assimp\lib\Debug;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
     <PostBuildEvent>
-      <Command>copy /Y "C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxcompiler.dll" "$(TargetDir)dxcompiler.dll"
-copy /Y "C:\Program Files (x86)\Windows Kits\10\Redist\D3D\x64\dxil.dll" "$(TargetDir)dxil.dll"</Command>
+      <Command>copy /Y "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxcompiler.dll" "$(TargetDir)dxcompiler.dll"
+copy /Y "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dxil.dll"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -204,6 +201,15 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClCompile Include="application\farm\ui\FarmHUD.cpp" />
     <ClCompile Include="application\farm\ui\FarmRuntimeUI.cpp" />
     <ClCompile Include="application\farm\system\FarmRuntimeController.cpp" />
+    <ClCompile Include="application\farm\system\views\FarmFieldScreen.cpp" />
+    <ClCompile Include="application\farm\system\views\FarmMenuScreens.cpp" />
+    <ClCompile Include="application\farm\system\views\FarmSessionScreens.cpp" />
+    <ClCompile Include="application\farm\system\views\FarmViewQueries.cpp" />
+    <ClInclude Include="application\farm\system\views\FarmViewQueries.h" />
+    <ClInclude Include="application\farm\system\views\FarmScreenPolicy.h" />
+    <ClCompile Include="application\farm\system\actions\FarmMarketRequests.cpp" />
+    <ClCompile Include="application\farm\system\actions\FarmFieldRequests.cpp" />
+    <ClCompile Include="application\farm\system\actions\FarmMenuRequests.cpp" />
     <ClCompile Include="application\farm\system\FarmRuntimeMenu.cpp" />
     <ClCompile Include="application\farm\system\FarmRuntimeExperience.cpp" />
     <ClCompile Include="application\farm\system\FarmRuntimeCanalLesson.cpp" />
@@ -280,7 +286,6 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
 	<ClCompile Include="application\editor\ParticleEffectWindow.cpp" />
 	<ClCompile Include="application\editor\VisibilityWindow.cpp" />
       <ClCompile Include="application\Game.cpp" />
-      <ClCompile Include="application\FieldManager.cpp" />
       <ClCompile Include="application\FloatingTextSystem.cpp" />
       <ClCompile Include="application\GameplayEffectManager.cpp" />
       <ClCompile Include="application\scene\GamePlayScene.cpp" />
@@ -730,7 +735,21 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
 	<ClInclude Include="application\editor\ParticleEffectWindow.h" />
 	<ClInclude Include="application\editor\VisibilityWindow.h" />
       <ClInclude Include="application\Game.h" />
-      <ClInclude Include="application\FieldManager.h" />
+    <ClInclude Include="application\demo\ParticleFieldTargets.h" />
+    <ClInclude Include="application\farm\system\actions\FarmTileCommand.h" />
+    <ClInclude Include="application\farm\core\FarmTile.h" />
+    <ClInclude Include="application\farm\data\FarmRules.h" />
+    <ClInclude Include="application\farm\data\FarmTourClips.h" />
+    <ClInclude Include="application\farm\data\FarmTourRig.h" />
+    <ClInclude Include="application\farm\data\FarmTourRoads.h" />
+    <ClInclude Include="application\farm\render\FarmCanalCorner.h" />
+    <ClInclude Include="application\farm\system\FarmRiverFootprint.h" />
+    <ClInclude Include="application\farm\system\FarmTourSystem.h" />
+    <ClInclude Include="application\farm\system\FarmTourFootfalls.h" />
+    <ClInclude Include="application\farm\system\FarmTourTalk.h" />
+    <ClInclude Include="application\farm\system\FarmTourVoice.h" />
+    <ClInclude Include="application\farm\system\FarmWaterDemo.h" />
+    <ClInclude Include="application\title\TitleCloudMotionSystem.h" />
       <ClInclude Include="application\FloatingTextSystem.h" />
       <ClInclude Include="application\GameplayEffectManager.h" />
       <ClInclude Include="application\scene\GamePlayScene.h" />
@@ -808,6 +827,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="application\title\TitleGrassRenderer.h" />
     <ClInclude Include="application\title\TitleGrassPresentation.h" />
     <ClInclude Include="application\environment\VegetationWind.h" />
+    <ClInclude Include="application\environment\GrassPressureTrail.h" />
     <ClInclude Include="application\title\TitleView.h" />
     <ClInclude Include="application\title\TitleLogoRippleRenderer.h" />
     <ClInclude Include="application\title\TitleLogoRipplePoints.h" />

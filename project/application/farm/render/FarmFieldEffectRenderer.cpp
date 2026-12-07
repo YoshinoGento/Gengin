@@ -55,8 +55,9 @@ bool FarmFieldEffectRenderer::Initialize(DirectXCommon* dx) {
 }
 void FarmFieldEffectRenderer::Draw(const farm::FarmRainFrame& frame, const farm::FarmMoldFrame& mold,
     const Camera& camera, const Vector3& center, float extentX, float extentZ, std::span<const farm::FieldParticle> particles,
-    std::span<const farm::rain::Vertex> surfaceEffects,std::span<const farm::FieldParticle> brush) {
-    if (!pipeline_ || !dx_ || (frame.rain<=0 && !mold.count && particles.empty() && surfaceEffects.empty() && brush.empty())) return;
+    std::span<const farm::rain::Vertex> surfaceEffects,std::span<const farm::FieldParticle> brush,
+    std::span<const farm::FieldParticle> footfalls) {
+    if (!pipeline_ || !dx_ || (frame.rain<=0 && !mold.count && particles.empty() && surfaceEffects.empty() && brush.empty() && footfalls.empty())) return;
     const auto& world=camera.GetWorldMatrix();
     const Vector3 right{world.m[0][0],world.m[0][1],world.m[0][2]};
     std::span<farm::rain::Vertex> vertices{mappedVertices_,kCapacity};
@@ -65,6 +66,8 @@ void FarmFieldEffectRenderer::Draw(const farm::FarmRainFrame& frame, const farm:
     count+=farm::actionfx::Build(vertices.subspan(count),particles,right,up);
     if (brush.size()<=farm::FarmBrushPlaySystem::kCapacity)
         count+=farm::actionfx::Build(vertices.subspan(count),brush,right,up);
+    if(footfalls.size()<=farm::tour::Footfalls::capacity)
+        count+=farm::actionfx::Build(vertices.subspan(count),footfalls,right,up);
     if (surfaceEffects.size()<=farm::FarmWaterPlaySystem::kMaxVertices) {
         std::copy(surfaceEffects.begin(),surfaceEffects.end(),vertices.data()+count);
         count+=surfaceEffects.size();

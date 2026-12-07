@@ -67,7 +67,7 @@ bool FarmRuntimeController::UpdateHomeHint(const FarmRuntimeContext& s,const Inp
     if (flow_.GetPhase()!=FarmPlayFlow::Phase::Playing || open_ || HasBlockingContestNotice() ||
         s.farmDocumentSystem.HasError() || s.farmProgressionSystem.IsCleared() ||
         s.host.IsTimelineScrubbing() || s.farmIrrigationPreviewSystem.IsActive()) {
-        homeHint_={}; BuildView(s); return false;
+        homeHint_={}; Refresh(s); return false;
     }
     if (shop_.IsOpen()) return false; // The register owns review, cancellation and payment.
     fieldInputConsumed_=wheelCaptured_=true;
@@ -75,7 +75,7 @@ bool FarmRuntimeController::UpdateHomeHint(const FarmRuntimeContext& s,const Inp
     if (action==A::OpenSeedShop && homeHint_.step!=S::BuySeed) {
         pointerTriggered_=true;
         Execute(s,{A::OpenSeedShop});
-        frameCaptured_=true; BuildView(s); return true;
+        frameCaptured_=true; Refresh(s); return true;
     }
     bool apply=action==A::HomeApply || action==A::OpenSeedShop || input.TriggerKey(InputKey::Enter) || input.TriggerGamepadButton(InputGamepadButton::A);
     if (action==A::HomeLeave || input.TriggerKey(InputKey::Escape) || input.TriggerGamepadButton(InputGamepadButton::B)) {
@@ -103,7 +103,7 @@ bool FarmRuntimeController::UpdateHomeHint(const FarmRuntimeContext& s,const Inp
                     }
                 }
             }
-            frameCaptured_=true; BuildView(s); return true;
+            frameCaptured_=true; Refresh(s); return true;
         }
         RefreshHomeHint(s);
         if (homeHint_==shown) {
@@ -122,7 +122,7 @@ bool FarmRuntimeController::UpdateHomeHint(const FarmRuntimeContext& s,const Inp
             }
         }
     }
-    frameCaptured_=true; BuildView(s); return true;
+    frameCaptured_=true; Refresh(s); return true;
 }
 
 bool FarmRuntimeController::UpdateLiveGap(const FarmRuntimeContext& s, const Input& input, bool click) {
@@ -130,7 +130,7 @@ bool FarmRuntimeController::UpdateLiveGap(const FarmRuntimeContext& s, const Inp
     if (open_ || lesson_ || !s.farmProgressionSystem.IsFreeFarming() || s.farmDateSystem.GetDay()!=1 ||
         s.host.IsTimelineScrubbing() || s.farmIrrigationPreviewSystem.IsActive() || s.farmDocumentSystem.HasError()) return false;
     if (!entryGap_ || *entryGap_<0) return false;
-    BuildView(s);
+    Refresh(s);
     using A=farmui::Action;
     A action=click ? view_.Hit(pointer_).action : A::None;
     if (input.TriggerKey(InputKey::Escape) || input.TriggerGamepadButton(InputGamepadButton::B)) action=A::GapSkip;
@@ -144,7 +144,7 @@ bool FarmRuntimeController::UpdateLiveGap(const FarmRuntimeContext& s, const Inp
         }
     }
     if (action==A::GapDig || action==A::GapSkip) Execute(s,{action});
-    BuildView(s); frameCaptured_=true;
+    Refresh(s); frameCaptured_=true;
     return true;
 }
 
@@ -317,7 +317,7 @@ bool FarmRuntimeController::UpdateHoePractice(const FarmRuntimeContext& s,const 
             }
         }
     }
-    BuildView(s); fieldInputConsumed_=wheelCaptured_=frameCaptured_=true;
+    Refresh(s); fieldInputConsumed_=wheelCaptured_=frameCaptured_=true;
     return true;
 }
 
@@ -362,7 +362,7 @@ bool FarmRuntimeController::UpdateCanalLesson(const FarmRuntimeContext& s, const
                 if (turns) lesson_->CycleFieldTool(turns);
             }
         }
-        BuildView(s); frameCaptured_=true; return true;
+        Refresh(s); frameCaptured_=true; return true;
     }
     if (pressed(InputKey::Q,InputGamepadButton::LeftShoulder) && frame.phase==Lesson::Phase::Reached)
         action=frame.first ? A::LessonAgain : A::LessonIntake;
@@ -393,5 +393,5 @@ bool FarmRuntimeController::UpdateCanalLesson(const FarmRuntimeContext& s, const
     case A::LessonExit: lesson_.reset(); BeginFarmStart(s); break;
     default: break;
     }
-    BuildView(s); frameCaptured_ = true; return true;
+    Refresh(s); frameCaptured_ = true; return true;
 }

@@ -47,6 +47,7 @@ void FarmRuntimeController::EnterTour(const FarmRuntimeContext& s) {
     auto* app=Framework::GetInstance();
     if (!app || !s.window || tour_.active || !TourAvailable(s)) return;
     tour_.Enter(fps_.active?fps_.saved:s.host.ReadCameraPose(),s.farmArrivalRenderer.River());
+    tourFeet_.Clear();
     roadTalk_.Start(static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
     fpsAutoEnter_=false; fps_.active=false; carrotPull_.Cancel();
     s.host.SetFieldLens(true);
@@ -58,8 +59,9 @@ void FarmRuntimeController::EnterTour(const FarmRuntimeContext& s) {
 bool FarmRuntimeController::UpdateTour(const FarmRuntimeContext& s) {
     auto* app=Framework::GetInstance();
     if(!app || !app->GetFrameClock() || !s.window) return false;
-    const auto pressed=[&](unsigned key){return s.window->WindowKeyPressed(key);};
-    const auto held=[&](unsigned key){return int(s.window->WindowKeyHeld(key));};
+    const bool focused=GetForegroundWindow()==s.window->GetHwnd();
+    const auto pressed=[&](unsigned key){return focused && s.window->WindowKeyPressed(key);};
+    const auto held=[&](unsigned key){return int(focused && s.window->WindowKeyHeld(key));};
     const bool available=TourAvailable(s);
     const float dt=app->GetFrameClock()->GetRealDeltaSeconds();
     if(available && (!paused_ || tour_.active)) tour_.traffic.Step(dt);
@@ -71,8 +73,9 @@ bool FarmRuntimeController::UpdateTour(const FarmRuntimeContext& s) {
         app->SetFieldMouseLook(false); s.host.SetFieldLens(false);
         s.host.ApplyCameraPose(tour_.saved,false);
         tour_.active=false; fpsWaitRelease_=true;
+        tourFeet_.Clear();
         if(gallery) { exhibition_.OpenGallery(); focusedItem_=-1; }
-        BuildView(s);
+        Refresh(s);
     } else {
         app->SetFieldMouseLook(true);
         if(pressed(VK_TAB)) tour_.ToggleFlight();
@@ -81,11 +84,14 @@ bool FarmRuntimeController::UpdateTour(const FarmRuntimeContext& s) {
         if(pressed('H')) tour_.help=!tour_.help;
         const auto look=s.window->SampleFieldLookDelta();
         tour_.Move(float(held('D')-held('A')),float(held('W')-held('S')),float(held(VK_SPACE)-held(VK_CONTROL)),
-            float(look.x),float(look.y),held(VK_SHIFT)!=0,dt);
+            float(look.x),float(look.y),held(VK_SHIFT)!=0,dt,pressed(VK_SPACE));
         auto& p=tour_.pose.position;
         float soil{};
-        if(s.farmVisualSystem.TryGetSoilHeight(s.farmGrid,p,soil))
+        const bool onSoil=s.farmVisualSystem.TryGetSoilHeight(s.farmGrid,p,soil);
+        if(onSoil)
             p.y=(std::max)(p.y,soil+farm::tour::eyeHeight+tour_.altitude);
+        tourFeet_.Update(dt);
+        if(tour_.Contact()!=farm::tour::Visit::StepSound::None) tourFeet_.Emit(tour_,onSoil);
         s.host.ApplyCameraPose(tour_.pose,false);
     }
     fieldInputConsumed_=wheelCaptured_=frameCaptured_=true;
@@ -98,8 +104,9 @@ bool FarmRuntimeController::UpdateFirstPerson(const FarmRuntimeContext& s,const 
         !s.host.IsTimelineScrubbing() && !flow_.BlocksSimulation() && !lesson_ && !controlGuide_ &&
         !shop_.IsOpen() && !HasBlockingContestNotice() && !s.farmProgressionSystem.IsCleared() &&
         !s.farmCropSelectionSystem.IsOpen() && !s.farmIrrigationPreviewSystem.IsActive();
-    const auto pressed=[&](unsigned key){ return s.window && s.window->WindowKeyPressed(key); };
-    const auto held=[&](unsigned key){ return int(s.window && s.window->WindowKeyHeld(key)); };
+    const bool focused=s.window && GetForegroundWindow()==s.window->GetHwnd();
+    const auto pressed=[&](unsigned key){ return focused && s.window->WindowKeyPressed(key); };
+    const auto held=[&](unsigned key){ return int(focused && s.window->WindowKeyHeld(key)); };
     const bool toggle=pressed(VK_F6) || input.TriggerMouseButton(InputMouseButton::Middle);
     if(fps_.active && (!available || toggle || pressed(VK_ESCAPE))) {
         carrotPull_.Cancel();
@@ -108,7 +115,7 @@ bool FarmRuntimeController::UpdateFirstPerson(const FarmRuntimeContext& s,const 
         s.host.SetFieldLens(false);
         s.host.ApplyCameraPose(fps_.saved,false);
         if (!FrameFarm(s,false)) s.host.ApplyCameraPose(fps_.saved,false);
-        fieldInputConsumed_=true; BuildView(s);
+        fieldInputConsumed_=true; Refresh(s);
         return true;
     }
     if(!fps_.active) {
@@ -122,7 +129,6 @@ bool FarmRuntimeController::UpdateFirstPerson(const FarmRuntimeContext& s,const 
     fieldInputConsumed_=wheelCaptured_=true;
     app->SetFieldMouseLook(true);
     const float dt=std::clamp(app->GetFrameClock()->GetRealDeltaSeconds(),0.f,.08f);
-    const bool focused=s.window && GetForegroundWindow()==s.window->GetHwnd();
     if (!focused) { carrotPull_.Cancel(); fpsWaitRelease_=true; }
     const bool armed=focused && !fpsWaitRelease_;
     if (!input.PushMouseButton(InputMouseButton::Left) && !input.PushMouseButton(InputMouseButton::Right) &&

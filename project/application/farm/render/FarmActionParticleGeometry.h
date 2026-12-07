@@ -6,6 +6,42 @@ namespace farm::actionfx {
 using rain::Vertex;
 // An eight-segment annulus and an irrigation stain each use at most 48 vertices.
 inline constexpr std::size_t kPerGrain=8*6, kVertexCount=FarmActionParticles::kCapacity*kPerGrain;
+inline std::size_t BuildFootSplash(std::span<Vertex> out,const FieldParticle& p,const Vector3& right,const Vector3& up) noexcept {
+    constexpr int segments=5;
+    if(out.size()<segments*6) return 0;
+    const float t=p.age/p.life;
+    const Vector3 tint{.26f+.32f*p.tone,.39f+.33f*p.tone,.48f+.29f*p.tone};
+    const auto vertex=[&](const Vector3& pos,float alpha) { return Vertex{pos,{tint.x,tint.y,tint.z,alpha}}; };
+    if(p.kind==FieldGrain::FootSheet) {
+        const float lift=4*t*(1-t)*p.radius*.80f;
+        const auto rim=[&](int j,bool upper) {
+            const float u=static_cast<float>(j)/segments;
+            const float arc=std::sin(u*3.14159f);
+            const float a=p.angle+(u-.5f)*1.65f;
+            const float radius=p.radius*(.34f+1.08f*t+(upper?.23f*arc:0.f));
+            const float lip=arc*(.72f+.28f*std::sin(3*a+u*8));
+            return vertex(p.position+Vector3{radius*std::cos(a),upper ? lift*lip : .005f,radius*std::sin(a)},
+                arc*(1-t)*(upper?.52f:.11f));
+        };
+        size_t n=0;
+        for(int j=0;j<segments;++j) {
+            const auto a=rim(j,false),b=rim(j,true),c=rim(j+1,false),d=rim(j+1,true);
+            out[n++]=a; out[n++]=b; out[n++]=c; out[n++]=c; out[n++]=b; out[n++]=d;
+        }
+        return n;
+    }
+    const float vx=p.velocity.x*right.x+p.velocity.y*right.y+p.velocity.z*right.z;
+    const float vy=p.velocity.x*up.x+p.velocity.y*up.y+p.velocity.z*up.z;
+    const float speed=std::hypot(vx,vy), inv=1.f/(std::max)(speed,.001f);
+    const auto axis=speed>.001f ? (right*vx+up*vy)*inv : up;
+    const auto side=speed>.001f ? (right*(-vy)+up*vx)*inv : right;
+    const auto stretch=axis*(p.radius*(1.2f+.68f*speed));
+    const auto width=side*p.radius;
+    const auto head=vertex(p.position+stretch,.72f*(1-t)), tail=vertex(p.position-stretch,.08f);
+    const auto l=vertex(p.position-width,.24f), r=vertex(p.position+width,.34f);
+    out[0]=head; out[1]=l; out[2]=r; out[3]=l; out[4]=tail; out[5]=r;
+    return 6;
+}
 inline std::size_t BuildSownGrain(std::span<Vertex> out,const FieldParticle& p) noexcept {
     constexpr std::size_t sides=6, count=sides*6;
     if (out.size()<count || p.age<0 || p.age>=p.life) return 0;
@@ -68,6 +104,9 @@ inline std::size_t Build(std::span<Vertex> out, std::span<const FieldParticle> p
     for (const auto& p : particles) {
         if (out.size()-n < kPerGrain) break;
         if (!(p.life>0 && p.age>=0 && p.age<p.life && p.radius>0) || !rain::Finite(p.position)) continue;
+        if(p.kind==FieldGrain::FootSpray || p.kind==FieldGrain::FootSheet) {
+            n+=BuildFootSplash(out.subspan(n),p,right,up); continue;
+        }
         if (p.kind==FieldGrain::Seed || p.kind==FieldGrain::CoverSoil) {
             n+=BuildSownGrain(out.subspan(n),p); continue;
         }

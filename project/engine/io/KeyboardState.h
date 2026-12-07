@@ -3,6 +3,8 @@
 #include <array>
 #include <cstdint>
 
+namespace engine::input {
+
 // Buffered edges live for one Input::Update; held state survives between frames.
 class KeyboardState final {
 public:
@@ -49,6 +51,12 @@ public:
 
     bool Held(int key) const { return Valid(key) && held_[key]; }
     bool Pressed(int key) const { return Valid(key) && pressed_[key] && !consumed_[key]; }
+    bool AnyPressed() const {
+        for (int key = 0; key < kKeyCount; ++key) {
+            if (Pressed(key)) return true;
+        }
+        return false;
+    }
     bool Released(int key) const { return Valid(key) && released_[key]; }
     bool Consume(int key) {
         if (!Pressed(key)) return false;
@@ -64,3 +72,5 @@ private:
     std::array<bool, kKeyCount> consumed_{};
     std::array<bool, kKeyCount> suppressed_{};
 };
+
+} // namespace engine::input

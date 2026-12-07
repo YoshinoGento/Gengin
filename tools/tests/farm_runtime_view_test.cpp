@@ -1,4 +1,5 @@
 #include "farm/ui/FarmRuntimeUI.h"
+#include "farm/system/views/FarmScreenPolicy.h"
 #include "farm/ui/FarmExperienceView.h"
 #include "farm/ui/FarmRuntimeAtlas.h"
 #include <fstream>
@@ -333,9 +334,10 @@ void TestHotbarVisibilityAcrossCropPopup() {
         for (int cycle = 0; cycle < 2; ++cycle) {
             // BuildView starts fresh while the crop pie owns selection input.
             view = {};
-            view.compactHUD = true;
-            view.selectedTile = view.goalVisible = true;
-            view.IconButton(Label::Menu,HUDIcon::Menu,HUDLayout::UtilitySlot(5),{Action::Menu});
+            FarmHUDViewData state;
+            state.selectedTileValid = true;
+            state.freeFarming = false;
+            assert(!BuildFieldHeader(view, state, true, std::nullopt, true));
             assert(!view.hotbarVisible && !view.modal);
             AssertPanelBounds(view,HUDLayout::tools,false);
             for (int y = 620; y < 696; ++y) for (int x = 380; x < 900; ++x) {
@@ -350,7 +352,16 @@ void TestHotbarVisibilityAcrossCropPopup() {
             assert(view.Hit(Center(HUDLayout::UtilitySlot(5))).action == Action::Menu);
             assert(!view.Covers({640,590}));
 
-            FarmHUDViewData state;
+            for (bool picker : {false, true}) for (bool valid : {false, true}) {
+                View preview;
+                assert(!BuildFieldHeader(preview, state, false, valid, picker));
+                assert(!preview.selectedTile && !preview.goalVisible && !preview.hotbarVisible);
+                assert(preview.Covers({1080, 550}) && preview.Hit({1080, 550}).action ==
+                       (valid ? Action::Confirm : Action::None));
+                assert(preview.Hit({1080, 605}).action == Action::Cancel);
+            }
+            view = {};
+            assert(BuildFieldHeader(view, state, true, std::nullopt, false));
             state.currentToolIndex = 0;
             BuildHotbarView(view,state,enabled);
             assert(view.hotbarVisible && view.count == 8);
@@ -477,6 +488,26 @@ void TestCaptionLayout() {
 
 #include "farm/ui/FarmWeatherView.h"
 int main() {
+    {
+        using namespace farm::presentation;
+        constexpr std::array overlay{Screen::FirstPerson, Screen::Guide, Screen::Lesson, Screen::Gap, Screen::Audio,
+                                     Screen::Exhibition, Screen::Experience, Screen::Contest};
+        for (unsigned bits = 0; bits < 4096; ++bits) {
+            const auto on = [bits](unsigned i) { return (bits & (1u << i)) != 0; };
+            const ScreenAccess a{on(0),on(1),on(2),on(3),on(4),on(5),on(6),on(7),on(8),on(9),on(10),on(11)};
+            auto expected = a.blockingProgress ? Screen::Progress : a.shopOpen && a.shopAllowed ? Screen::Shop : Screen::Base;
+            for (int i = 7; i >= 0; --i) if (on(i)) expected = overlay[i];
+            const auto result = ChooseScreen(a);
+            assert(result.screen == expected);
+            assert(result.frameBriefing == (expected == Screen::Progress && a.briefing));
+            assert(result.closeShop == (a.shopOpen && (expected == Screen::Progress || expected == Screen::Base)));
+        }
+        constexpr int hi = (std::numeric_limits<int>::max)(), lo = (std::numeric_limits<int>::min)();
+        static_assert(ListIndex(hi, 0, 1) == 0 && ListIndex(hi, 3, -1) == 1 && ListIndex(lo, 3, -1) == 0);
+        static_assert(ListIndex(hi, (std::numeric_limits<std::size_t>::max)(), hi) == hi);
+        static_assert(HarvestInventoryViewState::PageCount(0) == 1 && HarvestInventoryViewState::PageCount(3) == 2);
+        std::cout << "PASS: 4096 screen priority and transition-effect combinations, empty/shrinking cursor bounds\n";
+    }
     using Crop = farm::CropType;
     for (Crop invalid : {Crop::None, static_cast<Crop>(-1), static_cast<Crop>(999)}) {
         assert(CropLabel(invalid) == Label::NoCrop && ContestReservationLabel(invalid) == Label::ContestNone);
@@ -1754,6 +1785,19 @@ int main() {
     assert(view.Hit({10, 60}).action == Action::None);
     assert(view.Hit({130, 30}).action == Action::None);
     assert(view.Covers({130, 30})); // Disabled buttons must not click through.
+    {
+        View overlay;
+        overlay.Add(Label::Accept, {0, 0, 120, 50}, {Action::Accept});
+        overlay.Add(Label::Cancel, {40, 0, 120, 50}, {Action::Cancel}, false);
+        if (overlay.Hit({60, 25}).action != Action::None) {
+            std::cerr << "FAIL: a disabled front button activates the action behind it\n";
+            return 1;
+        }
+        assert(overlay.Covers({60, 25}));
+        assert(overlay.Hit({20, 25}).action == Action::Accept);
+        overlay.items[1].enabled = true;
+        assert(overlay.Hit({60, 25}).action == Action::Cancel);
+    }
     assert(view.Covers({20, 90})); // Noninteractive labels also own their area.
     assert(!view.Covers({500, 500}));
     assert(view.Hit({std::numeric_limits<float>::quiet_NaN(), 20}).action == Action::None);

@@ -38,10 +38,12 @@ LRESULT WinApp::WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
 		break;
 	case WM_KEYDOWN:
 		if (auto* app=reinterpret_cast<WinApp*>(GetWindowLongPtr(hwnd,GWLP_USERDATA)); app && wparam<256) {
-			if (!(lparam & (1L<<30))) app->windowPressed_.set(wparam);
-			app->windowHeld_.set(wparam);
+			if (!(lparam & (1L<<30))) {
+				app->windowPressed_.set(wparam);
+				app->windowHeld_.set(wparam);
+			}
 		}
-		if (wparam == VK_F11) {
+		if (wparam == VK_F11 && !(lparam & (1L<<30))) {
 			if (WinApp* winApp = reinterpret_cast<WinApp*>(GetWindowLongPtr(hwnd, GWLP_USERDATA))) {
 				winApp->ToggleBorderlessFullscreen();
 				return 0;
@@ -49,6 +51,7 @@ LRESULT WinApp::WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
 		}
 		break;
 	case WM_KEYUP:
+	case WM_SYSKEYUP:
 		if (auto* app=reinterpret_cast<WinApp*>(GetWindowLongPtr(hwnd,GWLP_USERDATA)); app && wparam<256)
 			app->windowHeld_.reset(wparam);
 		break;
@@ -168,12 +171,11 @@ bool WinApp::ProcessMessage() {
 	windowPressed_.reset();
 	leftDrag_.began=leftDrag_.ended=false;
 	MSG msg{};
-	if (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
+	// Edges accumulate for this frame; held state must reflect the last queued transition.
+	while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+		if (msg.message == WM_QUIT) return true;
 		TranslateMessage(&msg);
 		DispatchMessage(&msg);
-	}
-	if (msg.message == WM_QUIT) {
-		return true;
 	}
 	return false;
 }

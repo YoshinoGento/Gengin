@@ -69,6 +69,7 @@ public:
 	// x: specular gain, y: grain contrast, z: cells/world-unit, w: normal variation.
 	bool SetSurfaceDetail(const Vector4& detail);
 	bool SetSurfaceFront(const Vector4& plane);
+    void SetStaticPassParameters(const graphics::StaticPassParameters& values) noexcept;
 	// RGB: sky-fill tint, W: opt-in blend. Zero preserves legacy lighting.
 	bool SetOutdoorAmbient(const Vector4& skyTint);
 
@@ -131,6 +132,7 @@ private:
     // Persistently mapped owner; destruction/replacement requires the caller's completed-frame Fence.
 	Microsoft::WRL::ComPtr<ID3D12Resource> constantBuffer_;
 	Material* materialData_ = nullptr;
+    graphics::StaticPassParameters* passParameters_=nullptr;
 	TransformationMatrix* transformationMatrixData_ = nullptr;
 	TransformationMatrix* shadowTransformationMatrixData_ = nullptr;
 

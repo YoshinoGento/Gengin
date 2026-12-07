@@ -397,7 +397,7 @@ void HoePractice() {
         Check(shelf.count==1 && shelf.selectedSlot==-1 && shelf.records[0].id==record->id &&
             shelf.records[0].quality.crop==CropType::Tomato,"the actual harvest is on the shelf, not preselected");
         FarmHarvestDisplaySystem mainShelf;
-        Check(mainShelf.Observe(lesson.Economy(),lesson.kPracticeDay).selectedSlot==0,"campaign keeps its initial selection");
+        Check(mainShelf.Read(lesson.Economy(),lesson.kPracticeDay).selectedSlot==0,"campaign keeps its initial selection");
         Check(!lesson.SetPracticeProtection(record->id,true,shelf.generation),"opening a shelf cannot hold an unselected tomato");
         Check(!lesson.InspectStoredHarvest(record->id+1,shelf.generation) &&
             !lesson.InspectStoredHarvest(record->id,shelf.generation+1) && lesson.HoePractice()==H::Shelf &&

@@ -93,7 +93,7 @@ class HUDIconTests(unittest.TestCase):
     def test_fixed_pools_have_independent_bounded_draw_slots(self):
         self.assertRegex(self.header, r"kCapacity\s*=\s*40\s*;")
         self.assertRegex(self.header, r"std::array<Sprite,\s*84>\s+panels_")
-        self.assertRegex(self.header, r"std::array<Sprite,\s*(?:View::kCapacity|40)>\s+icons_")
+        self.assertRegex(self.header, r"std::array<Sprite,\s*View::kCapacity\s*\+\s*View::kMaxBedMarks\s*\+\s*2>\s+icons_")
         for name, count in (("panels", "panelCount"), ("icons", "iconCount")):
             with self.subTest(pool=name):
                 self.assertRegex(self.renderer, rf"for\s*\(auto& sprite\s*:\s*{name}_\)")
@@ -109,8 +109,8 @@ class HUDIconTests(unittest.TestCase):
         self.assertIn("IconQuad(item.icon", branch)
         self.assertNotIn("LabelQuad(", branch)
         self.assertRegex(branch, r"continue;\s*}\s*$")
-        self.assertIn("IconCaptionRect(*caption)", self.renderer)
-        self.assertIn("IconCaptionRect(items[i]).Contains(point)", self.header)
+        self.assertIn("IconCaptionRect(label)", self.renderer)
+        self.assertIn("hit(IconCaptionRect(items[i]))", self.header)
 
     def test_shop_packet_guard_allows_three_playable_crops(self):
         types = source(ROOT / "project/application/farm/core/FarmTypes.h")
@@ -134,12 +134,11 @@ class HUDIconTests(unittest.TestCase):
             self.controller,
             r"void FarmRuntimeController::BuildView\([^)]*\)\s*\{\s*view_\s*=\s*\{\};",
         )
-        self.assertRegex(
-            self.controller,
-            r"else if\s*\(!s\.farmCropSelectionSystem\.IsOpen\(\)\)\s*\{\s*farmui::BuildHotbarView\(",
-        )
-        self.assertEqual(self.controller.count("farmui::BuildHotbarView("), 1)
-        self.assertNotIn("hotbarVisible = true", self.controller)
+        # The C++ fixture also clicks the real header in picker, preview and field modes.
+        field = source(ROOT / "project/application/farm/system/views/FarmFieldScreen.cpp")
+        self.assertRegex(field, r"if\s*\(farmui::BuildFieldHeader\([^;]+?\)\)\s*\{\s*BuildFieldToolbar\(")
+        self.assertEqual(field.count("farmui::BuildHotbarView("), 1)
+        self.assertNotIn("hotbarVisible = true", field)
 
     def test_crop_popup_bottom_panel_matches_down_selection(self):
         selection = source(ROOT / "project/application/farm/system/FarmCropSelectionSystem.cpp")
@@ -211,7 +210,11 @@ class HUDIconTests(unittest.TestCase):
         self.assertIn("if (mipPolicy == MipPolicy::GenerateIfMissing && expectedKind", texture_source)
         self.assertIn("TextureManager::Lifetime::Scene, TextureManager::MipPolicy::PreserveFile", self.renderer)
         self.assertEqual(self.renderer.count("sprite.Initialize(common, atlas.Index())"), 2)
-        self.assertEqual(self.renderer.count('"Resources/ui/farm_runtime_menu.png"'), 1)
+        image = '"Resources/ui/farm_runtime_menu.png"'
+        self.assertIn(f"std::ifstream file({image}", self.renderer)
+        self.assertLess(self.renderer.index("if (!MatchesRuntimeAtlas(file))"),
+                        self.renderer.index(f"LoadTexture2D({image}"))
+        self.assertEqual(self.renderer.count(f"LoadTexture2D({image}"), 1)
 
     def test_glyph_initialization_yields_before_publishing_capacity(self):
         initialize = self.hud.split("InitializationTask FarmHUD::TextRun::Initialize(", 1)[1].split("void FarmHUD::TextRun::", 1)[0]
@@ -232,13 +235,12 @@ class HUDIconTests(unittest.TestCase):
 
     def test_crop_request_equips_seed_only_outside_menu(self):
         controller = source(ROOT / "project/application/farm/system/FarmRuntimeController.cpp")
-        branch = controller.split("case Action::Crop: {", 1)[1].split("case Action::Buy:", 1)[0]
+        branch = controller.split("case Action::Crop: {", 1)[1].split("case Action::", 1)[0]
         self.assertIn("request.argument >= farm::kFarmCropTypeCount", branch)
         self.assertIn("SetSelectedCrop(farm::CropTypeFromSlot(request.argument))", branch)
-        self.assertRegex(branch, r"if\s*\(success\s*&&\s*!open_\)\s*s\.farmToolSystem\.SetTool\(FarmTool::Seed\)")
+        self.assertRegex(branch, r"if\s*\(success\s*&&\s*!open_\)\s*\{\s*s\.farmToolSystem\.SetTool\(FarmTool::Seed\);\s*sowing_\.ChooseTool\(FarmTool::Seed\);\s*}")
+        self.assertEqual(branch.count("SetTool("), 1)
         self.assertNotIn("ApplyTool(", branch)
-        self.assertIn("view_.selectedTile = hud.selectedTileValid;", controller)
-        self.assertIn("view_.goalVisible = !hud.freeFarming;", controller)
         self.assertNotIn("View::FarmHUDCovers(", controller)
 
 

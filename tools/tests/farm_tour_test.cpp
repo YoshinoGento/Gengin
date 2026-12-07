@@ -1,4 +1,5 @@
 #include "farm/system/FarmTourSystem.h"
+#include "farm/system/FarmTourFootfalls.h"
 #include "farm/system/FarmTourTalk.h"
 #include "3d/Camera.h"
 #include <cassert>
@@ -11,6 +12,80 @@ bool NearIdentity(const Matrix4x4& m, float tolerance) {
     return true;
 }
 
+void TestFootContacts() {
+    using namespace farm::tour;
+    using Step=Visit::StepSound;
+    for(int fps : {30,60,120}) {
+        Visit v; v.Enter({}); v.pose.rotation={};
+        Footfalls feet;
+        float peak=0;
+        int contacts=0;
+        const auto start=v.pose.position;
+        for(int i=0;i<fps;++i) {
+            v.Move(0,0,0,0,0,false,1.f/fps,i==0 || i==fps/4);
+            peak=(std::max)(peak,v.altitude);
+            assert(v.pose.position.x==start.x && v.pose.position.z==start.z);
+            assert(!v.Airborne() || v.Contact()==Step::None);
+            if(v.Contact()!=Step::None) {
+                ++contacts; assert(v.JustLanded() && v.Contact()==Step::Earth);
+                feet.Emit(v,false);
+            }
+        }
+        assert(std::abs(peak-Visit::jumpPeak)<.004f && contacts==1 && v.altitude==0);
+        assert(feet.Read().size()==8 && feet.Read().front().kind==farm::FieldGrain::Dust);
+        for(int i=0;i<fps;++i) feet.Update(1.f/fps);
+        assert(feet.Read().empty());
+    }
+    RiverFootprint river;
+    assert(river.Append({-16,18},{-14,18}) && river.Append({-16,14},{-14,14}));
+    for(bool clear : {false,true}) {
+        Visit v; v.Enter({},river); v.pose.position={-17,0,16}; v.pose.rotation={};
+        for(int i=0;i<60 && !v.JustLanded();++i) {
+            v.Move(1,0,0,0,0,clear,1.f/60,i==0);
+            if(v.Airborne()) assert(v.Contact()==Step::None);
+        }
+        assert(v.JustLanded() && v.Contact()==(clear?Step::Earth:Step::Water));
+        Footfalls feet; feet.Emit(v,false);
+        if(!clear) {
+            assert(feet.Read().size()==15 && feet.Read().front().kind==farm::FieldGrain::FootSheet);
+            assert(v.WaterWaves()[0].w==1.f);
+            for(int i=0;i<100;++i) { v.Move(0,0,0,0,0,false,1.f/60); feet.Update(1.f/60); }
+            assert(feet.Read().empty() && v.WaterWaves()[0].w==0);
+            for(int i=0;i<60;++i) v.Move(1,0,0,0,0,false,1.f/60);
+            assert(v.pose.position.x>-14 && !river.Contains(v.pose.position.x,v.pose.position.z));
+        }
+    }
+    Visit v; v.Enter({}); v.pose.position={pierX,0,pierEnd-.05f};
+    for(int i=0;i<41;i++) v.Move(0,0,0,0,0,false,1.f/60,i==0);
+    assert(v.JustLanded() && v.Contact()==Step::Timber);
+    Footfalls feet; feet.Emit(v,false); assert(feet.Read().empty());
+    v.Enter({}); v.pose.position={-13.1f,0,10}; v.pose.rotation={};
+    for(int i=0;i<41;++i) v.Move(1,0,0,0,0,false,1.f/60,i==0);
+    assert(v.JustLanded() && v.Contact()==Step::Water);
+    for(int i=0;i<50;++i) v.Move(1,0,0,0,0,false,1.f/60);
+    assert(PondRadius(v.pose.position.x,10)>=.77f && v.pose.position.x<-9);
+    for(int i=0;i<75;++i) v.Move(-1,0,0,0,0,false,1.f/60);
+    assert(Walkable(v.pose.position.x,10));
+    v.Enter({}); v.pose.position={0,0,16}; v.pose.rotation={};
+    for(int i=0;i<25;++i) v.Move(1,0,0,0,0,false,1.f/60);
+    const auto stopped=v.GrassTrail()[0];
+    assert(stopped.w==1);
+    for(int i=0;i<600;++i) v.Move(0,0,0,4,0,false,1.f/60);
+    assert(v.GrassTrail()[0].w==1 && v.GrassTrail()[0].x==stopped.x && v.GrassTrail()[0].y==stopped.y);
+    for(int i=0;i<27;++i) v.Move(1,0,0,0,0,false,1.f/60);
+    const auto hasPrint=[&] {
+        for(const auto& s:v.GrassTrail())
+            if(s.w>.01f && std::hypot(stopped.x-s.x,stopped.y-s.y)<.23f) return true;
+        return false;
+    };
+    assert(hasPrint());
+    for(int i=0;i<540;++i) v.Move(0,0,0,0,0,false,1.f/60);
+    assert(!hasPrint() && v.GrassTrail()[0].w==1);
+    v.Move(0,0,0,0,0,false,.03f,true); v.ToggleFlight();
+    v.Move(0,0,1,0,0,false,.05f,true);
+    assert(!v.Airborne() && v.flying && v.altitude>2.4f && v.Contact()==Step::None);
+    std::cout<<"PASS: jump at 30/60/120 Hz, wet landing vs dry crossing, timber, dust, grass release and flight\n";
+}
 bool LookWithoutTravel() {
     using namespace farm::tour;
     Visit visit; visit.Enter({});
@@ -44,6 +119,7 @@ bool LookWithoutTravel() {
 }
 
 int main() {
+    TestFootContacts();
     if (!LookWithoutTravel()) return 1;
     using namespace farm::tour;
     {
@@ -53,8 +129,17 @@ int main() {
         assert(river.Contains(-15,16) && !river.Contains(-16.1f,16));
         Visit visitor; visitor.Enter({},river);
         visitor.pose.position={-15,0,12}; visitor.pose.rotation={};
-        for(int i=0;i<100;++i) visitor.Move(0,1,0,0,0,false,1.f/60);
-        assert(visitor.pose.position.z>13.9f && visitor.pose.position.z<14);
+        bool waded=false;
+        Footfalls feet;
+        for(int i=0;i<62;++i) {
+            visitor.Move(0,1,0,0,0,false,1.f/60);
+            if(visitor.Contact()==Visit::StepSound::Water) {
+                assert(!visitor.Airborne() && !visitor.JustLanded() && visitor.WaterWaves()[0].w<.5f);
+                feet.Clear(); feet.Emit(visitor,false); assert(feet.Read().size()==4);
+                waded=true;
+            }
+        }
+        assert(waded && river.Contains(visitor.pose.position.x,visitor.pose.position.z));
         visitor.ToggleFlight();
         for(int i=0;i<32;++i) visitor.Move(0,1,0,0,0,false,1.f/60);
         assert(river.Contains(visitor.pose.position.x,visitor.pose.position.z));
@@ -64,7 +149,7 @@ int main() {
         visitor.Enter({}); visitor.pose.position={-15,0,12}; visitor.pose.rotation={};
         for(int i=0;i<70;++i) visitor.Move(0,1,0,0,0,false,1.f/60);
         assert(river.Contains(visitor.pose.position.x,visitor.pose.position.z));
-        std::cout<<"PASS: trial river blocks walking, landing selects bank; normal visit has no barrier\n";
+        std::cout<<"PASS: walked into stream without jumping; flight landing still chooses a dry bank\n";
     }
     {
         Visit v; v.Enter({});

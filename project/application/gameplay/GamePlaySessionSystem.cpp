@@ -28,7 +28,6 @@
 #include "3d/Skybox.h"
 #include "2d/TextureManager.h"
 #include "base/Logger.h" // 追加：外部ロガーツールのインクルード
-#include "FieldManager.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -514,11 +513,9 @@ InitializationTask GamePlaySessionSystem::InitializeIncrementally() {
 	skeletonDebugger_->Initialize(framework_->GetObject3dCommon(), framework_->GetModelManager());
     co_await std::suspend_always{};
 
-	fieldManager_ = std::make_unique<FieldManager>();
-	fieldManager_->Initialize(framework_);
 	cropBurstSelectedIndex_ = 1;
-	cropBurstEffectPosition_ = fieldManager_->GetDemoFieldWorldPosition(cropBurstSelectedIndex_);
-	fieldManager_->TrySelectTileByWorldPosition(cropBurstEffectPosition_);
+	cropBurstEffectPosition_ = demo::ParticleFieldTargets::BurstPosition(cropBurstSelectedIndex_);
+	particleTargets_.SelectAt(cropBurstEffectPosition_);
     co_await std::suspend_always{};
 
 	// ---------------------------------------------------------
@@ -776,6 +773,8 @@ void GamePlaySessionSystem::Update() {
         fieldSounds.reset();
         if (step==Step::Earth) farm::Mark(fieldSounds,farm::FieldCue::StepEarth);
         if (step==Step::Timber) farm::Mark(fieldSounds,farm::FieldCue::StepTimber);
+        if (step==Step::Water) farm::Mark(fieldSounds,farmRuntimeController_.Tour().JustLanded() ?
+            farm::FieldCue::StepWater : farm::FieldCue::Ripple);
     }
     // A consumed click can be the very action that produced a sound.
     const bool audibleField=showActions && viewportFocused_ && farmGameMode_ && farmRenderer_.IsVisible() &&
@@ -1126,6 +1125,8 @@ void GamePlaySessionSystem::CreateLevelObjectsFromLevel() {
 		runtime.object = std::move(object);
 		runtime.name = objectData.name;
 		runtime.gameplayRole = objectData.gameplayRole;
+		// The farm's proxy is a camera/collider anchor, not a character mesh.
+		runtime.visible = !(runtime.gameplayRole == kPlayerRoleName && modelFileName == "farm/player_marker.obj");
 		runtime.basePosition = objectData.transform.translation;
 		runtime.animationPhase = static_cast<float>(renderIndex) * 0.7f;
 		levelObjects_.push_back(std::move(runtime));
@@ -1918,7 +1919,8 @@ void GamePlaySessionSystem::Draw() {
         farmGrid_.GetWidth()*rainPitch + 8.0f, farmGrid_.GetHeight()*rainPitch + 8.0f,
         showFieldFeedback ? farmActionParticles_.Read() : std::span<const farm::FieldParticle>{},
         showFieldFeedback ? farmWaterPlay_.Vertices() : std::span<const farm::rain::Vertex>{},
-        showFieldFeedback ? farmBrushPlay_.Read() : std::span<const farm::FieldParticle>{});
+        showFieldFeedback ? farmBrushPlay_.Read() : std::span<const farm::FieldParticle>{},
+        farmRuntimeController_.Tour().active ? farmRuntimeController_.TourParticles() : std::span<const farm::FieldParticle>{});
 
 	// HUD is the final Scene overlay and does not mutate gameplay state.
 	if (farmHudInitialized_ || stageClearHudInitialized_) {
@@ -2632,10 +2634,9 @@ void GamePlaySessionSystem::HandleFieldMouseSelection() {
 	fieldMouseRayValid_ = false;
 	fieldMouseHit_ = false;
 	fieldMouseVirtualPosition_ = { -1.0f, -1.0f };
-	fieldMouseSelectedIndex_ = fieldManager_ ? fieldManager_->GetSelectedIndex() : -1;
+	fieldMouseSelectedIndex_ = particleTargets_.SelectedIndex();
 
 	if (!fieldSelectionEnabled_ ||
-		!fieldManager_ ||
 		!camera_ ||
 		gpuParticleDebugMode_ == GPUParticleDebugMode::Interaction) {
 		return;
@@ -2657,7 +2658,7 @@ void GamePlaySessionSystem::HandleFieldMouseSelection() {
 	}
 
 	Vector3 hitPosition{};
-	fieldMouseHit_ = IntersectRayPlaneY(ray, fieldManager_->GetGroundY(), hitPosition);
+	fieldMouseHit_ = IntersectRayPlaneY(ray, demo::ParticleFieldTargets::groundY, hitPosition);
 	if (!fieldMouseHit_) {
 		return;
 	}
@@ -2665,8 +2666,8 @@ void GamePlaySessionSystem::HandleFieldMouseSelection() {
 
 #ifdef USE_IMGUI
 	if (viewportHovered_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-		if (fieldManager_->TrySelectTileByWorldPosition(hitPosition)) {
-			fieldMouseSelectedIndex_ = fieldManager_->GetSelectedIndex();
+		if (particleTargets_.SelectAt(hitPosition)) {
+			fieldMouseSelectedIndex_ = particleTargets_.SelectedIndex();
 		}
 	}
 #endif
@@ -2794,14 +2795,14 @@ void GamePlaySessionSystem::HandleAgricultureParticleInput() {
 }
 
 void GamePlaySessionSystem::HandleReleaseParticleInteractionInput(float deltaTime) {
-	if (!framework_ || !framework_->GetInput() || !fieldManager_) {
+	if (!framework_ || !framework_->GetInput()) {
 		return;
 	}
 
 	Input* input = framework_->GetInput();
 
 	auto setupInteractionAtSelectedField = [this]() {
-		const Vector3 fieldPosition = fieldManager_->GetDemoFieldWorldPosition(cropBurstSelectedIndex_);
+		const Vector3 fieldPosition = demo::ParticleFieldTargets::BurstPosition(cropBurstSelectedIndex_);
 		interactionGridCenter_ = fieldPosition + Vector3{ 0.0f, 1.0f, 0.0f };
 		interactionBrushPosition_ = interactionGridCenter_;
 		interactionGridCount_ = std::clamp(interactionGridCount_, 5, 8);
@@ -2874,7 +2875,7 @@ void GamePlaySessionSystem::HandleInteractionParticleInput() {
 }
 
 bool GamePlaySessionSystem::UpdateCropBurstDebugInput() {
-	if (!framework_ || !framework_->GetInput() || !fieldManager_) {
+	if (!framework_ || !framework_->GetInput()) {
 		return false;
 	}
 
@@ -2882,9 +2883,9 @@ bool GamePlaySessionSystem::UpdateCropBurstDebugInput() {
 	bool handledCropBurstPlay = false;
 	auto selectCropBurstField = [this](int demoIndex) {
 		cropBurstSelectedIndex_ = std::clamp(demoIndex, 0, 2);
-		cropBurstEffectPosition_ = fieldManager_->GetDemoFieldWorldPosition(cropBurstSelectedIndex_);
-		fieldManager_->TrySelectTileByWorldPosition(cropBurstEffectPosition_);
-		fieldMouseSelectedIndex_ = fieldManager_->GetSelectedIndex();
+		cropBurstEffectPosition_ = demo::ParticleFieldTargets::BurstPosition(cropBurstSelectedIndex_);
+		particleTargets_.SelectAt(cropBurstEffectPosition_);
+		fieldMouseSelectedIndex_ = particleTargets_.SelectedIndex();
 
 		std::ostringstream log;
 		log << "[CropBurst] select field index=" << cropBurstSelectedIndex_;
@@ -2931,8 +2932,8 @@ bool GamePlaySessionSystem::UpdateCropBurstDebugInput() {
 		Vector3 playPosition = fieldMouseHitPosition_;
 		playPosition.y += 0.5f;
 		cropBurstEffectPosition_ = fieldMouseHitPosition_;
-		fieldManager_->TrySelectTileByWorldPosition(cropBurstEffectPosition_);
-		fieldMouseSelectedIndex_ = fieldManager_->GetSelectedIndex();
+		particleTargets_.SelectAt(cropBurstEffectPosition_);
+		fieldMouseSelectedIndex_ = particleTargets_.SelectedIndex();
 		particleManager_->PlayCropBurst(
 			playPosition,
 			CropBurstLevel::Strong);
@@ -2943,11 +2944,11 @@ bool GamePlaySessionSystem::UpdateCropBurstDebugInput() {
 }
 
 void GamePlaySessionSystem::UpdateCropBurstAutoPlayback(float deltaTime) {
-	if (!fieldManager_ || !particleManager_ || farmProgressionSystem_.IsCleared()) {
+	if (!particleManager_ || farmProgressionSystem_.IsCleared()) {
 		return;
 	}
 
-	cropBurstEffectPosition_ = fieldManager_->GetDemoFieldWorldPosition(cropBurstSelectedIndex_);
+	cropBurstEffectPosition_ = demo::ParticleFieldTargets::BurstPosition(cropBurstSelectedIndex_);
 
 	if (!cropBurstAutoPlayed_) {
 		cropBurstAutoTimer_ += deltaTime;

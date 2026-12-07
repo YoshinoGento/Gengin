@@ -17,6 +17,7 @@ void LineDrawer::DrawWireCube(const Vector3&, float, const Vector4&) { std::abor
 void LineDrawer::DrawWireSphere(const Vector3&, float, const Vector4&, uint32_t) { std::abort(); }
 
 int main() {
+    using engine::input::MouseButtonEdges;
     static_assert(sizeof(Vector2) == 8 && sizeof(Vector3) == 12 && sizeof(Vector4) == 16);
     static_assert(sizeof(std::array<uint8_t, 4>) == 4);
     static_assert(sizeof(FarmInputContext) == 8);

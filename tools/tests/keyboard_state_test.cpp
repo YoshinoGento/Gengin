@@ -12,6 +12,7 @@ void Check(bool condition, const char* message) {
 }
 
 int main() {
+    using engine::input::KeyboardState;
     static_assert(std::is_trivially_copyable_v<KeyboardState>);
     static_assert(sizeof(KeyboardState) <= 5 * KeyboardState::kKeyCount);
     KeyboardState keys;
@@ -23,9 +24,9 @@ int main() {
         Check(!(sampledAfter && !sampledBefore), "snapshot pulse-loss reproduction");
         keys.Apply(key, true);
         keys.Apply(key, false);
-        Check(keys.Pressed(key) && keys.Released(key) && !keys.Held(key), "retain short tap");
+        Check(keys.AnyPressed() && keys.Pressed(key) && keys.Released(key) && !keys.Held(key), "retain short tap");
         Check(keys.Consume(key) && !keys.Consume(key) && !keys.Pressed(key), "consume once");
-        Check(keys.Released(key), "consume preserves release");
+        Check(!keys.AnyPressed() && keys.Released(key), "consumed key no longer claims focus");
         keys.BeginFrame();
         Check(!keys.Pressed(key) && !keys.Released(key) && !keys.Held(key), "edges expire");
 
@@ -49,7 +50,7 @@ int main() {
         Check(keys.Held(key) && !keys.Pressed(key) && !keys.Released(key), "focus/overflow held gate");
         keys.Apply(key, true);
         keys.BeginFrame();
-        Check(!keys.Pressed(key) && keys.Held(key), "restored hold never decides");
+        Check(!keys.AnyPressed() && !keys.Pressed(key) && keys.Held(key), "restored hold never decides");
         keys.Apply(key, false);
         Check(!keys.Released(key) && !keys.Held(key), "restored release silent");
         keys.Apply(key, true);
@@ -70,7 +71,7 @@ int main() {
     keys.Reset();
     for (int key = 0; key < KeyboardState::kKeyCount; ++key) keys.Apply(key, true);
     for (int key = 0; key < KeyboardState::kKeyCount; ++key) {
-        Check(keys.Consume(key), "independent simultaneous presses");
+        Check(keys.AnyPressed() && keys.Consume(key), "independent simultaneous presses");
         keys.Apply(key, false);
     }
     for (const int invalid : {-1, 256, (std::numeric_limits<int>::min)(), (std::numeric_limits<int>::max)()}) {

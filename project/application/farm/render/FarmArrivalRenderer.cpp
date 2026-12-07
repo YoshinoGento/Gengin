@@ -133,7 +133,9 @@ void FarmArrivalRenderer::Prepare(Camera* camera, const FarmStartPresentationSys
     atmosphere.grassPhase=wind.phase; atmosphere.skyYaw=time*.001f;
     // Keep celestial discs below the terrain; this opening uses dawn illumination, not another sky clock.
     atmosphere.sun.center={.5f,3}; atmosphere.moon.center={.5f,4};
-    sky_.Update(atmosphere,*camera,false,visit.active?&worldSun:nullptr); grass_.Update(atmosphere,*camera);
+    sky_.Update(atmosphere,*camera,false,visit.active?&worldSun:nullptr);
+    if(visit.active) grass_.Update(atmosphere,*camera,visit.GrassTrail());
+    else grass_.Update(atmosphere,*camera);
     fireflies_.Prepare(*camera,atmosphere.nightAmount,ambientTime_);
     visible_.fill(true);
     const auto pose=[&](Part part,const Vector3& position,const Vector3& scale,const Vector4& color,const Vector3& rotation=Vector3{}) {
@@ -150,6 +152,7 @@ void FarmArrivalRenderer::Prepare(Camera* camera, const FarmStartPresentationSys
     // 25 seconds divides the ambient clock wrap exactly; the shader uses integer phase harmonics.
     const float wavePhase=std::fmod(ambientTime_,25.f)*(2.f*std::numbers::pi_v<float>/25.f);
     objects_[Pool].SetSurfaceFront({atmosphere.skyTop.x,atmosphere.skyTop.y,atmosphere.skyTop.z,wavePhase});
+    objects_[Pool].SetStaticPassParameters(visit.active ? visit.WaterWaves() : graphics::StaticPassParameters{});
     for (std::size_t i=0;i<crownPivots_.size();++i) {
         const auto pivot=crownPivots_[i];
         pose(static_cast<Part>(Crown0+i),pivot,{1,1,1},{1,1,1,1},wind.Tilt(pivot,vegetation::kCrownResponse));

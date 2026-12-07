@@ -3,6 +3,7 @@
 #include <d3d12.h>
 #include <cstddef>
 #include <cstdint>
+#include <array>
 #include <type_traits>
 
 namespace graphics {
@@ -29,9 +30,11 @@ static_assert(offsetof(ObjectMaterial, surfaceDetail) == 96);
 static_assert(offsetof(ObjectMaterial, outdoorAmbient) == 112);
 static_assert(offsetof(ObjectMaterial, surfaceFront) == 128);
 // Keep shadow writes separate: main and shadow draws can be in the same GPU submission.
+using StaticPassParameters=std::array<Vector4,3>;
 struct ObjectBufferData {
     ObjectMaterial material;
-    std::byte materialPadding[kObjectConstantAlignment - sizeof(ObjectMaterial)];
+    StaticPassParameters passParameters;
+    std::byte materialPadding[kObjectConstantAlignment - sizeof(ObjectMaterial) - sizeof(StaticPassParameters)];
     ObjectTransform transform;
     std::byte transformPadding[kObjectConstantAlignment - sizeof(ObjectTransform)];
     ObjectTransform shadow;
@@ -39,6 +42,7 @@ struct ObjectBufferData {
 };
 static_assert(std::is_standard_layout_v<ObjectBufferData> && std::is_trivially_destructible_v<ObjectBufferData>);
 static_assert(offsetof(ObjectBufferData, material) == 0);
+static_assert(offsetof(ObjectBufferData, passParameters) == 9 * 16);
 static_assert(offsetof(ObjectBufferData, transform) == kObjectConstantAlignment);
 static_assert(offsetof(ObjectBufferData, shadow) == 2 * kObjectConstantAlignment);
 static_assert(sizeof(ObjectBufferData) == 3 * kObjectConstantAlignment);

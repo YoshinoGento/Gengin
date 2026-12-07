@@ -62,10 +62,11 @@ class Take:
             out.writeframes(pcm.tobytes())
 
 
-def bake():
+def bake(only=None):
     DEST.mkdir(parents=True,exist_ok=True)
-    names = "hoe seed cover pour pull pick cut basket heavy_basket bend seep ripple brush_soil brush_leaf equip step_earth step_timber".split()
+    names = "hoe seed cover pour pull pick cut basket heavy_basket bend seep ripple brush_soil brush_leaf equip step_earth step_timber step_water".split()
     for i,name in enumerate(names):
+        if only and name!=only: continue
         a = Take(6100+i)
         if name=="hoe":
             a.grain(.004,.16,.95,132,62); a.grain(.007,.18,1.5,2400,390,True)
@@ -95,6 +96,10 @@ def bake():
             a.grain(.004,.095,.75,106,55)
             a.grain(.012,.14,1.1,1700,460,True,.012)
             a.grit(.027,.085,13,2800,.32)
+        elif name=="step_water":
+            a.grain(.003,.105,.86,164,62)
+            a.grain(.008,.18,1.30,3400,720,True,.008)
+            a.drops(.033,.19,11,810,.34)
         elif name=="step_timber":
             a.grain(.002,.036,.55,2700,800,True,.001)
             for f,amp,decay in ((174,.85,.18),(392,.32,.13),(918,.14,.07)):
@@ -106,4 +111,4 @@ def bake():
 
 
 if __name__=="__main__":
-    bake()
+    bake(sys.argv[1] if len(sys.argv)>1 else None)

@@ -16,6 +16,7 @@
 #include "time/SnapshotTimeline.h"
 #include "farm/system/FarmContestDaySystem.h"
 #include "farm/core/FarmGrid.h"
+#include "demo/ParticleFieldTargets.h"
 #include "farm/system/FarmDateSystem.h"
 #include "farm/system/FarmDocumentSystem.h"
 #include "farm/system/FarmEconomySystem.h"
@@ -49,7 +50,6 @@ class Sprite;
 class Object3d;
 class Camera;
 class Model;
-class FieldManager;
 
 namespace level {
 struct LevelData;
@@ -267,7 +267,7 @@ private:
 	std::unique_ptr<Object3d> terrainObj_;
 
 	std::unique_ptr<Object3d> animObj_;
-	std::unique_ptr<FieldManager> fieldManager_;
+	demo::ParticleFieldTargets particleTargets_;
 	std::unique_ptr<level::LevelData> levelData_;
 	std::vector<LevelObjectRuntime> levelObjects_;
 	level::LevelGameplaySystem levelGameplay_;

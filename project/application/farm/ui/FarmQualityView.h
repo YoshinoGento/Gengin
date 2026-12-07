@@ -33,6 +33,7 @@ inline std::string CropSizeText(const FarmCropSizeResult& size) {
 }
 struct HarvestInventoryViewState {
     static constexpr int kRows = 2;
+    static constexpr int PageCount(int records) noexcept { return records > 0 ? 1 + (records - 1) / kRows : 1; }
     struct Row { FarmCropQualityResult quality{}; int quantity = 0; int id = 0; bool saleProtected = false; bool canReserve = false; int harvestedDay = 0; bool metGoal=false; };
     std::array<Row, kRows> rows{};
     int rowCount = 0;

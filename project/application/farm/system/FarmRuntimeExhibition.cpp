@@ -37,7 +37,7 @@ bool FarmRuntimeController::UpdateExhibition(const FarmRuntimeContext& s, const 
         return true;
     }
     s.host.ConvertMouseToVirtualScreen(input.GetMousePosition(), pointer_);
-    BuildView(s);
+    Refresh(s);
     const bool complete = exhibition_.Complete();
     const auto phase = exhibition_.GetPhase();
     const auto* framework = Framework::GetInstance();
@@ -73,6 +73,6 @@ bool FarmRuntimeController::UpdateExhibition(const FarmRuntimeContext& s, const 
     const bool playing = exhibition_.GetPhase() == FarmExhibitionSystem::Phase::Result ||
         exhibition_.GetPhase() == FarmExhibitionSystem::Phase::Missed;
     contestAudio_.Update(exhibition_.ConsumeCue(), playing, true, exhibition_.ContestFrame().cheer);
-    BuildView(s);
+    Refresh(s);
     return true;
 }

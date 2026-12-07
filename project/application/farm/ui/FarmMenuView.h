@@ -30,6 +30,18 @@ inline constexpr Rect resume{916,footerY,214,buttonHeight};
     return {176.0f+470*column,y,450,48};
 }
 }
+class DetailMenuButtons {
+public:
+    explicit DetailMenuButtons(View& view) : view_(view) {}
+    void operator()(Label label, Action action, int argument = 0, bool enabled = true, bool selected = false) {
+        const int i = next_++;
+        view_.Add(label, {170.0f + (i % 2) * 476, 130.0f + (i / 2) * 57, 450, 48},
+                  {action, argument}, enabled, selected);
+    }
+private:
+    View& view_;
+    int next_ = 0;
+};
 inline void BuildMenuShell(View& view, int page, bool detailed, bool pending, bool outcome, Label status) {
     view.modal = view.menuShell = true;
     constexpr std::array tabs{Label::MenuFarm,Label::MenuTerrain,Label::MenuRecords,Label::MenuObserve,Label::MenuSettings};

@@ -41,12 +41,8 @@ def stage_pose(index, side):
 stage_pose(0,-1)
 stage_pose(1,1)
 
-image=Image.new('RGBA',(780,70),(18,29,28,218))
-draw=ImageDraw.Draw(image)
-font=ImageFont.truetype('C:/Windows/Fonts/meiryo.ttc',18)
-draw.text((14,7),'農場散策　WASD 移動　マウス 視点　Shift 加速　Tab 離陸／着地　Space 上昇　Ctrl 下降',font=font)
-draw.text((14,35),'R 道を変更　 T 光を変更　 J 野菜の掛け声展示　 H 案内　 Esc 農場に戻る',font=font)
-image.save(OUT/'tour_controls.png')
+from bake_tour_controls import bake_controls
+bake_controls(OUT)
 
 def bake_talk():
     groups=json.loads(Path(__file__).with_name('farm_tour_lines.json').read_text(encoding='utf-8'))

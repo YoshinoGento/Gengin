@@ -18,10 +18,11 @@ PondOut main(VertexShaderOutput input) {
     float2 lateral=float2(-along.y,along.x);
     float bend=across*across*4.6+1.1*sin(4.9*across+s*.84)+.55*sin(across*8-s*.47);
     float angle=s*8.7-bend-t*9;
-    float ripples=cos(angle), riffle=.5+.5*sin(s*1.52+.9);
-    float2 slope=along*(ripples*(.02+.053*riffle)+.027*cos(s*14+2*across-t*15))
-                +lateral*.045*cos(4.2*across+s*3.5-t*4);
-    slope*=1-exposed;
+    float ripples=resolvedCos(angle), riffle=.5+.5*sin(s*1.52+.9);
+    float2 slope=along*(ripples*(.02+.053*riffle)+.027*resolvedCos(s*14+2*across-t*15))
+                +lateral*.045*resolvedCos(4.2*across+s*3.5-t*4);
+    float3 contact=contactWave(p)*(1-smoothstep(.92,1,shore));
+    slope=(slope+contact.xy)*(1-exposed);
     float3 n=normalize(float3(-slope.x,1,-slope.y));
     float3 view=normalize(eye.worldPosition-input.worldPosition), refl=reflect(-view,n);
     float fresnel=.026+.974*pow(1-saturate(dot(view,n)),5);
@@ -38,12 +39,12 @@ PondOut main(VertexShaderOutput input) {
     float pebble=1-smoothstep(.10,.34,length(q*float2(1.25,1)));
     float gravelDetail=pebble*(grain(id+9)-.36)*close;
     body+=gravelDetail*.14*(.27+.73*localShallows);
-    body*=lerp(1,.26,night);
+    body*=lerp(1,.26,night)*(1+.19*contact.z);
     float3 rgb=lerp(body,sky,fresnel);
     float crest=smoothstep(.64,.98,ripples)*(.18+.82*riffle);
     float broken=smoothstep(.35,.77,patch(float2(across*4.1,s*1.12)));
     float aa=1-smoothstep(.5,2.3,fwidth(angle));
-    rgb+=crest*broken*aa*lerp(float3(.11,.18,.16),float3(.055,.13,.185),night)*(1-.65*shore);
+    rgb+=crest*broken*aa*sky*.23*(1-.65*shore);
     rgb+=sun.color.rgb*sun.intensity*.65*pow(saturate(dot(refl,normalize(-sun.direction))),72);
     float3 wetGravel=gravel*float3(.69,.72,.65)+gravelDetail*.19;
     rgb=lerp(rgb,wetGravel*lerp(1,.28,night),exposed);

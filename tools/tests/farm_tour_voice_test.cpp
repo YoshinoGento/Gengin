@@ -44,6 +44,13 @@ int main() {
             assert(field.Update(cues,true,.02f,0,100,FarmTool::Hoe,0).none());
             assert(field.Update(cues,false,.02f,50,0,FarmTool::Hoe,0).none());
         }
+        farm::FieldCues splash;
+        farm::Mark(splash,farm::FieldCue::StepWater);
+        assert(field.Update(splash,true,.02f,50,0,FarmTool::Hoe,0).none());
+        assert(field.Update(splash,true,.02f,0,35,FarmTool::Hoe,0)==splash);
+        assert(audio.GetStatistics().activeVoiceCount>0);
+        field.Stop();
+        assert(audio.GetStatistics().activeVoiceCount==0);
         field.Finalize();
         assert(audio.GetStatistics().loadedClipCount==0);
     }
