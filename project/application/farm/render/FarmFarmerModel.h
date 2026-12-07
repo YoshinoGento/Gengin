@@ -2,8 +2,43 @@
 #include "farm/render/FarmMeshLayout.h"
 #include "farm/system/FarmWalkSystem.h"
 #include <optional>
+#include "farm/system/FarmTourSystem.h"
+#include "farm/data/FarmTourRig.h"
 
 namespace farm {
+template<class Emit>
+void VisitSpectators(const tour::Traffic& traffic,const Vector3& camera,Emit emit) {
+    constexpr std::array bodies{FarmMeshShape::SpectatorStraw,FarmMeshShape::SpectatorScarf,FarmMeshShape::SpectatorCap};
+    constexpr std::array cadence{4.45f,4.15f,4.65f};
+    for(const auto& p:traffic.People()) {
+        if(!p.sign) continue;
+        const auto road=tour::RoadAt(traffic.Route(),p.z);
+        const float x=road.x+tour::laneOffset*p.sign;
+        if(std::hypot(x-camera.x,p.z-camera.z)>54.f) continue;
+        const float yaw=road.yaw+(p.sign<0?std::numbers::pi_v<float>:0.f);
+        const float size=tour::bodySizes[p.costume], phase=p.distance*cadence[p.costume], swing=std::sin(phase);
+        const float y=tour::TerrainHeight(x,p.z)+.025f;
+        const auto limb=[&](FarmMeshShape shape,float offset,float height,float pitch,float twist,float forward=0.f) {
+            FarmMeshPart part; part.shape=shape; part.yaw=yaw+twist; part.pitch=pitch;
+            offset+=.009f*std::cos(phase);
+            part.position={x+size*(offset*std::cos(yaw)+forward*std::sin(yaw)),y+size*(height+.013f*swing*swing),
+                p.z+size*(forward*std::cos(yaw)-offset*std::sin(yaw))};
+            part.scale={size,size,size}; emit(part);
+        };
+        limb(bodies[p.costume],0,0,.018f,.055f*swing);
+        for(float side:{-1.f,1.f}) {
+            using namespace tour::rig;
+            const float thigh=side*swing*.46f;
+            const float recovery=(std::max)(0.f,-side*std::cos(phase));
+            const float knee=.07f+.78f*recovery*recovery;
+            limb(FarmMeshShape::SpectatorThigh,side*hipX,hip,thigh,0);
+            limb(FarmMeshShape::SpectatorBoot,side*hipX,hip-thighLength*std::cos(thigh),
+                 thigh+knee,0,-thighLength*std::sin(thigh));
+            limb(side<0 ? FarmMeshShape::SpectatorArm : FarmMeshShape::SpectatorRightArm,
+                 side*shoulderX,shoulder,-side*swing*.31f-.06f,.055f*swing);
+        }
+    }
+}
 inline constexpr float kHoeHandSide=.206f, kWristLength=.285f;
 inline constexpr float kPullArmPitch=.50f, kPullHoePitch=.16f;
 inline std::array<FarmMeshPart,6> BuildFarmerModel(const FarmerPose& pose) noexcept {

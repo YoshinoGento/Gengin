@@ -16,7 +16,7 @@ def export_harvest(directory):
         r = radius*w*(1+.025*shoulder)
         return r*cos(a), height*(.98+t+.022*w*shoulder), r*sin(a)
     export_part(directory/'crop_tomato.obj', fruit(32, PROFILE, skin), smooth=True)
-    # The shallow socket joins all five sepals; their tips clear the voxel shoulders.
+    # Keep the centre attached, arching each sepal over the sculpted shoulders.
     socket = np.array([0., .636, 0.])
     crown = [tube([socket, (.004,.739,.002), (.024,.792,-.008), (.031,.800,-.011)],
                   [.030,.028,.020,.017], 8)]
@@ -24,7 +24,7 @@ def export_harvest(directory):
         a = .32 + i*tau/5
         axis = np.array([cos(a),0.,sin(a)])
         tangent = np.array([-sin(a),0.,cos(a)])
-        crown.append(leaflet([socket, .090*axis+[0,.747,0], .222*axis+[0,.747,0],
+        crown.append(leaflet([socket, .090*axis+[0,.770,0], .222*axis+[0,.766,0],
                               .335*axis+.025*tangent+[0,.726,0]], [.065,.041],.30))
     export_part(directory/'crop_tomato_stems.obj', np.concatenate(crown))
     # Match the existing pumpkin body and its field-space stalk socket, without its runner.

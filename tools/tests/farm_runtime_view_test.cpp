@@ -554,9 +554,11 @@ int main() {
             }
             assert(tabs==4 && selected==1 && close==1);
         }
-        View field; BuildFieldGuideEntry(field,false);
+        View field; BuildFieldGuideEntry(field,false,true);
         AssertItemsDoNotOverlap(field);
-        assert(field.count==2 && field.Hit({40,328}).action==Action::OpenControlGuide);
+        assert(field.count==3 && field.Hit({40,328}).action==Action::OpenControlGuide);
+        assert(field.Hit({40,224}).action==Action::EnterTour);
+        assert(Separated(GuideLayout::fieldTour,kFungicideActionRow));
         assert(field.Hit({40,272}).action==Action::FieldDetails && !field.Covers({250,272}) && !field.Covers({40,302}));
         for (std::size_t i=0;i<field.count;++i) {
             const auto& item=field.items[i];
@@ -565,7 +567,8 @@ int main() {
             assert(Separated(text,GuideLayout::keycap(item.rect)));
             AssertReadable({item.label,text});
         }
-        View detail; BuildFieldGuideEntry(detail,true);
+        View detail; BuildFieldGuideEntry(detail,true,false);
+        assert(detail.Hit({40,224}).action==Action::None);
         assert(detail.count==1 && !detail.Covers({40,328}));
         AssertReadable({detail.items[0].label,GuideLayout::signText(detail.items[0].rect,true)});
         View bar; BuildHotbarView(bar,{},true);

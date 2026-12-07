@@ -94,6 +94,7 @@ void FarmRuntimeController::InitializeEdition() {
     progressLessons_={};
     diseaseLessons_={};
     walk_={};
+    tour_={};
     entryGap_.reset(); homeHint_={}; gapMissed_=false; fieldDetails_=false; gapNoticeEnd_={};
     terrainLesson_=terrainLessonCommitted_=false; waterRouteHintSeconds_=0.f; waterReceiptEnd_={}; fungicideTargetGeneration_=0;
     wheelNotice_.Clear();
@@ -408,7 +409,7 @@ void FarmRuntimeController::BuildView(const FarmRuntimeContext& s) {
             view_.Add(Label::Confirm, {1040, 544, 216, 44}, {Action::Confirm}, s.farmIrrigationPreviewSystem.CanConfirm(s.farmGrid));
             view_.Add(Label::Cancel, {1040, 596, 216, 44}, {Action::Cancel});
         } else if (!s.farmCropSelectionSystem.IsOpen()) {
-            farmui::BuildFieldGuideEntry(view_,fieldDetails_);
+            farmui::BuildFieldGuideEntry(view_,fieldDetails_,TourAvailable(s));
             if (!paused_ && !s.host.IsFollowingPlayer() && !s.farmProgressionSystem.IsCleared() &&
                 !s.farmTimeAdvance.Read().status.active)
                 view_.Add(Label::WalkEnter,{24,358,188,44},{Action::WalkToggle});
@@ -850,6 +851,7 @@ void FarmRuntimeController::CommitScreenTransition(const FarmRuntimeContext& s) 
 }
 
 void FarmRuntimeController::Execute(const FarmRuntimeContext& s, farmui::Request request, bool allowTransition) {
+    if (request.action==Action::EnterTour) { EnterTour(s); return; }
     if (request.action==Action::DismissFarmNews) {
         if (open_ && !menuDetails_ && (page_==0 || page_==1) && pending_==Action::None &&
             request.farmGeneration==s.farmGrid.GetGeneration() && !HasBlockingContestNotice() &&
@@ -1854,6 +1856,7 @@ bool FarmRuntimeController::Update(const FarmRuntimeContext& s, const Input& inp
     if (!ready_) return false;
     if (exhibition_.Active()) { hotbarSlot_ = -1; return UpdateExhibition(s, input); }
     if (!s.host.IsViewportFocused()) {
+        if(tour_.active) Framework::GetInstance()->SetFieldMouseLook(false);
         shopKeyFocus_=false;
         fungicideTargetGeneration_=0;
         carrotPull_.Cancel();
@@ -1875,6 +1878,7 @@ bool FarmRuntimeController::Update(const FarmRuntimeContext& s, const Input& inp
     if (lesson_ || homeHint_.tile>=0 || flow_.GetPhase()==FarmPlayFlow::Phase::Briefing ||
         (!open_ && !shop_.IsOpen() && flow_.GetPhase()==FarmPlayFlow::Phase::Playing))
         ObserveLessonDevice(input,insideViewport);
+    if (UpdateTour(s)) return true;
     if (fpsEdition_ && UpdateFirstPerson(s,input)) return true;
     if (UpdateMenuAudio(s, input)) { hotbarSlot_ = -1; return true; }
     UpdateContestScreen();

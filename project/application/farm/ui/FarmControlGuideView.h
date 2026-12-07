@@ -5,6 +5,7 @@ namespace farmui {
 enum class GuideDevice { Mouse, Keys, Both, Pad };
 namespace GuideLayout {
 inline constexpr Rect fieldDetail{24,254,188,44}, fieldHelp{24,306,188,44};
+inline constexpr Rect fieldTour{24,202,188,44};
 inline constexpr Rect board{96,92,1088,516};
 inline constexpr Rect tab(int index) noexcept { return {132,188.f+62*index,216,50}; }
 inline constexpr Rect keycap(const Rect& sign) noexcept { return {sign.x+sign.width-50,sign.y+8,41,sign.height-16}; }
@@ -28,7 +29,8 @@ inline constexpr std::array kGuideTabs{Label::GuideMouse, Label::GuideKeys, Labe
     constexpr int count = static_cast<int>(kGuideTabs.size());
     return static_cast<GuideDevice>((static_cast<int>(current) + (step > 0) - (step < 0) + count) % count);
 }
-inline void BuildFieldGuideEntry(View& view, bool detailed) {
+inline void BuildFieldGuideEntry(View& view, bool detailed, bool tourAvailable) {
+    if (tourAvailable) view.Add(Label::EnterTour,GuideLayout::fieldTour,{Action::EnterTour});
     view.Add(detailed ? Label::GuidePlaqueSimple : Label::GuideDetail, GuideLayout::fieldDetail, {Action::FieldDetails});
     if (!detailed) view.Add(Label::GuidePlaqueHelp, GuideLayout::fieldHelp, {Action::OpenControlGuide});
 }

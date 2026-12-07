@@ -258,7 +258,9 @@ public:
         page_ = Page::Result; explanation_ = false; compareTarget_ = false;
         pendingCue_ = finalClear_ ? Cue::Drumroll : Cue::None;
         cheerPair_ = finalClear_ ? FarmContestCheerSystem::Select(comparison.quality,
-            comparison.total, comparison.qualityPoints, previousCheer_) : FarmContestCheerSystem::Pair::None;
+            comparison.total, comparison.qualityPoints, previousCheer_) :
+            active_ && !replay ? FarmContestCheerSystem::ForSpecimen(comparison.quality,comparison.total,comparison.qualityPoints,previousCheer_) :
+            FarmContestCheerSystem::Pair::None;
         if (cheerPair_ != FarmContestCheerSystem::Pair::None) previousCheer_ = cheerPair_;
     }
     [[nodiscard]] bool BeginPreview(const FarmContestComparison& comparison, FarmContestCheerSystem::Pair pair) noexcept {
@@ -299,6 +301,8 @@ public:
             return;
         }
         const float previous = elapsed_;
+        if(cheerPair_!=FarmContestCheerSystem::Pair::None)
+            clearElapsed_=(std::min)(ClearTimeline().rightEnd,clearElapsed_+(std::min)(dt,.1f));
         elapsed_ = (std::min)(kRevealSeconds, elapsed_ + (std::min)(dt, .1f));
         if (!unsubmitted_ && previous < kTotalStart && elapsed_ >= kTotalStart) pendingCue_ = Cue::Assess;
         if (previous < kVerdictTime && elapsed_ >= kVerdictTime) pendingCue_ = VerdictCue();
@@ -309,6 +313,7 @@ public:
         // Skip discards obsolete assessment cues, but never repeats an already presented verdict.
         if (elapsed_ < kVerdictTime) pendingCue_ = VerdictCue();
         elapsed_ = kRevealSeconds;
+        cheerPair_=FarmContestCheerSystem::Pair::None;
     }
     [[nodiscard]] Cue ConsumeCue() noexcept { const auto cue = pendingCue_; pendingCue_ = Cue::None; return cue; }
     [[nodiscard]] bool Active() const noexcept { return active_; }
@@ -339,7 +344,11 @@ public:
             frame.verdictVisible=clearElapsed_>=kClearAnnouncement;
             frame.verdictReveal=Smooth(kClearAnnouncement,kClearAnnouncement+.45f,clearElapsed_);
             frame.adviceReveal=Smooth(kClearAnnouncement,kClearAnnouncement+.55f,clearElapsed_);
-            if (cheerPair_ != FarmContestCheerSystem::Pair::None) {
+            // Fade the result panel, not the immutable judged score or its gauge.
+            frame.totalReveal=1;
+        }
+        if (cheerPair_ != FarmContestCheerSystem::Pair::None && page_==Page::Result) {
+                const auto timing=ClearTimeline();
                 frame.cheer.ducking = Smooth(kCheerLeftStart,kCheerLeftStart+kCheerFadeIn,clearElapsed_) *
                     (1 - Smooth(timing.rightEnd-kCheerFadeOut,timing.rightEnd,clearElapsed_));
                 const bool left = clearElapsed_ >= kCheerLeftStart && clearElapsed_ < timing.leftEnd;
@@ -353,9 +362,6 @@ public:
                     frame.cheer.opacity = frame.cheer.entrance * (1 - Smooth(end - kCheerFadeOut, end, clearElapsed_));
                     frame.cheer.voiceReady = clearElapsed_ >= start + FarmContestCheerSystem::kVoiceDelay;
                 }
-            }
-            // Fade the result panel, not the immutable judged score or its gauge.
-            frame.totalReveal=1;
         }
         frame.displayedTotal = static_cast<int>(comparison_.total * frame.totalReveal);
         return frame;

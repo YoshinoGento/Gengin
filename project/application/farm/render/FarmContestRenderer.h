@@ -14,7 +14,7 @@ public:
         TextureManager* textures);
     void Draw(const FarmContestPresentationSystem::Frame& frame);
 private:
-    enum CeremonyPart : std::size_t { Venue, Board, Sign, Award, Tails, Review, Glints, Contact, Water, NameBoard, NameFace, PartCount };
+    enum CeremonyPart : std::size_t { Venue, Board, Sign, Award, Tails, Review, Glints, Contact, Water, NameBoard, NameFace, LeftSpectator, RightSpectator, PartCount };
     void PrepareCeremony(const FarmContestPresentationSystem::Frame& frame);
     void DrawComparison(const FarmContestPresentationSystem::Frame& frame);
     Object3dCommon* common_ = nullptr; // Borrowed; session finalizes before the framework.

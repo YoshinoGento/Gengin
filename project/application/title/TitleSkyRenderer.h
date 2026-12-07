@@ -17,7 +17,7 @@ public:
     TitleSkyRenderer& operator=(const TitleSkyRenderer&) = delete;
     bool Initialize(DirectXCommon* dx, TextureManager* textures);
     void Finalize() noexcept;
-    void Update(const Frame& frame, const Camera& camera, bool reflection = false) noexcept;
+    void Update(const Frame& frame, const Camera& camera, bool reflection = false,const Vector3* worldSun=nullptr) noexcept;
     void Draw() const;
 private:
     struct Constants {

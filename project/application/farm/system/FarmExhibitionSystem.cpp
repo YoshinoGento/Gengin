@@ -33,6 +33,11 @@ bool FarmExhibitionSystem::Available(int index) const noexcept {
     return clearGallery_ ? showcases_[index].valid : records_[index].valid;
 }
 void FarmExhibitionSystem::Open() noexcept { Home(); }
+void FarmExhibitionSystem::OpenGallery() noexcept {
+    clearGallery_=true; selected_=0;
+    for(int i=0;i<CaseCount();++i) showcases_[i]=FarmContestShowcaseSystem::Build(i);
+    Home();
+}
 void FarmExhibitionSystem::Home() noexcept {
     presentation_.Close(); outcome_.Reset(); beginning_ = false; phase_ = Phase::Menu;
 }

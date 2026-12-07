@@ -7,14 +7,16 @@ def read(path):
     return (ROOT/path).read_text(encoding='utf-8')
 
 obj = read('project/engine/3d/Object3d.cpp')
-header = read('project/engine/3d/Object3d.h')
+header = read('project/engine/3d/ObjectBufferLayout.h')
 shared = read('project/Resources/shader/OutdoorLighting.hlsli')
 main = read('project/Resources/shader/Object3D.PS.hlsl')
 reflection = read('project/Resources/shader/TitleReflection.PS.hlsl')
 renderer = read('project/application/title/TitleReflectionRenderer.cpp')
 assert 'materialData_->outdoorAmbient = {}' in obj
 assert '!materialData_ || !std::isfinite(skyTint.x)' in obj
-assert 'offsetof(Material, outdoorAmbient) == 112' in header and 'sizeof(Material) == 128' in header
+assert 'offsetof(ObjectMaterial, outdoorAmbient) == 112' in header and 'sizeof(ObjectMaterial) == 144' in header
+assert 'offsetof(ObjectMaterial, surfaceFront) == 128' in header
+assert 'zenithPhase : packoffset(c8)' in read('project/Resources/shader/FarmScenicPond.PS.hlsl')
 for shader in (main, reflection):
     assert '#include "OutdoorLighting.hlsli"' in shader and 'EvaluateAmbientLight(' in shader
 assert 'if (skyTint.w <= 0.0f) return legacy;' in shared

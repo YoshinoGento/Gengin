@@ -97,4 +97,16 @@ public:
         }
         return Pair::None;
     }
+    [[nodiscard]] static Pair ForSpecimen(const FarmCropQualityResult& quality,int total,int points,Pair previous) noexcept {
+        // Ordinary judging praises the vegetable, not a prize it may not have won.
+        if(!Eligible(Pair::Portrait,quality,total,points)) return Pair::None;
+        Pair base=Pair::None, large=Pair::None;
+        switch(quality.crop) {
+        case farm::CropType::Carrot: base=Pair::CarrotCurry; large=Pair::CarrotBundle; break;
+        case farm::CropType::Tomato: base=Pair::TomatoCenter; large=Pair::TomatoLunch; break;
+        case farm::CropType::Pumpkin: base=Pair::TurnipStar; large=Pair::PumpkinPot; break;
+        default: return Pair::None;
+        }
+        return large!=previous && Eligible(large,quality,total,points)?large:base;
+    }
 };

@@ -3,9 +3,9 @@
 #include <cstdint>
 #include <string_view>
 namespace farmui {
-inline constexpr char kAtlasContract[] = "FarmRuntimeAtlas:sha256:49ee7d6d21ee3d336c94e3e921c3dcc2c5a4f70477b4e8eade669b217324b616";
-inline constexpr std::uint64_t kAtlasFingerprint = 11731392833694722606ULL;
-inline constexpr std::uint64_t kAtlasByteCount = 2887109ULL;
+inline constexpr char kAtlasContract[] = "FarmRuntimeAtlas:sha256:58079a9a287ff5dd0f957a70c9ba06689b6b691ba938407c5412045aaa02c211";
+inline constexpr std::uint64_t kAtlasFingerprint = 3597131717184702930ULL;
+inline constexpr std::uint64_t kAtlasByteCount = 2889115ULL;
 enum class Label {
     Menu,
     Farm,
@@ -1169,6 +1169,7 @@ enum class Label {
     PracticeHeightMiss,
     PracticeUseEmptyBed,
     PracticeTomatoSown,
+    EnterTour,
 };
 struct AtlasRect { float x, y, width, height; };
 inline constexpr AtlasRect MoistureDialUV(int percent,bool hot) noexcept { return {float(1320 + (percent % 51) * 44), float(3788 + ((hot ? 2 : 0) + percent / 51) * 44),40,40}; }
@@ -1178,7 +1179,7 @@ inline constexpr AtlasRect GrowthRingUV(int step, bool harvestable) noexcept {
     return {float(1320 + frame * 52), 3964, 48, 48};
 }
 inline constexpr std::array<AtlasRect, 2> kCheerBubbleUV = {{{0, 3916, 352, 132}, {360, 3916, 352, 132}}};
-inline constexpr std::array<AtlasRect, 1162> kLabels = {{
+inline constexpr std::array<AtlasRect, 1163> kLabels = {{
     {0.0f, 0.0f, 160.0f, 38.0f},
     {164.0f, 0.0f, 160.0f, 38.0f},
     {328.0f, 0.0f, 160.0f, 38.0f},
@@ -2341,11 +2342,12 @@ inline constexpr std::array<AtlasRect, 1162> kLabels = {{
     {1965.0f, 3746.0f, 290.0f, 38.0f},
     {2259.0f, 3746.0f, 316.0f, 38.0f},
     {2579.0f, 3746.0f, 342.0f, 38.0f},
+    {2925.0f, 3746.0f, 134.0f, 38.0f},
 }};
 inline constexpr float kAtlasWidth = 3840.0f;
 inline constexpr float kAsciiY = 3788.0f;
 #ifdef _DEBUG
-inline constexpr std::array<std::u8string_view, 640> kGoalDebugText = {{
+inline constexpr std::array<std::u8string_view, 641> kGoalDebugText = {{
     u8"害虫の予兆：畑を確認",
     u8"害虫発生：畑を確認",
     u8"虫取り網で駆除",
@@ -2986,6 +2988,7 @@ inline constexpr std::array<std::u8string_view, 640> kGoalDebugText = {{
     u8"この畝は高さが合わない",
     u8"耕してある空き畝を選ぼう",
     u8"この畝にトマトの種をまいた",
+    u8"農場を散策",
 }};
 #endif
 }

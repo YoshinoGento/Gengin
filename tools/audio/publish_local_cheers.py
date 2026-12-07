@@ -80,7 +80,8 @@ def main():
             wav.setparams((2,2,24000,0,"NONE","not compressed")); wav.writeframes(pcm.tobytes())
         record["sha256"] = digest(path); records.append(record)
     manifest = dict(generator="tools/audio/bake_local_cheers.py then tools/audio/publish_local_cheers.py",
-                    credit=data["credit"],terms=data["terms"],source_sha256=digest(SOURCE),voices=data["voices"],
+                    credit=data["credit"],terms=data["terms"],
+                    source_sha256=hashlib.sha256(SOURCE.read_bytes().replace(b"\r\n",b"\n")).hexdigest(),voices=data["voices"],
                     audition=data["audition"],maximumVoiceSeconds=data["maximumVoiceSeconds"],clips=records,
                     provenance="Approved synthetic VoiceDesign pair retained; other30 Base local voice-reference takes. No real-person recordings.",
                     listening_status="Two-line direction approved. Pronunciation overrides and authored pauses included; revised-take listening pending.")

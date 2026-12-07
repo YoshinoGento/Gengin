@@ -472,6 +472,40 @@ void CheerRules() {
     using Pair=Cheer::Pair;
     using Side=Cheer::Side;
     auto q=Record(farm::CropType::Pumpkin,95,1.5f,30).quality;
+    struct SpecimenCase { farm::CropType crop; Pair base,large; };
+    for(const auto& entry:std::array{
+        SpecimenCase{farm::CropType::Carrot,Pair::CarrotCurry,Pair::CarrotBundle},
+        SpecimenCase{farm::CropType::Tomato,Pair::TomatoCenter,Pair::TomatoLunch},
+        SpecimenCase{farm::CropType::Pumpkin,Pair::TurnipStar,Pair::PumpkinPot}}) {
+        for(float size:{1.f,1.5f}) {
+            const auto specimen=Record(entry.crop,95,size,10);
+            const auto model=FarmContestComparisonSystem::Build(0,10,Results(specimen,0),true,1.f);
+            FarmContestPresentationSystem round;
+            round.Begin(model,false);
+            std::array<int,2> starts{};
+            auto last=Side::None;
+            for(int frame=0;frame<600;++frame) {
+                round.Update(1.f/60.f);
+                const auto voice=round.GetFrame().cheer;
+                const auto side=voice.voiceReady?voice.side:Side::None;
+                if(side!=Side::None && side!=last) {
+                    Check(voice.pair==(size>=1.5f?entry.large:entry.base),"ordinary shout matches submitted crop and size");
+                    if(side==Side::Right) Check(starts[0]==1,"reply follows the first spectator");
+                    ++starts[side==Side::Left?0:1];
+                }
+                last=side;
+            }
+            Check(starts[0]==1 && starts[1]==1,"one voice window per side in ordinary judging");
+            round.Begin(model,false);round.Reveal();
+            round.Update(.1f);
+            Check(round.GetFrame().cheer.pair==Pair::None,"skipping an ordinary entry cancels its cheer");
+            round.Begin(model,true);
+            for(int frame=0;frame<100;++frame) {
+                round.Update(.1f);
+                Check(!round.GetFrame().cheer.voiceReady,"record review does not replay ordinary voices");
+            }
+        }
+    }
     for(const auto crop:{farm::CropType::TestCrop,farm::CropType::Carrot,farm::CropType::Tomato,farm::CropType::Pumpkin}) {
         const auto round=Record(crop,95,1.5f,30).quality;
         Check(Cheer::Eligible(Pair::TurnipStar,round,90,54)==(crop==farm::CropType::Pumpkin),

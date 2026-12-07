@@ -238,7 +238,7 @@ inline void BuildContestDetailView(View& view, const FarmContestPresentationSyst
         view.Add(Label::ContestWeightRuleShort, {680,606,552,32});
     }
     if(frame.finalClear) for(std::size_t i=1;i<view.count;++i) view.items[i].opacity*=frame.resultReveal;
-    if(frame.finalClear && summary && !complete) contestcheer::Build(view,frame.cheer);
+    if(summary) contestcheer::Build(view,frame.cheer,!frame.finalClear);
     view.Add(!complete ? (frame.finalClear ? Label::FinalClearSkip : Label::ContestReveal) : frame.page==Page::Result ?
         (frame.finalClear ? Label::FinalClearContinue : frame.returnToFarm ? Label::Resume : returnLabel) : Label::ContestSummaryBack,
         kBack, {!complete ? Action::ContestReveal : frame.page==Page::Result ? Action::ContestDetailClose : Action::ContestTab,0});

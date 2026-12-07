@@ -13,6 +13,7 @@ public:
     void Initialize(const std::string& directory = "Resources/exhibition",
         const std::string& startup = "Settings/runtime/contest_exhibition.json");
     void Open() noexcept;
+    void OpenGallery() noexcept;
     void Close() noexcept;
     void Home() noexcept;
     bool Select(int index) noexcept;

@@ -25,6 +25,9 @@
 #include "farm/system/FarmFieldInput.h"
 #include "farm/system/FarmWalkSystem.h"
 #include "farm/system/FarmFirstPerson.h"
+#include "farm/system/FarmTourSystem.h"
+#include "farm/system/FarmTourTalk.h"
+#include "farm/system/FarmTourVoice.h"
 #include "farm/system/FarmCarrotPull.h"
 #include "farm/ui/FarmFirstPersonHUD.h"
 #include <optional>
@@ -37,9 +40,10 @@ class Input;
 // Routes Release controls to existing gameplay Systems; owns only menu/input state.
 class FarmRuntimeController final {
 public:
-    bool Initialize(SpriteCommon* common) { InitializeEdition(); ready_ = (!fpsEdition_ || fpsHUD_.Initialize(common)) && ui_.Initialize(common); return ready_; }
+    bool Initialize(SpriteCommon* common) { InitializeEdition(); ready_ = InitializeTourGuide(common) && (!fpsEdition_ || fpsHUD_.Initialize(common)) && ui_.Initialize(common); return ready_; }
     InitializationTask InitializeIncrementally(SpriteCommon* common) {
         InitializeEdition();
+        if (!InitializeTourGuide(common)) co_return false;
         if (fpsEdition_ && !fpsHUD_.Initialize(common)) co_return false;
         ready_ = co_await ui_.InitializeIncrementally(common);
         co_return ready_;
@@ -49,22 +53,26 @@ public:
         menuAudio_.Initialize();
         (void)arrivalAudio_.Initialize(audio); (void)contestAudio_.Initialize(audio);
         (void)pestAudio_.Initialize(audio);
+        roadVoice_.Initialize(audio);
     }
-    void FinalizePresentationAudio() { arrivalAudio_.Finalize(); contestAudio_.Finalize(); pestAudio_.Finalize(); }
+    void FinalizePresentationAudio() { roadVoice_.Finalize(); arrivalAudio_.Finalize(); contestAudio_.Finalize(); pestAudio_.Finalize(); }
     [[nodiscard]] int EnvironmentVolume() const noexcept { return menuAudio_.GetFrame().volume[0]; }
     [[nodiscard]] int WaterVolume() const noexcept { return menuAudio_.GetFrame().volume[1]; }
     [[nodiscard]] int EffectVolume() const noexcept { return menuAudio_.GetContestVolume(); }
     FarmStartPresentationSystem::Frame StartFrame() const noexcept {
         return flow_.GetPhase()==FarmPlayFlow::Phase::Starting ? startPresentation_.GetFrame() : FarmStartPresentationSystem::Frame{};
     }
-    bool FirstPersonActive() const noexcept { return fps_.active; }
+    bool PlayerCameraActive() const noexcept { return fps_.active || tour_.active; }
+    const farm::tour::Visit& Tour() const noexcept { return tour_; }
+    auto TakeTourStep() noexcept { return tour_.TakeStep(); }
     farm::CarrotGrip CarrotGripPose() const noexcept { return fps_.active ? carrotPull_.Pose(fps_.yaw) : farm::CarrotGrip{}; }
-    void Draw() { if (fps_.active) fpsHUD_.Draw(fpsFrame_); else ui_.Draw(view_, pointer_); }
+    void UpdateTourSpeech(const Vector3& eye,const Matrix4x4& viewProjection,float dt);
+    void Draw() { if (tour_.active) { if(talkVisible_) talkSprite_.Draw(); if(tour_.help) tourGuide_.Draw(); } else if (fps_.active) fpsHUD_.Draw(fpsFrame_); else ui_.Draw(view_, pointer_); }
     void PauseForPestWarning() noexcept { paused_ = true; }
     farm::FarmDiseaseLessons& DiseaseLessons() noexcept { return diseaseLessons_; }
     void PauseForWeatherChange() noexcept { paused_ = true; }
     void PauseOnComparisonEnd(bool ended) noexcept { if (ended && observation_) paused_ = true; }
-    bool BlocksTimeAdvance() const noexcept { return exhibition_.Active() || shop_.IsOpen() || HasBlockingContestNotice() || open_ || terrain_ || observation_ || (ready_ && flow_.BlocksSimulation()); }
+    bool BlocksTimeAdvance() const noexcept { return tour_.active || exhibition_.Active() || shop_.IsOpen() || HasBlockingContestNotice() || open_ || terrain_ || observation_ || (ready_ && flow_.BlocksSimulation()); }
     bool BlocksSimulation() const noexcept { return exhibition_.Active() || shop_.IsOpen() || HasBlockingContestNotice() || open_ || paused_ || terrain_ || frameCaptured_ || (ready_ && flow_.BlocksSimulation()); }
     bool ConsumesInput() const noexcept { return fieldInputConsumed_ || exhibition_.Active() || shop_.IsOpen() || HasBlockingContestNotice() || open_ || paused_ || terrain_ || observation_ || frameCaptured_ || (ready_ && flow_.BlocksSimulation()); }
     bool IsOpen() const noexcept { return open_; }
@@ -173,6 +181,21 @@ private:
     void BuildView(const FarmRuntimeContext& context);
     bool UpdateWalk(const FarmRuntimeContext&,const Input&,bool inside,bool click);
     bool UpdateFirstPerson(const FarmRuntimeContext&,const Input&);
+    bool UpdateTour(const FarmRuntimeContext&);
+    bool TourAvailable(const FarmRuntimeContext&) const;
+    void EnterTour(const FarmRuntimeContext&);
+    bool InitializeTourGuide(SpriteCommon* common) {
+        if(!tourGuide_.Initialize(common,"Resources/farm/farmer/tour_controls.png")) return false;
+        talkReady_=talkSprite_.Initialize(common,"Resources/farm/farmer/tour_talk.png");
+        talkSprite_.SetAnchorPoint({.5f,1.f}); talkVisible_=false;
+        tourGuide_.SetPosition({18,632}); tourGuide_.SetSize({780,70}); tourGuide_.Update(); return true;
+    }
+    farm::tour::Visit tour_;
+    farm::tour::RoadTalk roadTalk_;
+    Sprite talkSprite_;
+    farm::tour::RoadVoice roadVoice_;
+    bool talkReady_{},talkVisible_{};
+    Sprite tourGuide_;
     farm::FirstPerson fps_;
     farm::FarmCarrotPull carrotPull_;
     farmui::FirstPersonHUD fpsHUD_;

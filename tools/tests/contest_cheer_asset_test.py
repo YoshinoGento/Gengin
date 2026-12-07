@@ -18,7 +18,8 @@ DIRECTORY = ROOT / "project/Resources/farm/contest/audio/cheers"
 def main():
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
     manifest = json.loads((DIRECTORY / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["source_sha256"] == hashlib.sha256(SOURCE.read_bytes()).hexdigest()
+    # The source script is signed with LF; Windows checkouts may expand its line endings.
+    assert manifest["source_sha256"] == hashlib.sha256(SOURCE.read_bytes().replace(b"\r\n",b"\n")).hexdigest()
     assert data["credit"] == manifest["credit"] == "Qwen3-TTS"
     assert data["schemaVersion"] == 3 and data["terms"] == manifest["terms"]
     assert data["voices"] == manifest["voices"]

@@ -38,7 +38,7 @@ enum class Action {
     LessonPreview, LessonConnect, LessonUndo, LessonAgain, LessonIntake, LessonExit, GapDig, GapSkip, FieldDetails,
     HomeApply, HomeLeave, DismissFarmNews, MoldFocus, MoldStop,
     OpenControlGuide, GuideTab, GuideClose, WalkToggle, LessonStart, LessonField, LessonEquip,
-    WaterDemoOpen, WaterDemoBack, AimFungicide, HoePracticeStart
+    WaterDemoOpen, WaterDemoBack, AimFungicide, HoePracticeStart, EnterTour
 };
 struct Request {
     Action action = Action::None;

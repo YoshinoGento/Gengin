@@ -8,7 +8,6 @@ from tempfile import TemporaryDirectory
 from PIL import Image, ImageDraw
 import generate_title_landscape as rural
 from voxel_scenery import append_volume
-from contest_voxel import append_crop, CROP_CELL
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT / "tools"))
@@ -71,6 +70,13 @@ def atlas():
                         grain += .015*((x+y)%2)
                     if material == 5:
                         grain += .05*math.sin(y*.35+math.sin(x*.18))
+                    if material == 20:
+                        vein = math.sin(x*.79+.48*math.sin(y*.19)+.23*math.sin(y*.47+x*.16))
+                        grain += .16*max(0,vein)**6 + .18*max(0,vein-.35)*(1 if (x*23+y*17)%11<3 else 0)
+                    elif material == 16:
+                        grain -= .10*max(0,math.cos(y*1.23+.45*math.sin(x*.31)))**8 * max(0,math.cos(x*.49+y*.37))
+                    elif material == 17:
+                        grain += .055*math.sin(x*.20)*math.cos(y*.087)
                     im.putpixel((material*CELL+x,row*CELL+y),tuple(max(0,min(255,round(v*(shade+grain)))) for v in base))
     im.save(OUT/'palette.png',optimize=True)
 
@@ -220,13 +226,13 @@ def crop_name_face():
 
 
 def crop_copy(name, material, source_dir=ROOT/'project/Resources/farm'):
-    # Voxelize bodies for the ceremony only; leaf geometry keeps its authored silhouette.
+    # Preserve the sculpt's vertices and normals; only the ceremony albedo atlas differs.
     source=(source_dir/(name+'.obj')).read_text(encoding='utf-8')
-    if name in ('crop_turnip','crop_carrot','crop_tomato','crop_pumpkin'):
-        mesh=Mesh(); append_crop(mesh,source,material)
-        return save(mesh,name)
     lines=source.splitlines()
     normals=[tuple(map(float,line.split()[1:4])) for line in lines if line.startswith('vn ')]
+    vertices=[tuple(map(float,line.split()[1:4])) for line in lines if line.startswith('v ')]
+    low=min(p[1] for p in vertices)
+    span=max(p[1] for p in vertices)-low
     out=['# Original crop silhouette; UV-only ceremony daylight variant.']
     out += [line for line in lines if line.startswith(('v ','vn '))]
     faces=[]; uv_index=0
@@ -236,7 +242,13 @@ def crop_copy(name, material, source_dir=ROOT/'project/Resources/farm'):
         for item in line.split()[1:]:
             fields=item.split('/'); vertex=int(fields[0]); normal=int(fields[2])
             nx,ny,nz=normals[normal-1]
-            u,v=uv_at(.5,.5,(-nx,ny,nz),material)
+            s,t=.5,.5
+            if material in (16,17,20):
+                x,y,z=vertices[vertex-1]
+                # A continuous folded longitude avoids a wrap seam inside an atlas cell.
+                s=.5+.49*math.cos(math.atan2(z,x)-.32)
+                t=(y-low)/span
+            u,v=uv_at(s,t,(-nx,ny,nz),material)
             out.append(f'vt {u:.7f} {v:.7f}'); uv_index+=1
             face.append(f'{vertex}/{uv_index}/{normal}')
         faces.append('f '+' '.join(face))
@@ -260,7 +272,7 @@ def build():
             counts[name]=crop_copy(name, material, Path(temp))
     assert sum(counts.values()) < MAX_TRIANGLES
     (OUT/'manifest.json').write_text(json.dumps({'original':True,'triangles':counts,
-        'lighting':'runtime directional shadow map; albedo atlas','cropCell':CROP_CELL,
+        'lighting':'runtime directional shadow map; albedo atlas','cropGeometry':'authored smooth specimen',
         'maxTriangles':MAX_TRIANGLES,'paletteSize':[len(COLORS)*CELL,ROWS*CELL]},indent=2)+'\n',encoding='ascii')
     print(json.dumps(counts))
 

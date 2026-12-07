@@ -49,17 +49,20 @@ InitializationTask FarmContestRenderer::InitializeIncrementally(Object3dCommon* 
     co_await std::suspend_always{};
     if (!celebration_.Initialize(common->GetDxCommon())) co_return false;
     co_await std::suspend_always{};
-    constexpr std::array<const char*,PartCount> partNames{{"venue","board","sign","award","tails","review","glints","contact","water","board","name_face"}};
+    const auto spectatorPalette=textures->LoadTexture2D("Resources/farm/farmer/spectator_albedo.png");
+    if(!spectatorPalette.IsValid() || spectatorPalette==textures->GetFallback2D()) co_return false;
+    constexpr std::array<const char*,PartCount> partNames{{"venue","board","sign","award","tails","review","glints","contact","water","board","name_face","judge_0","judge_1"}};
     for (std::size_t i=0;i<PartCount+ceremonyMeshes_.size();++i) {
         const std::string name = i<PartCount ? partNames[i] : std::filesystem::path(paths[i-PartCount]).stem().string();
-        const std::string path = "farm/contest/ceremony/"+name+".obj";
+        const bool spectator=i==LeftSpectator || i==RightSpectator;
+        const std::string path = (spectator?"farm/farmer/":"farm/contest/ceremony/")+name+".obj";
         std::error_code error;
         if (!std::filesystem::is_regular_file(std::filesystem::path("Resources")/path,error)) co_return false;
         models->LoadModel(path); auto* mesh=models->GetModel(path);
         if (!mesh || mesh->HasSkinCluster()) co_return false;
         if (i<PartCount) {
             auto& object=ceremony_[i]; object.Initialize(common); object.SetModel(mesh);
-            object.SetTexture(i==Review ? review : i==Sign ? signs_[0] : i==NameFace ? cropNames_[0] : palette);
+            object.SetTexture(spectator?spectatorPalette:i==Review ? review : i==Sign ? signs_[0] : i==NameFace ? cropNames_[0] : palette);
             // Keep the printed review legible under the verdict board's shadow.
             object.SetEnableLighting(i!=Glints && i!=Review); object.SetCullMode(0);
             object.SetOutdoorAmbient({.82f,.90f,1.f,1.f});
@@ -163,6 +166,13 @@ void FarmContestRenderer::PrepareCeremony(const FarmContestPresentationSystem::F
     const int slot=farm::ToCropSlot(result.quality.crop);
     cropVisible_=!frame.unsubmitted && result.valid && slot>=0 && slot<farm::kFarmCropTypeCount;
     if (cropVisible_) {
+        for(const auto part:{LeftSpectator,RightSpectator}) {
+            const bool left=part==LeftSpectator;
+            visible_[part]=true;
+            const bool calling=frame.cheer.side==(left?FarmContestCheerSystem::Side::Left:FarmContestCheerSystem::Side::Right);
+            const float nod=calling?.065f*std::sin(frame.ceremonyTime*10)*frame.cheer.opacity:0;
+            draw(ceremony_[part],{left?-5.45f:.75f,0.f,.65f},{1.65f,1.65f,1.65f},{nod,left?2.55f:-2.48f,0});
+        }
         visible_[NameBoard]=visible_[NameFace]=true;
         ceremony_[NameFace].SetTexture(cropNames_[slot]);
         // Both instances use the same immutable world transform, never a camera-facing billboard.
