@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>水路農業｜畑デザインモード企画書</title>
+<style>
+@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;background:#e4e9e5;color:#21352b;font:11pt/1.65 "Yu Gothic","Meiryo",sans-serif;font-weight:500;font-feature-settings:"palt" 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{background:white;width:210mm;min-height:297mm;margin:5mm auto;padding:14mm 17mm 16mm;position:relative;break-after:page}.page:last-child{break-after:auto}header,footer{display:flex;justify-content:space-between;font-size:8.5pt;font-weight:bold;color:#476859}header{border-bottom:1px solid #9bb4a4;padding-bottom:2mm}footer{position:absolute;bottom:7mm;left:17mm;right:17mm;border-top:1px solid #bccac1;padding-top:1.5mm}.kicker{margin:7mm 0 1mm;color:#14716c;font-weight:700;font-size:10pt}h1,h2,h3,p,figure{margin:0}h1{font-size:30pt;line-height:1.3}h2{font-size:23pt;line-height:1.4}h3{font-size:13pt;margin:4mm 0 1mm}p+p{margin-top:2mm}.lead{font-size:14pt;line-height:1.6;margin:2.5mm 0 4mm}.photo{display:block;width:100%;height:81mm;object-fit:cover;object-position:50% 53%}figcaption,.note,.source{font-size:9pt;color:#465e52}figcaption{margin-top:1mm}.pair{display:grid;grid-template-columns:1fr 1fr;gap:9mm}.keyline{border-left:3px solid #288980;padding:1mm 0 1mm 4mm;margin-top:5mm}.row{display:grid;grid-template-columns:27mm 1fr;gap:3mm;padding:3mm 0;border-top:1px solid #c6d2c9}.row strong{color:#11625c}.tag{font-size:9pt;font-weight:bold;color:#865225}.map{display:block;width:100%;height:auto;margin-top:3mm;background:#f3f7f4}table{width:100%;border-collapse:collapse;font-size:10pt;line-height:1.55}th,td{text-align:left;vertical-align:top;padding:2.3mm 2mm;border-bottom:1px solid #c6d2c9}th{background:#eaf1eb;color:#234d41}td:first-child{font-weight:bold;white-space:nowrap}.source{margin:3mm 0}a{color:#106d69;text-underline-offset:2px}b{font-weight:700}ol{margin:2mm 0;padding-left:6mm}li{padding:0 0 1.4mm 1mm}.phase{color:#865225;font-weight:700}.brief{border-top:2px solid #397964;padding-top:2mm;margin-top:4mm}.brief h3{margin:0 0 1mm}@media print{body{background:white}.page{margin:0}}@media screen and (max-width:800px){.page{width:100%;min-height:0;padding:6vw;margin:0 0 10px}.pair{grid-template-columns:1fr;gap:1mm}.photo{height:auto}.row{grid-template-columns:6em 1fr}footer{position:static;margin-top:8mm}}
+</style></head><body>
+<section class="page">
+<header><span>水路農業　／　ゲーム企画書</span><span>2026.12.08　初稿</span></header>
+<p class="kicker">01　企画のねらい</p><h1>畑デザインモード</h1>
+<p class="lead">桟橋から見たい景色を、自分で耕す。</p>
+<figure><img class="photo" src="pier-height5.jpg" alt="段々畑工作版の桟橋側から見た畑。手前に池、奥に持ち上げた水路が見える。"><figcaption>▲ 既存の段々畑工作版の実画面。二視点のデザインモードを実装した画面ではない。</figcaption></figure>
+<h3>散策に「もう一度ここへ来る理由」を作る</h3>
+<p>池や小川はきれいでも、誰が遊んでも同じ景色なら、一度歩くと見どころを覚えてしまう。そこで池・桟橋・道は動かさず、そこから見える畑の形、水の流れ、野菜の並びをプレイヤーが決める。桟橋を、作る前と後で同じ畑を見比べられる場所にする。</p>
+<div class="pair"><div class="brief"><h3>誰に向けるか</h3><p>収益を急ぐより、「上の畝にも水を通したい」「この並びを地上から見たい」と試すのが好きな人。</p></div><div class="brief"><h3>何をもって完成とするか</h3><p>点数はつけない。自分で決めた末端まで水が届き、桟橋に戻った本人が「ここを作り替えた」と指せること。</p></div></div>
+<p class="keyline"><b>モードの位置づけ：</b>本編とは別の工作用農場で試す。土地の拡張と地形編集は無料。種は工作用の種箱から補充できる。売上・所持金・大会の得点は本編と行き来させない。</p>
+<footer><span>畑デザインモード　／　企画案・未実装部分を含む</span><span>01 / 04</span></footer></section>
+<section class="page">
+<header><span>水路農業　／　畑デザインモード</span><span>遊びの流れ</span></header>
+<p class="kicker">02　最初のひと区画</p><h2>上から作って、下から確かめる</h2>
+<p class="lead">最初の目標は「上段の水を、下段のニンジンの列まで届ける」。形のお手本は出すが、なぞらせない。</p>
+<figure><svg class="map" viewBox="0 0 680 145" role="img" aria-label="左に桟橋、低い下段から右の上段へ上がる断面。水は上段から下段へ流れる。">
+<defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#177e90"/></marker></defs>
+<path d="M0 121H118V119H148V105H295V80H441V54H680V145H0Z" fill="#b79168"/><path d="M148 104H295V79H441V53H680" fill="none" stroke="#628651" stroke-width="7"/><path d="M0 122H110V145H0Z" fill="#93c8cf"/><path d="M18 107H100M32 108V124M84 108V124" stroke="#785c43" stroke-width="5"/>
+<path d="M590 47H474Q455 47 449 61L437 75H332Q312 75 305 89L291 100H208" fill="none" stroke="#177e90" stroke-width="4" marker-end="url(#tip)"/>
+<g fill="#21352b" font-family="Meiryo,sans-serif" font-size="15"><text x="18" y="89">桟橋・池</text><text x="158" y="83">下段 H0</text><text x="320" y="57">中段 H2</text><text x="464" y="31">上段 H4</text><text x="591" y="43">取水口</text></g></svg>
+<figcaption>▲ 作例の断面図。Hはマスの高さ。矢印は畑の中の流向で、下段から池に放水する仕様ではない。</figcaption></figure>
+<h3>初回プレイの想定</h3>
+<div class="row"><strong>1　眺める</strong><div>桟橋から空いた畑を見る。「手前は低く、奥を一段高くしよう」と決める。</div></div>
+<div class="row"><strong>2　形を作る</strong><div>一人称で上空へ。畑を一段階広げ、上・中・下の畝を作る。水路を斜めに見せたいなら曲げてもよい。地上から上段へ続く歩ける経路も残す。</div></div>
+<div class="row"><strong>3　水を通す</strong><div>上段の取水口から下に溝をつなぐ。途中で止まったら、最後に濡れたマスと次のマスの高さを見比べ、接続か段差を直す。</div></div>
+<div class="row"><strong>4　列を作る</strong><div>下段に降りて三人称へ。水路に沿って横歩きで種を植える。畝を広く取るか、歩き道を残すかはプレイヤーが選ぶ。</div></div>
+<div class="row"><strong>5　見に戻る</strong><div>桟橋で表示を畳み、段の輪郭と流れる水を見る。中段が手前の畝に隠れたなら、幅をずらして見直す。ここまでを一周とする。</div></div>
+<p class="keyline"><b>正解を一つにしない。</b>同じ広さでも、まっすぐ短い水路は作付けの場所を取りやすく、外側を回す水路は桟橋から流れを追いやすい。どちらも通水できればよい。</p>
+<footer><span>図は企画上の作例。段の数や水路の形は固定しない。</span><span>02 / 04</span></footer></section>
+<section class="page">
+<header><span>水路農業　／　畑デザインモード</span><span>視点と操作</span></header>
+<p class="kicker">03　二つの視点、一つの畑</p><h2>一人称で形を決め、三人称で植える</h2>
+<p class="lead">役割は分けても、道具や作業ルールは分けない。視点を切り替えても同じ畝の続きを作れる。</p>
+<div class="pair"><div class="brief"><h3>一人称｜歩く・飛ぶ</h3><p>Minecraftのクリエイティブのように、段差を越えて全体を確かめたい。歩行から任意で飛行に入り、上空で畑の幅、水路の曲がり、桟橋との位置を見て編集する。</p></div><div class="brief"><h3>三人称｜畝に沿って歩く</h3><p>Valheimの畑仕事を参考に、農家の足元・狙った土・隣のマスが同時に見える背後視点にする。左右の肩位置や距離は決め打ちせず、段差で苗が隠れない構図を実機で選ぶ。</p></div></div>
+<h3>試作の操作案 <span class="tag">／ キー割当は未確定</span></h3>
+<table><thead><tr><th>したいこと</th><th>プレイヤーに返す反応</th></tr></thead><tbody>
+<tr><td>見る・歩く</td><td>マウスは視線、移動キーは移動。視線だけ回しても足は動かない。キーを離したあと、前の方向に歩き続けない。</td></tr>
+<tr><td>選ぶ・実行する</td><td>道具と種はクリックで選べる。地面に苗や水路の予告を出し、左クリックでそのマスだけに確定。段の壁越しに奥の畝へは置けない。</td></tr>
+<tr><td>続けて植える</td><td>植える動作中も次の一回を受け付ける。押した時の「種とマス」を一組で保持し、実行時に置ける場合だけ一度植える。植えられなければ種は減らさない。</td></tr>
+<tr><td>視点を替える</td><td>畑・選んだ道具・種・編集履歴は維持。未確定の予告と先行入力は取り消す。飛行中の三人称切替は、安全な着地点を確認できたときだけ行う。</td></tr>
+<tr><td>眺める・やり直す</td><td>鑑賞中は予告を消し、クリックで誤編集しない。作業中は直前の地形・水路編集を戻せる。通常の農作業モードの操作は変えない。</td></tr>
+</tbody></table>
+<p class="keyline"><b>段差で迷ったときだけ助ける。</b>狙った畝の上面に輪郭と高さを出す。置けないときは「畑の外」「高い段に遮られている」など理由を短く示す。常時大きな格子や数値で景色を隠さない。</p>
+<p class="source">参考：<a href="https://eip.gg/valheim/guides/how-to-farm/">Valheimの農作業ガイド（作業選択と歩幅を使った作付け）</a> ／ <a href="https://steamcommunity.com/games/892970/announcements/detail/3025829894180343005">Iron Gate 0.148.7（耕運具等の入力予約）</a>。予約を一回にすること、マスと種を組にすることは本作への提案。</p>
+<footer><span>カメラ切替は操作方法の変更であり、別の農場への移動ではない。</span><span>03 / 04</span></footer></section>
+<section class="page">
+<header><span>水路農業　／　畑デザインモード</span><span>検証版の範囲と採否</span></header>
+<p class="kicker">04　最初に何を試すか</p><h2>畑をさらに広げる前に、一列で試す</h2>
+<div class="pair"><div class="brief"><h3>工作版にある土台</h3><p>5×6から5回拡張して最大7×16（112マス）。工作版の高さは0〜5、通常版の上限は2。既存の灌漑処理で水を動かす。池・道路・桟橋はそのまま使う。</p></div><div class="brief"><h3>今回の試作で足すもの</h3><p>工作用の入口、同じ畑を編集する二視点、対象マスの予告、連続作付け、鑑賞への切替。専用の保存先で再開できる形にし、本編に工作用資源を持ち込ませない。</p></div></div>
+<h3>制作順と判定方法</h3>
+<table><thead><tr><th>段階</th><th>試す場面</th><th>次に進める条件（目標・未検証）</th></tr></thead><tbody>
+<tr><td>① 地上操作</td><td>上段で照準を一度合わせ、横歩きで5マス植える。3株目だけ種を替える。</td><td>狙った段・順序・品種で5株。クリックの抜け、二重植え、下段への誤植が各0回。農家で現在と次のマスが隠れない。</td></tr>
+<tr><td>② 工作と通水</td><td>一人称でH4→H2→H0の通り道を作る。途中を1マス切り、原因を見つけてつなぎ直す。</td><td>切れた先には新たに給水されず、復旧後は末端まで再び届く。視点を替えても形と種は維持。地形を一手戻せる。</td></tr>
+<tr><td>③ 散策・保存</td><td>自分の歩行経路で上段まで歩き、桟橋から眺める。終了・再開後、同じ場所へ戻る。</td><td>飛行なしでも作った経路を歩ける。地形・水路・作物配置が再開後も一致し、本編セーブが変わらない。</td></tr>
+<tr><td>④ 初見で遊ぶ</td><td>初見3人に目標だけ渡す。112マスに作付けし、上空と桟橋からも描画を測る。</td><td>目安は2人以上が口頭誘導なしに通水し、桟橋から変更箇所を示せること。Releaseで同じ農場・解像度の修正前後を比べる。</td></tr>
+</tbody></table>
+<h3>見送りの線引き</h3>
+<p>三人称で苗が隠れるなら、畑を増やす前にカメラを直す。桟橋から流れを読めないなら、粒子を増やす前に段の見え方と水面を直す。池・道の移設、無限拡張、装飾品、オンライン共有、本編への反映は初回に含めない。</p>
+<p class="note keyline"><b>実装時の境界：</b>カメラとUIは狙い・入力を渡し、編集可否と確定は共通のSystemで扱う。盤面の上限を先に増やしたり、視点ごとに灌漑やセーブを作り直したりしない。</p>
+<footer><span>基準：FarmWorkshopLand・FarmTerrainLimits・FarmTerraceTrial（工作版）</span><span>04 / 04</span></footer></section></body></html>

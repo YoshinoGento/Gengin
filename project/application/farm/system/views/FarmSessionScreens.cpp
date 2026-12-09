@@ -56,7 +56,7 @@ void FarmRuntimeController::BuildLessonScreen(const FarmRuntimeContext &s) {
         else
             farmui::BuildHoePracticeView(view_, *lesson_, lessonDevice_, shopKeyFocus_);
         if ((step == H::Picked || step == H::Shelf || step == H::ShelfChecked || step == H::ContestDesk ||
-             step == H::ConfirmSubmission))
+             step == H::ConfirmSubmission || lesson_->ShowsPracticeSpeed()))
             view_.MarkFocused(focusedItem_);
         if (step == H::EquipBasket || step == H::PickRipe || step == H::Picked) {
             AppendFocusBedMeter(s, lesson_->Target());
@@ -66,7 +66,7 @@ void FarmRuntimeController::BuildLessonScreen(const FarmRuntimeContext &s) {
             farmui::BuildTomatoBedReadout(view_, *lesson_, index);
             if (index >= 0)
                 AppendFocusBedMeter(s, index);
-        } else if (step == H::TomatoPlanted || lesson_->PinsWaterMeter())
+        } else if (lesson_->ShowsPracticeSpeed() || lesson_->PinsWaterMeter())
             AppendFocusBedMeter(s, lesson_->Target());
         else if (lesson_->HoePractice() == farm::FarmCanalLessonSystem::HoeStep::ReadWater)
             AppendFocusBedMeter(s);

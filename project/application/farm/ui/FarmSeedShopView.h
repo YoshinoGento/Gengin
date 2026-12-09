@@ -16,6 +16,14 @@ struct SeedShopLayout {
     inline static constexpr Rect receipt{866, 150, 382, 364};
     inline static constexpr Rect footer{32, 544, 1216, 152};
     inline static constexpr Rect shopReceipt{866, 150, 382, 434};
+    [[nodiscard]] static constexpr Rect ReceiptRow(float y,float height=38) noexcept {
+        return {shopReceipt.x+kFrameTextInset,y,shopReceipt.width-2*kFrameTextInset,height};
+    }
+    [[nodiscard]] static constexpr Rect QuantityButton(int column) noexcept {
+        const auto row=ReceiptRow(356,44);
+        const float half=(row.width-kFrameTextInset)*.5f;
+        return {row.x+column*(half+kFrameTextInset),row.y,half,row.height};
+    }
     inline static constexpr Rect shopFooter{32, 600, 1216, 96};
     inline static constexpr float cameraDistance = 12.0f;
     inline static constexpr float fovY = 0.75f;
@@ -45,7 +53,7 @@ inline void BuildSeedShopView(View& view, const FarmSeedShopSystem& shop, const 
     view.modal = true; view.seedShop = true;
     const auto quote = shop.Evaluate(economy);
     const bool confirming = shop.GetPhase() == FarmSeedShopSystem::Phase::Confirming;
-    view.Add(Label::ShopTitle, {32, 24, 280, 44});
+    view.Heading(Label::ShopTitle, {32, 24, 280, 44});
     view.Add(Label::Paused, {350, 24, 240, 44});
     view.Metric(Label::ShopMoney, {carrotLesson ? 636.f : 866.f, 24, 382, 44}, 136, std::to_string(quote.money) + "G");
     for (int product=0;product<FarmSeedShopSystem::kProductCount;++product)
@@ -67,17 +75,17 @@ inline void BuildSeedShopView(View& view, const FarmSeedShopSystem& shop, const 
         view.items[view.count-1].darkInk = true;
     }
     constexpr std::array<Label,FarmSeedShopSystem::kProductCount> titles{Label::ShopCarrot, Label::ShopTomato, Label::ShopPumpkin, Label::Fungicide};
-    view.Add(titles[shop.Selection()], {882, 164, 346, 42});
-    view.Metric(Label::ShopOwned, {882, 218, 346, 38}, 174, std::to_string(quote.owned));
-    view.Metric(Label::ShopUnitPrice, {882, 266, 346, 38}, 174, std::to_string(quote.price) + "G");
-    view.Metric(Label::ShopQuantity, {882, 314, 346, 38}, 174, std::to_string(quote.quantity));
-    view.Metric(Label::ShopTotal, {882, 414, 346, 38}, 174,
+    view.Heading(titles[shop.Selection()], SeedShopLayout::ReceiptRow(166,42));
+    view.Ledger(Label::ShopOwned, SeedShopLayout::ReceiptRow(218), 174, std::to_string(quote.owned));
+    view.Ledger(Label::ShopUnitPrice, SeedShopLayout::ReceiptRow(266), 174, std::to_string(quote.price) + "G");
+    view.Ledger(Label::ShopQuantity, SeedShopLayout::ReceiptRow(314), 174, std::to_string(quote.quantity));
+    view.Ledger(Label::ShopTotal, SeedShopLayout::ReceiptRow(414), 174,
         quote.total > (std::numeric_limits<int>::max)() ? "--" : std::to_string(quote.total) + "G");
-    view.Metric(Label::ShopRemaining, {882, 462, 346, 38}, 174,
+    view.Ledger(Label::ShopRemaining, SeedShopLayout::ReceiptRow(462), 174,
         quote.available ? std::to_string(quote.money-quote.total)+"G" : "--");
     const bool finished=carrotLesson && quote.owned>0;
-    view.Add(Label::ShopMinus, {888, 356, 156, 44}, {Action::ShopQuantity, -1}, !finished && !confirming && shop.Quantity() > 1);
-    view.Add(Label::ShopPlus, {1060, 356, 156, 44}, {Action::ShopQuantity, 1}, !finished && !confirming && shop.Quantity() < FarmSeedShopSystem::kMaxQuantity);
+    view.Add(Label::ShopMinus, SeedShopLayout::QuantityButton(0), {Action::ShopQuantity, -1}, !finished && !confirming && shop.Quantity() > 1);
+    view.Add(Label::ShopPlus, SeedShopLayout::QuantityButton(1), {Action::ShopQuantity, 1}, !finished && !confirming && shop.Quantity() < FarmSeedShopSystem::kMaxQuantity);
     Label notice = confirming ? Label::ShopConfirm : (quote.fungicide ? Label::FungicideInfo : Label::ShopChoose);
     if (!confirming) {
         if (shop.GetNotice() == FarmSeedShopSystem::Notice::Purchased) notice = quote.fungicide ? Label::FungicideBought : Label::ShopPurchased;
@@ -91,7 +99,7 @@ inline void BuildSeedShopView(View& view, const FarmSeedShopSystem& shop, const 
     }
     if (quote.unlockDay > 0) view.Metric(Label::StageUnlockDay, {48,620,810,42}, 200, std::to_string(quote.unlockDay));
     else view.Add(notice, {48, 620, 810, 42});
-    view.Add(confirming ? Label::ShopPay : Label::ShopReview, {882, 518, 346, 50},
+    view.Add(confirming ? Label::ShopPay : Label::ShopReview, SeedShopLayout::ReceiptRow(518,50),
         {confirming ? Action::ShopConfirm : Action::ShopReview}, quote.available && !finished,
         quote.available && !finished && (confirming || visit==SeedShopVisit::FirstSeed));
     const bool toBed=!confirming && visit==SeedShopVisit::ReturnToBed;

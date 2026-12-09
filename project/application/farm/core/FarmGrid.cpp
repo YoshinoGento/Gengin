@@ -1,4 +1,5 @@
 #include "farm/core/FarmGrid.h"
+#include "farm/core/FarmTerrainLimits.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -85,7 +86,7 @@ bool FarmGrid::IsValidTile(const FarmTile& tile) noexcept
     const auto unit = [](float value) { return std::isfinite(value) && value >= 0.0f && value <= 1.0f; };
     if (!unit(tile.moisture) || !unit(tile.growth) || !unit(tile.waterAmount) ||
         !unit(tile.soilNutrients) || !tile.careHistory.IsValid() ||
-        tile.heightLevel < 0 || tile.heightLevel > 2 || !IsValidFarmTileFeature(tile.feature)) return false;
+        tile.heightLevel < 0 || tile.heightLevel > kHighestTerrainLevel || !IsValidFarmTileFeature(tile.feature)) return false;
     switch (tile.state) {
     case FarmTileState::Empty: case FarmTileState::Tilled: case FarmTileState::Watered:
     case FarmTileState::Planted: case FarmTileState::ReadyToHarvest: break;

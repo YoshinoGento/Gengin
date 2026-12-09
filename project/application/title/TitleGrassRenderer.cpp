@@ -37,7 +37,7 @@ bool TitleGrassRenderer::Initialize(Object3dCommon* common, ModelManager* models
         !std::filesystem::is_regular_file(std::filesystem::path("Resources")/farMesh,ec)) return false;
     nlohmann::json layout;
     if (!JsonFile::Load(layoutPath,layout) || !layout.is_object() ||
-        !layout.contains("version") || layout["version"] != 1 || !layout.contains("patches") ||
+        !layout.contains("version") || layout["version"] != (meadow ? 2 : 1) || !layout.contains("patches") ||
         !layout["patches"].is_array() || layout["patches"].empty() || layout["patches"].size() > kMaximumPatches ||
         !layout.contains("shadowCount") || !layout["shadowCount"].is_number_unsigned() ||
         layout["shadowCount"].get<std::uint64_t>() > layout["patches"].size()) return false;
@@ -56,15 +56,18 @@ bool TitleGrassRenderer::Initialize(Object3dCommon* common, ModelManager* models
             position[1] < -.3f || position[1] > 2) return false;
         for (float channel : tint) if (channel < 0 || channel > 1) return false;
         if (tint[3] != 1) return false;
-        float edgeMask = 0.f;
+        auto& instance=instances[count];
         if (meadow) {
-            const auto edge = patch.find("exposedEdges");
-            if (edge == patch.end() || !edge->is_number_unsigned() || edge->get<std::uint64_t>() > 15) return false;
-            edgeMask = edge->get<float>();
+            std::array<float,9> margins{};
+            if (!ReadFloats(patch,"plantingMargins",margins.data(),margins.size())) return false;
+            for (float m : margins) if (std::abs(m)>5.f) return false;
+            for (size_t r=0;r<3;++r)
+                instance.plantingMargins[r]={margins[3*r],margins[3*r+1],margins[3*r+2]};
         }
-        instances[count++] = {{position[0],position[1],position[2],static_cast<float>(scale)},
-            {tint[0],tint[1],tint[2],tint[3]},
-            {static_cast<float>(std::cos(yaw)),static_cast<float>(std::sin(yaw))},{edgeMask,0.f}};
+        instance.positionScale={position[0],position[1],position[2],static_cast<float>(scale)};
+        instance.tint={tint[0],tint[1],tint[2],tint[3]};
+        instance.yaw={static_cast<float>(std::cos(yaw)),static_cast<float>(std::sin(yaw))};
+        ++count;
     }
     models->LoadModel(nearMesh);
     models->LoadModel(farMesh);
@@ -99,7 +102,12 @@ bool TitleGrassRenderer::Initialize(Object3dCommon* common, ModelManager* models
 bool TitleGrassRenderer::CreatePipelines(Landscape landscape) {
     const bool meadow = landscape == Landscape::Farm;
     auto* dx = common_->GetDxCommon();
-    const auto vs = dx->CompileShader(meadow ? L"Resources/shader/FarmMeadow.VS.hlsl" : L"Resources/shader/TitleGrass.VS.hlsl",L"vs_6_0");
+#ifdef FARM_TERRACE_WORKSHOP
+    constexpr auto meadowVS=L"Resources/shader/FarmWorkshopMeadow.VS.hlsl";
+#else
+    constexpr auto meadowVS=L"Resources/shader/FarmMeadow.VS.hlsl";
+#endif
+    const auto vs = dx->CompileShader(meadow ? meadowVS : L"Resources/shader/TitleGrass.VS.hlsl",L"vs_6_0");
     const auto ps = dx->CompileShader(meadow ? L"Resources/shader/FarmMeadow.PS.hlsl" : L"Resources/shader/TitleGrass.PS.hlsl",L"ps_6_0");
     const auto reflectedPS = dx->CompileShader(meadow ? L"Resources/shader/FarmMeadowReflection.PS.hlsl" : L"Resources/shader/TitleGrassReflection.PS.hlsl",L"ps_6_0");
     if (!vs || !ps || !reflectedPS) return false;
@@ -127,18 +135,21 @@ bool TitleGrassRenderer::CreatePipelines(Landscape landscape) {
     Microsoft::WRL::ComPtr<ID3DBlob> blob,error;
     if (FAILED(D3D12SerializeRootSignature(&signature,D3D_ROOT_SIGNATURE_VERSION_1,&blob,&error)) ||
         FAILED(dx->GetDevice()->CreateRootSignature(0,blob->GetBufferPointer(),blob->GetBufferSize(),IID_PPV_ARGS(&root_)))) return false;
-    const std::array<D3D12_INPUT_ELEMENT_DESC,6> inputs{{
+    const std::array<D3D12_INPUT_ELEMENT_DESC,9> inputs{{
         {"POSITION",0,DXGI_FORMAT_R32G32B32A32_FLOAT,0,0,D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,0},
         {"NORMAL",0,DXGI_FORMAT_R32G32B32_FLOAT,0,16,D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,0},
         {"TEXCOORD",0,DXGI_FORMAT_R32G32_FLOAT,0,28,D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,0},
         {"TEXCOORD",1,DXGI_FORMAT_R32G32B32A32_FLOAT,1,0,D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,1},
         {"COLOR",0,DXGI_FORMAT_R32G32B32A32_FLOAT,1,16,D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,1},
-        {"TEXCOORD",2,meadow ? DXGI_FORMAT_R32G32B32A32_FLOAT : DXGI_FORMAT_R32G32_FLOAT,1,32,D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,1}
+        {"TEXCOORD",2,DXGI_FORMAT_R32G32_FLOAT,1,32,D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,1},
+        {"TEXCOORD",3,DXGI_FORMAT_R32G32B32_FLOAT,1,40,D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,1},
+        {"TEXCOORD",4,DXGI_FORMAT_R32G32B32_FLOAT,1,52,D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,1},
+        {"TEXCOORD",5,DXGI_FORMAT_R32G32B32_FLOAT,1,64,D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA,1}
     }};
     D3D12_GRAPHICS_PIPELINE_STATE_DESC pso{};
     pso.pRootSignature = root_.Get(); pso.VS = {vs->GetBufferPointer(),vs->GetBufferSize()};
     pso.PS = {ps->GetBufferPointer(),ps->GetBufferSize()};
-    pso.InputLayout = {inputs.data(),static_cast<UINT>(inputs.size())};
+    pso.InputLayout = {inputs.data(),meadow ? static_cast<UINT>(inputs.size()) : 6u};
     pso.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
     pso.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
     pso.RasterizerState.DepthClipEnable = TRUE;
@@ -166,6 +177,9 @@ void TitleGrassRenderer::Update(const Frame& frame, const Camera& camera,const v
     const auto& light = common_->GetLightingSystem()->GetDirectionalLight();
     mainMapped_->viewProjection = camera.GetViewProjectionMatrix();
     mainMapped_->trail = trail;
+#ifdef FARM_TERRACE_WORKSHOP
+    mainMapped_->fieldFootprint=fieldFootprint_;
+#endif
     mainMapped_->lightColor = light.color;
     // Horizontal-ground compensation is not valid for two-sided leaves at sunrise.
     const float exposure = GrassExposure(frame.groundExposure);

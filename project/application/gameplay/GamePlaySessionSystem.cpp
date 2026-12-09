@@ -1,5 +1,12 @@
 #include "gameplay/GamePlaySessionSystem.h"
 #include "farm/data/FarmStartingSeeds.h"
+#ifdef FARM_TERRACE_TRIAL
+#include "farm/lab/FarmTerraceTrial.h"
+#ifdef FARM_TERRACE_WORKSHOP
+#include "farm/lab/FarmDesignPlot.h"
+#include "farm/lab/FarmMeadowExhibit.h"
+#endif
+#endif
 #include "farm/system/FarmDevelopmentSystem.h"
 #include "farm/system/FarmPondBank.h"
 #include "scene/SceneManager.h"
@@ -443,7 +450,20 @@ InitializationTask GamePlaySessionSystem::InitializeIncrementally() {
 	std::error_code editionError;
 	const bool pondEdition = std::filesystem::is_regular_file("Settings/runtime/pond_bank.flag",editionError);
 	const bool firstPersonEdition = std::filesystem::is_regular_file("Settings/runtime/first_person.flag",editionError);
+    auto layout=kFarmVisualLayout;
+#if defined(FARM_TERRACE_WORKSHOP)
+    layout.creativeMeadow=firstPersonEdition && std::filesystem::is_regular_file("Settings/runtime/creative_meadow.flag",editionError);
+    layout.meadowExhibit=layout.creativeMeadow && std::filesystem::is_regular_file("Settings/runtime/meadow_exhibit.flag",editionError);
+    const auto size=layout.creativeMeadow?farm::workshop::sizes.back():farm::workshop::start;
+	if (!farmGrid_.Initialize(size.width,size.height)) co_return false;
+	if (firstPersonEdition && std::filesystem::is_regular_file("Settings/runtime/design_plot.flag",editionError)
+		&& !farm::design::Prepare(farmGrid_)) co_return false;
+    if(layout.meadowExhibit && !farm::meadow::exhibit::Prepare(farmGrid_)) co_return false;
+#elif defined(FARM_TERRACE_TRIAL)
+	if (!farm::terrace::Start(farmGrid_)) co_return false;
+#else
 	if (pondEdition) farm::pond::Start(farmGrid_); else farmGrid_.Initialize(5, 4);
+#endif
 	farmDateSystem_.Initialize();
 	farmToolSystem_.Initialize();
 	farm::FarmRules startingRules{};
@@ -469,7 +489,7 @@ InitializationTask GamePlaySessionSystem::InitializeIncrementally() {
 	farmEconomySystem_.BindStageAccess(farmStageAccessSystem_);
 	farmToolActionSystem_.BindStageAccess(farmStageAccessSystem_);
 	farmIrrigationPreviewSystem_.BindStageAccess(farmStageAccessSystem_);
-	farmVisualSystem_.Initialize(kFarmVisualLayout);
+	farmVisualSystem_.Initialize(layout);
 	farmIrrigationSystem_.Rebuild(farmGrid_);
 	if (!farmDocumentSystem_.Initialize(
 		kFarmDocumentDirectory, farmGrid_, farmEconomySystem_,
@@ -753,7 +773,7 @@ void GamePlaySessionSystem::Update() {
     const bool showActions=!timelineScrubbing_ && !(practice ? practice->Prediction() : farmIrrigationPreviewSystem_).IsActive();
     farmActionParticles_.Update(practice ? practice->Board() : farmGrid_, practice ? practice->Water() : farmIrrigationSystem_,
         farmVisualSystem_, viewportFocused_ ? realDeltaTime_ : 0.f, farmRainPresentation_.GetFrame().rain,
-        showActions);
+        showActions,practice?nullptr:farmRuntimeController_.Farmer());
     // Harvest uses real time; newborn spill grains start at the rim in the contact frame.
     farmHarvestVisualSystem_.Update(farmGrid_,realDeltaTime_,[&](const farm::harvest::BasketLanding& contact) {
         if(showActions && !practice && viewportFocused_) farmActionParticles_.OnBasketLanding(farmGrid_,contact);
@@ -926,6 +946,13 @@ void GamePlaySessionSystem::PrepareRenderFrame(float presentationDeltaTime) {
 }
 
 void GamePlaySessionSystem::FixedUpdate(float fixedDeltaTime) {
+#ifdef FARM_TERRACE_TRIAL
+    if (farmRuntimeController_.Tour().active || farmRuntimeController_.DesignFlying() ||
+        (farmVisualSystem_.GetLayout().creativeMeadow && farmRuntimeController_.PlayerCameraActive())) {
+        if (viewportFocused_) farm::terrace::StepWater(farmGrid_, farmIrrigationSystem_, fixedDeltaTime);
+        return;
+    }
+#endif
     if (farmTimeAdvance_.HoldsSimulation() && !timelineScrubbing_) return;
     farmContestDaySystem_.Observe(farmDateSystem_.GetDay(), farmEconomySystem_.GetContestResults(), !farmProgressionSystem_.IsFreeFarming());
     if (farmContestDaySystem_.PendingDay()) return;
@@ -1730,6 +1757,12 @@ void GamePlaySessionSystem::Draw() {
 	const farm::FarmGrid& displayedFarmGrid = irrigationPreviewActive ? *previewGrid : lesson ? lesson->Board() : farmGrid_;
     const bool arrivalScenery = farmGameMode_ && farmArrivalRenderer_.IsReady() &&
         FarmDevelopmentSystem::StandardSize(displayedFarmGrid.GetWidth(), displayedFarmGrid.GetHeight());
+#ifdef FARM_TERRACE_WORKSHOP
+    const auto grassCenter=farmVisualSystem_.BoardCenter(displayedFarmGrid);
+    const auto& grassLayout=farmVisualSystem_.GetLayout();
+    const float halfPitch=(grassLayout.tileSize+grassLayout.tileGap)*.5f;
+    farmArrivalRenderer_.SetFieldFootprint({grassCenter.x,grassCenter.z,displayedFarmGrid.GetWidth()*halfPitch,displayedFarmGrid.GetHeight()*halfPitch});
+#endif
     farmArrivalRenderer_.Prepare(camera_.get(),farmRuntimeController_.StartFrame(),arrivalScenery,realDeltaTime_,
         farmRainPresentation_.GetFrame(),farmWind_.GetFrame(),farmRuntimeController_.Tour());
 	const farm::FarmIrrigationSystem& displayedIrrigation = irrigationPreviewActive ? *previewIrrigation : lesson ? lesson->Water() : farmIrrigationSystem_;
@@ -1743,7 +1776,7 @@ void GamePlaySessionSystem::Draw() {
         (!lesson || lesson->HoePractice()!=farm::FarmCanalLessonSystem::HoeStep::Off) && !irrigationPreviewActive && !timelineScrubbing_ ? &farmActionParticles_ : nullptr,farmRuntimeController_.Farmer(),
         !lesson && !irrigationPreviewActive && !timelineScrubbing_ ? farmRuntimeController_.PondHoeTip() : nullptr,
         !lesson && !irrigationPreviewActive && !timelineScrubbing_ ? farmRuntimeController_.CarrotGripPose() : farm::CarrotGrip{},
-        {},{},{},0.f,lesson && (lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::Till ||
+        {},{},{},0.f,farmVisualSystem_.GetLayout().creativeMeadow && !lesson ? farmRuntimeController_.MeadowTarget() : lesson && (lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::Till ||
             lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::Sow ||
             lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::ReadWater ||
             lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::WaterBed) ? lesson->Target() : -1,
@@ -1915,7 +1948,7 @@ void GamePlaySessionSystem::Draw() {
         (lesson || !farmRuntimeController_.PresentsIntroduction());
     const auto moldFrame = showFieldFeedback && !lesson ? farmMoldVisual_.Frame(farmGrid_,farmVisualSystem_,
         farmRuntimeController_.ShowsSprayProtection(farmGrid_)) : farm::FarmMoldFrame{};
-    farmFieldEffectRenderer_.Draw(farmRainPresentation_.GetFrame(), moldFrame, *camera_, rainLayout.center,
+    farmFieldEffectRenderer_.Draw(farmRainPresentation_.GetFrame(), moldFrame, *camera_, farmVisualSystem_.BoardCenter(farmGrid_),
         farmGrid_.GetWidth()*rainPitch + 8.0f, farmGrid_.GetHeight()*rainPitch + 8.0f,
         showFieldFeedback ? farmActionParticles_.Read() : std::span<const farm::FieldParticle>{},
         showFieldFeedback ? farmWaterPlay_.Vertices() : std::span<const farm::rain::Vertex>{},
@@ -2180,7 +2213,7 @@ bool GamePlaySessionSystem::HandleFarmInput() {
 
 void GamePlaySessionSystem::RouteFarmToolFeedback(const FarmToolActionResult& result)
 {
-	farmActionParticles_.OnTool(result, farmGrid_, farmVisualSystem_);
+	farmActionParticles_.OnTool(result, farmGrid_, farmVisualSystem_,farmRuntimeController_.Farmer());
 	if (result.status == FarmToolActionStatus::Harvested) {
 		farmHarvestVisualSystem_.Start(result, farmGrid_, farmVisualSystem_);
 		farmFeedbackSystem_.ShowHarvest(
@@ -2247,8 +2280,15 @@ bool GamePlaySessionSystem::ResetFarmSessionState()
     farmTimeAdvance_.Reset();
 	const auto mode = farmProgressionSystem_.GetMode();
 	const auto rules = FarmProgressionSystem::InitialRules(mode);
+#ifdef FARM_TERRACE_WORKSHOP
+    const bool meadow=farmVisualSystem_.GetLayout().creativeMeadow;
+    const auto size=meadow?farm::workshop::sizes.back():farm::workshop::start;
+	if (!farmGrid_.Initialize(size.width,size.height) || (meadow && !farm::design::Prepare(farmGrid_)) ||
+        (farmVisualSystem_.GetLayout().meadowExhibit && !farm::meadow::exhibit::Prepare(farmGrid_))) {
+#else
 	if (!(mode == FarmProgressionMode::FreeFarming ? farm::pond::Start(farmGrid_) :
 		farmGrid_.Initialize(5, 4))) {
+#endif
 		AddLog("Farm restart failed: invalid grid dimensions.");
 		return false;
 	}
@@ -3107,7 +3147,11 @@ void GamePlaySessionSystem::ChangeAnimationModel(int index) {
 }
 
 FarmSimulationStepSystem::Context GamePlaySessionSystem::SimulationContext() {
+#ifdef FARM_TERRACE_WORKSHOP
+    static_assert(farm::FarmMoldFrame::kBeds == farm::workshop::capacity);
+#else
     static_assert(farm::FarmMoldFrame::kBeds == FarmDevelopmentSystem::kWidth * FarmDevelopmentSystem::kMaximumHeight);
+#endif
     return {farmGrid_, farmIrrigationSystem_, farmGrowthSystem_, farmDateSystem_, farmContestDaySystem_,
         farmEconomySystem_, farmProgressionSystem_, &farmGrowthComparisonSystem_, &farmMoldVisual_, &farmRuntimeController_.DiseaseLessons()};
 }

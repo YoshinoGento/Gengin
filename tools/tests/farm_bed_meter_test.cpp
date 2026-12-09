@@ -509,10 +509,22 @@ void HoePractice() {
             lesson.Economy().GetSeedCount(CropType::Tomato)==0 && lesson.Board().GetTile(bed)->crop==CropType::Carrot &&
             lesson.Economy().GetContestResults()[0].harvest.id==id && lesson.Economy().GetMoney()==moneyAtDesk,
             "either suitable bed accepts exactly one seed, preserving the carrot, receipt and money");
+        lesson.ObserveTomatoGrowth(1.f,growth);
+        Check(lesson.Board().GetTile(choice)->growth==0 && lesson.SetPracticeSpeed(1) && !lesson.SetPracticeSpeed(3) &&
+            lesson.HoePractice()==H::TomatoPlanted,"no growth or completion before choosing fast playback");
+        Check(lesson.SetPracticeSpeed(2),"start two-times practice");
+        lesson.ObserveTomatoGrowth(0,growth);
+        Check(lesson.Board().GetTile(choice)->growth==0,"a speed click alone does not advance the plant");
+        for(int i=0;i<4;++i) lesson.ObserveTomatoGrowth(.05f,growth);
+        Check(lesson.Board().GetTile(choice)->growth>0 && lesson.SetPracticeSpeed(4),"advance only the practice board");
+        for(int i=0;i<1200 && lesson.HoePractice()==H::WatchTomato;++i) lesson.ObserveTomatoGrowth(.05f,growth);
+        Check(lesson.HoePractice()==H::RestoreSpeed && lesson.Board().GetTile(choice)->growth>=kFarmGrowthStageGrowingMinimum &&
+            lesson.SetPracticeSpeed(1) && lesson.HoePractice()==H::SpeedDone && !lesson.SetPracticeSpeed(4) &&
+            lesson.Economy().GetContestResults()[0].harvest.id==id,"restore normal speed after real growth, without altering the contest receipt");
         Check(lesson.Begin(true) && lesson.FiledContestIndex()<0 && lesson.PracticeDay()==lesson.kPracticeDay && !lesson.OpenPracticeDesk() && !lesson.OpenPracticeShelf() &&
             lesson.ReadPracticeShelf().count==0 && lesson.Economy().GetContestResults()[0].contestDay==0,"restarting resets the practice date, shelf and receipt");
     }
-    Check(lesson.Begin() && lesson.HoePractice()==H::Off,"canal lesson remains separate");
+    Check(lesson.Begin() && lesson.HoePractice()==H::Off && !lesson.SetPracticeSpeed(2) && lesson.PracticeSpeed()==1,"canal lesson remains separate");
     std::cout<<"PASS: hoe practice selection, target, commit, reveal, film loop and restart.\n";
 }
 

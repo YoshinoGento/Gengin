@@ -5,10 +5,11 @@ struct GrassInput {
     float2 texcoord : TEXCOORD0;
     float4 positionScale : TEXCOORD1;
     float4 tint : COLOR0;
-#ifdef FARM_MEADOW
-    float4 yaw : TEXCOORD2;
-#else
     float2 yaw : TEXCOORD2;
+#ifdef FARM_MEADOW
+    float3 south : TEXCOORD3;
+    float3 middle : TEXCOORD4;
+    float3 north : TEXCOORD5;
 #endif
 };
 float LandscapeHeight(float2 location) {
@@ -32,20 +33,26 @@ GrassOutput main(GrassInput input) {
     float3 world = float3(local.x*c+local.z*s,local.y,-local.x*s+local.z*c)+input.positionScale.xyz;
     float3 normal = float3(input.normal.x*c+input.normal.z*s,input.normal.y,-input.normal.x*s+input.normal.z*c);
 #ifdef FARM_MEADOW
-    // Only shorten an edge bordering an absent patch. Both the colour and shadow passes
-    // deform the same vertices, before terrain projection and root-anchored wind.
-    uint edges = (uint)input.yaw.z;
-    float2 offset = world.xz-input.positionScale.xz;
-    float2 ex = float2((edges&1u) ? -offset.x : -2, (edges&2u) ? offset.x : -2);
-    float2 ez = float2((edges&4u) ? -offset.y : -2, (edges&8u) ? offset.y : -2);
-    float mx=max(ex.x,ex.y), mz=max(ez.x,ez.y);
-    float2 axis=mx>mz ? float2(ex.x>ex.y ? -1:1,0) : float2(0,ez.x>ez.y ? -1:1);
-    float t=saturate((max(mx,mz)-.30)/1.08);
+    // Neighboring instances share samples. Evaluate on the resting plant, not its wind offset.
+    const float samplePitch = 1.25;
+    float2 grid=(world.xz-input.positionScale.xz)/samplePitch;
+    float3 row0=grid.y<0 ? input.south : input.middle;
+    float3 row1=grid.y<0 ? input.middle : input.north;
+    float2 a=grid.x<0 ? row0.xy : row0.yz, b=grid.x<0 ? row1.xy : row1.yz;
+    float2 f=grid+float2(grid.x<0 ? 1:0,grid.y<0 ? 1:0);
+    float d0=lerp(a.x,a.y,f.x), d1=lerp(b.x,b.y,f.x);
+    float margin=lerp(d0,d1,f.y);
+#ifdef FARM_WORKSHOP_FOOTPRINT
+    float2 edge=abs(world.xz-fieldFootprint.xy)-fieldFootprint.zw;
+    margin=min(margin,max(edge.x,edge.y)-.16);
+#endif
+    output.plantingMargin=margin-1.30*input.texcoord.y;
+    float t=saturate(margin/2.4);
     const float interiorGrowth = 1.15;
     const float vergeScale = .58;
-    float edge=t*t*(3-2*t), interior=1-edge;
-    float scale=lerp(1,vergeScale,edge)+interiorGrowth*interior*interior;
-    float2 gradientY=-(1-vergeScale+2*interiorGrowth*interior)*6*t*(1-t)/1.08*axis;
+    float scale=lerp(vergeScale,1+interiorGrowth,t*t*(3-2*t));
+    float2 gradientY=float2(lerp(a.y-a.x,b.y-b.x,f.y),d1-d0)/samplePitch
+                     *((1+interiorGrowth-vergeScale)*6*t*(1-t)/2.4);
     normal.y/=scale;
     normal.xz-=local.y*normal.y*gradientY;
     local.y*=scale;

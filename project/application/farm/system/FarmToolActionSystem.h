@@ -1,6 +1,7 @@
 #pragma once
 
 #include "farm/core/FarmTypes.h"
+#include "farm/core/FarmTerrainLimits.h"
 #include "farm/data/FarmRules.h"
 #include "farm/system/FarmCropQualitySystem.h"
 #include "farm/system/FarmToolSystem.h"
@@ -23,7 +24,7 @@ class FarmEconomySystem;
 class FarmToolActionSystem {
 public:
 	static constexpr int kMinimumHeightLevel = 0;
-	static constexpr int kMaximumHeightLevel = 2;
+	static constexpr int kMaximumHeightLevel = farm::kHighestTerrainLevel;
 
 	void Initialize(const farm::FarmRules& rules = {}) noexcept;
 	[[nodiscard]] std::optional<int> IdealSeedHeight(farm::CropType crop) const noexcept {
@@ -59,6 +60,9 @@ public:
 		farm::FarmGrid& grid, FarmTool tool, farm::CropType selectedCrop,
 		FarmEconomySystem& economySystem, int harvestedDay = 0);
 	bool RaiseSelectedTile(farm::FarmGrid& grid);
+	enum class GroundCover { Grass, Bed, Path };
+	static bool CanPaintCover(const farm::FarmTile& tile, GroundCover cover) noexcept;
+	bool PaintCover(farm::FarmGrid& grid,int index,GroundCover cover);
 	bool CompostSelectedTile(farm::FarmGrid& grid);
 	bool LowerSelectedTile(farm::FarmGrid& grid);
 	bool ChangeTerrainBatch(farm::FarmGrid& grid, const std::vector<int>& tileIndices, int delta);

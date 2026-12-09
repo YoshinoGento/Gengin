@@ -25,6 +25,9 @@ public:
     void DrawSky();
     void Draw();
     void DrawShadow();
+#ifdef FARM_TERRACE_WORKSHOP
+    void SetFieldFootprint(const Vector4& bounds) noexcept { grass_.SetFieldFootprint(bounds); }
+#endif
     [[nodiscard]] bool IsReady() const noexcept { return ready_; }
     const farm::tour::RiverFootprint& River() const noexcept { return river_; }
 private:

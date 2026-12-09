@@ -1,6 +1,10 @@
 #include "farm/system/FarmVisualSystem.h"
 
 #include "farm/render/FarmSoilSurface.h"
+#ifdef FARM_TERRACE_WORKSHOP
+#include "farm/lab/FarmWorkshopLand.h"
+#include "farm/system/FarmTourSystem.h"
+#endif
 
 #include "3d/LineDrawer.h"
 #include "farm/core/FarmGrid.h"
@@ -47,6 +51,23 @@ constexpr float kCropAnchorLift = 0.03f;
 bool IsFinite(const Vector3& value) noexcept {
 	return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
 }
+
+#ifdef FARM_TERRACE_WORKSHOP
+// Ignore height here: a steep terrace can still intersect the ray at either lip.
+bool RayCrossesFootprint(const Vector3& origin,const Vector3& dir,const Vector3& center,float half,float nearest) noexcept {
+    constexpr float edgeTolerance=.0001f;
+    float entry=0.f, exit=nearest;
+    const auto clip=[&](float offset,float axis){
+        const float r=half+edgeTolerance;
+        if(axis==0.f) return std::abs(offset)<=r;
+        const float a=(-r-offset)/axis,b=(r-offset)/axis;
+        entry=(std::max)(entry,(std::min)(a,b));
+        exit=(std::min)(exit,(std::max)(a,b));
+        return entry<=exit;
+    };
+    return clip(origin.x-center.x,dir.x) && clip(origin.z-center.z,dir.z);
+}
+#endif
 
 float SanitizeStrength(float value) noexcept
 {
@@ -243,6 +264,18 @@ void FarmVisualSystem::Initialize(const FarmVisualLayout& layout, const FarmRule
 		? (std::max)(layout_.waterMaxDepth, 0.0f) : defaults.waterMaxDepth;
 }
 
+Vector3 FarmVisualSystem::BoardCenter([[maybe_unused]] const FarmGrid& grid) const noexcept {
+    auto center=layout_.center;
+#ifdef FARM_TERRACE_WORKSHOP
+    if(workshop::Supported({grid.GetWidth(),grid.GetHeight()})) {
+        const float halfPitch=.5f*(layout_.tileSize+layout_.tileGap);
+        center.x+=(grid.GetWidth()-workshop::start.width)*halfPitch;
+        center.z+=(grid.GetHeight()-workshop::start.height)*halfPitch;
+    }
+#endif
+    return center;
+}
+
 Vector3 FarmVisualSystem::GetTileCenter(const FarmGrid& grid, int tileIndex) const noexcept
 {
 	const FarmTile* tile = grid.GetTile(tileIndex);
@@ -255,10 +288,17 @@ Vector3 FarmVisualSystem::GetTileCenter(const FarmGrid& grid, int tileIndex) con
 	const int column = tileIndex % width;
 	const int row = tileIndex / width;
 	const float pitch = layout_.tileSize + layout_.tileGap;
+	const auto center = BoardCenter(grid);
+    float base=layout_.center.y;
+#ifdef FARM_TERRACE_WORKSHOP
+    // The northern meadow lies on the flat scenic ground. Leave a thin cover above it, not a second raised field.
+    constexpr float coverThickness=.012f;
+    if(layout_.creativeMeadow && workshop::InMeadow(width,tileIndex)) base=tour::groundY+coverThickness;
+#endif
 	return {
-		layout_.center.x + (static_cast<float>(column) - static_cast<float>(width - 1) * 0.5f) * pitch,
-		layout_.center.y + static_cast<float>(tile->heightLevel) * layout_.heightStep,
-		layout_.center.z + (static_cast<float>(row) - static_cast<float>(height - 1) * 0.5f) * pitch,
+		center.x + (static_cast<float>(column) - static_cast<float>(width - 1) * 0.5f) * pitch,
+		base + static_cast<float>(tile->heightLevel) * layout_.heightStep,
+		center.z + (static_cast<float>(row) - static_cast<float>(height - 1) * 0.5f) * pitch,
 	};
 }
 
@@ -326,6 +366,9 @@ bool FarmVisualSystem::TryPickTile(
 		const auto visual = GetTileVisualData(grid, index);
 		if (!visual.valid) { continue; }
 		if (visual.feature == FarmTileFeature::None) {
+#ifdef FARM_TERRACE_WORKSHOP
+            if(!RayCrossesFootprint(rayOrigin,rayDirection,visual.center,halfExtent,nearestDistance)) continue;
+#endif
 			float distance = 0.0f;
 			if (TryPickFarmSoilSurface(BuildFarmSoilSurface(grid,index,*this),rayOrigin,rayDirection,distance) && distance < nearestDistance) {
 				nearestDistance = distance;

@@ -61,7 +61,11 @@ void TitleAudioSettingsView::Draw(const AudioSettingsFrame& frame) {
     if (!common_) return;
     common_->PreDraw();
     constexpr Vector4 control{.15f,.23f,.19f,1}, accent=fieldsign::kWater;
-    Box(0,kAudioSettingsButton.position,kAudioSettingsButton.size,fieldsign::kWhite,fieldsign::kSignNormal); Label(0,4,{1088,48},140);
+    const auto buttonLabel=[this](std::size_t index,int row,const AudioSettingsRect& box,float width) {
+        Label(index,row,{box.position.x+(box.size.x-width)*.5f,box.position.y+(box.size.y-40.f)*.5f},width);
+    };
+    Box(0,kAudioSettingsButton.position,kAudioSettingsButton.size,fieldsign::kWhite,fieldsign::kSignNormal);
+    buttonLabel(0,4,kAudioSettingsButton,140);
     if (!frame.open) return;
     Box(1,{0,0},{kWidth,kHeight},{0,0,0,.55f});
     Box(2,kAudioSettingsPanel.position,kAudioSettingsPanel.size,fieldsign::kWhite,fieldsign::kBoard); Label(1,0,{356,230},280);
@@ -76,9 +80,11 @@ void TitleAudioSettingsView::Draw(const AudioSettingsFrame& frame) {
     }
     constexpr auto buttons = 3+kAudioChannelCount*3, labels = 2+kAudioChannelCount;
     Box(buttons,kAudioSettingsReset.position,kAudioSettingsReset.size,fieldsign::kWhite,
-        fieldsign::Button(kAudioSettingsReset.size.x,kAudioSettingsReset.size.y,false,frame.selected==static_cast<int>(kAudioChannelCount))); Label(labels,6,{376,576},140);
+        fieldsign::Button(kAudioSettingsReset.size.x,kAudioSettingsReset.size.y,false,frame.selected==static_cast<int>(kAudioChannelCount)));
+    buttonLabel(labels,6,kAudioSettingsReset,140);
     Box(buttons+1,kAudioSettingsBack.position,kAudioSettingsBack.size,fieldsign::kWhite,
-        fieldsign::Button(kAudioSettingsBack.size.x,kAudioSettingsBack.size.y,false,frame.selected==static_cast<int>(kAudioChannelCount)+1)); Label(labels+1,3,{816,576},92);
+        fieldsign::Button(kAudioSettingsBack.size.x,kAudioSettingsBack.size.y,false,frame.selected==static_cast<int>(kAudioChannelCount)+1));
+    buttonLabel(labels+1,3,kAudioSettingsBack,92);
     if (frame.saveFailed) Label(labels+2,5,{660,230},280);
 }
 }

@@ -101,7 +101,7 @@ inline void BuildHarvestInventoryView(View& view, const HarvestInventoryViewStat
 }
 
 inline void BuildContestJudgeView(View& view, const FarmContestJudgeResult& result) {
-    view.Add(Label::ContestPreviewTitle, {176,130,550,42});
+    view.Heading(Label::ContestPreviewTitle, {176,130,550,42});
     view.Add(Label::ContestPeriod, {766,130,330,42}, {Action::ContestPreview,1});
     view.Add(ContestReservationLabel(result.crop), {176,184,550,38});
     view.Add(Label::HarvestInventory, {766,184,330,38}, {Action::HarvestInventory});
@@ -144,7 +144,7 @@ inline Label ContestEntryLabel(FarmContestEntryIssue issue) noexcept {
 
 inline void BuildContestDayNoticeView(View& view, int day,Label fieldCondition=Label::Ready) {
     view.modal = true;
-    view.Add(Label::ContestDayTitle, {176,150,920,48});
+    view.Heading(Label::ContestDayTitle, {176,150,920,48});
     view.Metric(Label::EntryContestDay, {176,216,920,42}, 540, std::to_string(day));
     view.Add(Label::ContestDayStopped, {176,278,920,42});
     view.Add(Label::ContestDayDeadline, {176,338,920,42});
@@ -175,7 +175,7 @@ inline void BuildContestEntryView(View& view, const FarmContestEntryResult& resu
     FarmContestSubmissionStatus submission = FarmContestSubmissionStatus::NotContestDay, const Request& submitRequest = {},
     FarmContestSubmissionSystem::EntryStage stage=FarmContestSubmissionSystem::EntryStage::None, const Request& nominate={}, bool practice=false) {
     using Stage=FarmContestSubmissionSystem::EntryStage;
-    view.Add(Label::DeskTitle, {176,130,550,42});
+    view.Heading(Label::DeskTitle, {176,130,550,42});
     if (practice) view.modal=true;
     else view.Add(Label::EntryBackToScore, {766,130,330,42}, {Action::ContestPreview,0});
     view.Metric(Label::TrialDay, {176,184,920,38}, 540,

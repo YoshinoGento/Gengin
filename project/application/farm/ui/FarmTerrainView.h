@@ -1,4 +1,5 @@
 #pragma once
+#include "farm/ui/FarmSpeedChoices.h"
 #include "farm/ui/FarmRuntimeUI.h"
 #include "farm/system/FarmIrrigationPreviewSystem.h"
 #include "farm/system/FarmGrowthSystem.h"
@@ -88,12 +89,7 @@ inline void BuildPlayQuickView(View& view, bool paused, bool canEdit, bool canCo
     view.IconButton(Label::Terrain, HUDIcon::Terrain, {260, 24, 52, 52}, {Action::TerrainField}, canEdit);
     view.IconButton(!canControlTime ? Label::Paused : paused ? Label::Play : Label::Pause,
         paused ? HUDIcon::Play : HUDIcon::Pause, {328, 24, 52, 52}, {Action::Pause}, canControlTime);
-    constexpr std::array labels{Label::SpeedCompact1, Label::SpeedCompact2, Label::SpeedCompact4};
-    constexpr std::array speeds{1, 2, 4};
-    for (std::size_t i = 0; i < speeds.size(); ++i)
-        view.Add(labels[i], {392.0f + static_cast<float>(i) * 60.0f, 30, 56, 40},
-            {Action::Speed, speeds[i]}, canControlTime,
-            canControlTime && !paused && timeScale == static_cast<float>(speeds[i]));
+    BuildSpeedChoices(view,SpeedPlacement::TopBar,canControlTime,!paused,timeScale);
 }
 
 inline void BuildWaterGuidanceView(View& view, const FarmWaterGuidance& state, bool canEdit,

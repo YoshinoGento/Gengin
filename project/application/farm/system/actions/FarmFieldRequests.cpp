@@ -14,6 +14,15 @@ using farmui::Action;
 using farmui::Label;
 } // namespace
 
+FarmToolActionResult FarmRuntimeController::CommitFieldTool(const FarmRuntimeContext& s,FarmTool tool,farm::CropType crop) {
+    const auto result=s.farmToolActionSystem.ApplyToolDetailed(s.farmGrid,tool,crop,s.farmEconomySystem,s.farmDateSystem.GetDay());
+    ObserveCropWork(s.farmGrid,s.farmIrrigationSystem,result);
+    if(result.Succeeded()) s.farmDocumentSystem.MarkDirty();
+    s.host.RouteFarmToolFeedback(result);
+    status_=result.Succeeded()?Label::Success:Label::Failure;
+    return result;
+}
+
 bool FarmRuntimeController::HandleFieldCareRequest(const FarmRuntimeContext& s,
                                                    const farmui::Request& request) {
     switch (request.action) {
@@ -105,14 +114,7 @@ bool FarmRuntimeController::HandleFieldCareRequest(const FarmRuntimeContext& s,
             s.farmCropSelectionSystem.IsOpen())
             return true;
         // Revalidate on execution; the displayed evaluation is not mutation authority.
-        const auto result = s.farmToolActionSystem.ApplyToolDetailed(
-            s.farmGrid, s.farmToolSystem.GetCurrentTool(), s.farmCropSelectionSystem.GetSelectedCrop(),
-            s.farmEconomySystem, s.farmDateSystem.GetDay());
-        ObserveCropWork(s.farmGrid, s.farmIrrigationSystem, result);
-        if (result.Succeeded())
-            s.farmDocumentSystem.MarkDirty();
-        s.host.RouteFarmToolFeedback(result);
-        status_ = result.Succeeded() ? Label::Success : Label::Failure;
+        CommitFieldTool(s,s.farmToolSystem.GetCurrentTool(),s.farmCropSelectionSystem.GetSelectedCrop());
         return true;
     }
     default:

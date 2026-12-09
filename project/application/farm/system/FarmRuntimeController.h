@@ -26,6 +26,9 @@
 #include "farm/system/FarmFieldInput.h"
 #include "farm/system/FarmWalkSystem.h"
 #include "farm/system/FarmFirstPerson.h"
+#ifdef FARM_TERRACE_WORKSHOP
+#include "farm/lab/FarmDesignPlot.h"
+#endif
 #include "farm/system/FarmTourSystem.h"
 #include "farm/system/FarmTourFootfalls.h"
 #include "farm/system/FarmTourTalk.h"
@@ -44,11 +47,11 @@ class Input;
 // Routes Release controls to existing gameplay Systems; owns only menu/input state.
 class FarmRuntimeController final {
 public:
-    bool Initialize(SpriteCommon* common) { InitializeEdition(); ready_ = InitializeTourGuide(common) && (!fpsEdition_ || fpsHUD_.Initialize(common)) && ui_.Initialize(common); return ready_; }
+    bool Initialize(SpriteCommon* common) { InitializeEdition(); ready_ = InitializeTourGuide(common) && (!fpsEdition_ || fpsHUD_.Initialize(common,designEdition_)) && ui_.Initialize(common); return ready_; }
     InitializationTask InitializeIncrementally(SpriteCommon* common) {
         InitializeEdition();
         if (!InitializeTourGuide(common)) co_return false;
-        if (fpsEdition_ && !fpsHUD_.Initialize(common)) co_return false;
+        if (fpsEdition_ && !fpsHUD_.Initialize(common,designEdition_)) co_return false;
         ready_ = co_await ui_.InitializeIncrementally(common);
         co_return ready_;
     }
@@ -67,6 +70,7 @@ public:
         return flow_.GetPhase()==FarmPlayFlow::Phase::Starting ? startPresentation_.GetFrame() : FarmStartPresentationSystem::Frame{};
     }
     bool PlayerCameraActive() const noexcept { return fps_.active || tour_.active; }
+    int MeadowTarget() const noexcept {return fps_.active && fpsFrame_.meadow ? fps_.target : -1;}
     const farm::tour::Visit& Tour() const noexcept { return tour_; }
     auto TourParticles() const noexcept { return tourFeet_.Read(); }
     auto TakeTourStep() noexcept { return tour_.TakeStep(); }
@@ -81,7 +85,19 @@ public:
     bool BlocksSimulation() const noexcept { return exhibition_.Active() || shop_.IsOpen() || HasBlockingContestNotice() || open_ || paused_ || terrain_ || frameCaptured_ || (ready_ && flow_.BlocksSimulation()); }
     bool ConsumesInput() const noexcept { return fieldInputConsumed_ || exhibition_.Active() || shop_.IsOpen() || HasBlockingContestNotice() || open_ || paused_ || terrain_ || observation_ || frameCaptured_ || (ready_ && flow_.BlocksSimulation()); }
     bool IsOpen() const noexcept { return open_; }
-    const farm::FarmerPose* Farmer() const noexcept { return walk_.Active() ? &walk_.Pose() : nullptr; }
+    bool DesignFlying() const noexcept {
+#ifdef FARM_TERRACE_WORKSHOP
+        return designEdition_ && fps_.active && plot_.flight.active;
+#else
+        return false;
+#endif
+    }
+    const farm::FarmerPose* Farmer() const noexcept {
+#ifdef FARM_TERRACE_WORKSHOP
+        if(designEdition_ && fps_.active && plot_.third && !DesignFlying()) return &plot_.actor;
+#endif
+        return walk_.Active() ? &walk_.Pose() : nullptr;
+    }
     bool TakeWalkHit() noexcept { const bool hit=walkHit_; walkHit_=false; return hit; }
     const Vector3* PondHoeTip() const noexcept { return pondStroke_.last>=0 ? &pondStroke_.tip : nullptr; }
     bool CapturesWheel() const noexcept { return wheelCaptured_; }
@@ -203,6 +219,10 @@ private:
     void BuildSoilPage(const FarmRuntimeContext& s, const FarmHUDViewData& hud);
     bool UpdateWalk(const FarmRuntimeContext&,const Input&,bool inside,bool click);
     bool UpdateFirstPerson(const FarmRuntimeContext&,const Input&);
+#ifdef FARM_TERRACE_WORKSHOP
+    void UpdateDesignFlight(const FarmRuntimeContext&,const Input&,const Vector3& groundedEye,bool armed,float dt);
+#endif
+    FarmToolActionResult CommitFieldTool(const FarmRuntimeContext&,FarmTool,farm::CropType);
     bool UpdateTour(const FarmRuntimeContext&);
     bool TourAvailable(const FarmRuntimeContext&) const;
     void EnterTour(const FarmRuntimeContext&);
@@ -220,6 +240,13 @@ private:
     bool talkReady_{},talkVisible_{};
     Sprite tourGuide_;
     farm::FirstPerson fps_;
+    bool designEdition_{};
+#ifdef FARM_TERRACE_WORKSHOP
+    farm::design::PlotView plot_;
+    std::optional<farm::OverviewPose> exhibitReturn_;
+    float exhibitRestartSeconds_{};
+    bool designStart_{};
+#endif
     farm::FarmCarrotPull carrotPull_;
     farmui::FirstPersonHUD fpsHUD_;
     farmui::FirstPersonFrame fpsFrame_;

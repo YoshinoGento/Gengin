@@ -13,7 +13,7 @@ struct SaleViewState {
     bool confirming=false, editable=false;
 };
 inline void BuildSaleView(View& view,const SaleViewState& state) {
-    view.Add(Label::TradeTitle,{176,130,450,40});
+    view.Heading(Label::TradeTitle,{176,130,450,40});
     view.Add(Label::TradeDetails,{710,130,386,44},{Action::HarvestDetails},!state.confirming);
     view.Add(Label::TradeOwned,{444,188,162,34});
     constexpr std::array names{Label::TradeAll,Label::Carrot,Label::Tomato,Label::Pumpkin};

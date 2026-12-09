@@ -48,7 +48,7 @@ bool FarmRenderer::Initialize(Object3dCommon* common, ModelManager* models, Text
     farmerPalette_=TextureManager::GetInstance()->LoadTexture2D("Resources/farm/farmer/palette.png");
     constexpr size_t kToolParts=4+2; // Four simultaneous cans and the handle/blade of one hoe.
     constexpr size_t kReserve=kMaximumParts+kMaximumTargetParts+kMaximumCropParts+kMaximumHarvestParts+FarmPestMeshParts::kCapacity+kToolParts;
-    constexpr size_t kFarmerParts=6+2+7*tour::Traffic::capacity;
+    constexpr size_t kFarmerParts=8+2+7*tour::Traffic::capacity;
 	parts_.reserve(kReserve+kFarmerParts+kFarmPondParts+kGripParts);
 	objects_.reserve(kReserve+kFarmerParts+kFarmPondParts+kGripParts);
 	return true;
@@ -125,14 +125,21 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
 	}
 	const auto livePartEnd = parts_.size();
     if(traffic) VisitSpectators(*traffic,camera->GetTranslate(),[this](const FarmMeshPart& p){parts_.push_back(p);});
-    if (farmer) {
+    if (farmer && farmer->fieldWorker) {
+        float pourAge=0.f;
+        if(actions && farmer->carriesCan) for(const auto& p:actions->Pours(grid))
+            if(p.handheld && !p.interrupted && p.tile>=0) { pourAge=p.age; break; }
+        VisitFieldWorker(*farmer,[this](const FarmMeshPart& p){parts_.push_back(p);},
+            swing && swing->handheld?swing->age:0.f,pourAge);
+    } else if (farmer) {
         const auto body=BuildFarmerModel(*farmer);
-        parts_.insert(parts_.end(),body.begin(),body.end());
+        for(const auto& part:body)
+            if(part.shape!=FarmMeshShape::FarmerHoe || farmer->carriesHoe) parts_.push_back(part);
         if (const auto mark=BuildFurrowMark(grid,visual,*farmer))
             parts_.insert(parts_.end(),mark->begin(),mark->end());
     }
     const auto* stroke=strokes?strokes->Active():nullptr;
-    if(pondHoeTip || stroke) {
+    if(pondHoeTip || (stroke && !stroke->handheld)) {
         auto pose=pondHoeTip ? hoeing::ToolPose{{},visual.GetLayout().tileSize,.74f} : hoeing::Pose(*stroke);
         if(pondHoeTip) pose.grip=*pondHoeTip-pose.Edge();
         if(pose.scale>=.005f) {
@@ -145,7 +152,7 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
         }
     }
     if (actions) for(const auto& pour:actions->Pours(grid)) {
-        if(pour.tile<0 || pour.age>=watering::kReleaseEnd+watering::kRetract) continue;
+        if(pour.handheld || pour.tile<0 || pour.age>=watering::kReleaseEnd+watering::kRetract) continue;
         const auto pose=watering::Pose(pour,pour.age);
         if(pose.scale<.005f) continue;
         FarmMeshPart can{};
@@ -165,7 +172,7 @@ void FarmRenderer::Prepare(const FarmGrid& grid, const FarmVisualSystem& visual,
 		parts_.insert(parts_.end(), cues.parts.begin(), cues.parts.begin() + cues.count);
 	}
 	const int selectedIndex = showSelection ? grid.GetSelectedIndex() : -1;
-	const int mark=showSelection && guidedTile>=0 ? guidedTile : selectedIndex;
+	const int mark=farmer && farmer->fieldWorker ? farmer->workTarget : (showSelection || layout.creativeMeadow) && guidedTile>=0 ? guidedTile : selectedIndex;
     const float emphasis=mark>=0 && mark==guidedTile ? .75f+.25f*std::sin(wind.phase) : 0.f;
 	const auto selection = BuildFarmTargetMeshParts(grid,mark,visual,false,emphasis);
 	static_assert(selection.parts.size() * 2 == kMaximumTargetParts);

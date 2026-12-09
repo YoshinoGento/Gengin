@@ -1,17 +1,18 @@
 """Bake the six tool labels, field feedback, and four hand-held tools at native HUD scale."""
 from pathlib import Path
-from PIL import Image, ImageDraw
+import argparse
+from PIL import Image, ImageDraw, ImageFont
 from katyou_font import face
+from framed_text import centered_ink, line_ink
 
 root = Path(__file__).resolve().parents[2] / "project/Resources"
+parser = argparse.ArgumentParser()
+parser.add_argument("--design", action="store_true")
+design = parser.parse_args().design
 out = root / "farm/first_person"
 out.mkdir(exist_ok=True)
-atlas = Image.new("RGBA", (1024, 832))
-fonts = {}
-def write(draw, xy, msg, size, color="#fff4d6"):
-    if size not in fonts:
-        fonts[size] = face(size)
-    draw.text(xy, msg, fill=color, font=fonts[size], anchor="lm")
+atlas = Image.new("RGBA", (1024, 1968 if design else 832))
+fonts = {size: face(size) for size in (16,17,21)}
 
 for tool in range(4):
     im = Image.new("RGBA", (256,256))
@@ -61,21 +62,94 @@ for i,label in enumerate(["1   鍬","3   じょうろ","2   ニンジンの種",
     y=256+i*48
     d.rounded_rectangle((0,y,238,y+45),radius=4,fill="#203e35")
     d.rectangle((0,y+4,4,y+41),fill="#d4b268")
-    write(d,(17,y+22),label,21)
+    centered_ink(atlas,(0,y,239,46),line_ink(fonts[21],label),"#fff4d6")
 messages=["畑に近づいて土か作物を狙う","草地　・　鍬で耕せる","耕した土　・　種をまける","生育中","収穫どき",
           "土を耕した","種をまいた","水をやった","収穫してかごに入れた","まだ育っている","種の在庫がない","この道具はここでは使えない","水は十分",
           "クリックで収穫　・　長押しで葉をつかむ","離して抜く"]
 for i,msg in enumerate(messages):
     y=256+i*32
-    d.rounded_rectangle((260,y,260+int(d.textlength(msg,font=fonts[21]))+19,y+30),radius=3,fill=(22,45,35,222))
-    write(d,(269,y+15),msg,17)
+    ink=line_ink(fonts[17],msg)
+    width=ink.width+18
+    assert width <= 360, msg
+    d.rounded_rectangle((260,y,260+width-1,y+30),radius=3,fill=(22,45,35,222))
+    centered_ink(atlas,(260,y,width,31),ink,"#fff4d6")
 y=740
 d.rounded_rectangle((0,y,684,y+32),radius=4,fill=(19,41,35,230))
-write(d,(10,y+16),"WASD 移動　左クリック 作業　ホイール 道具　右クリック 種　F6 見下ろし",16)
+controls = ("WASD 移動　左 作業　右 種　V 視点　Tab 飛行編集　F6 俯瞰　F7 桟橋" if design
+            else "WASD 移動　左クリック 作業　ホイール 道具　右クリック 種　F6 見下ろし")
+centered_ink(atlas,(0,y,685,33),line_ink(fonts[16],controls),"#fff4d6")
 for i,c in enumerate(["#efebdc","#f8dda0","#aaf6b5"]):
     x=730+i*40+16
     for w,ink in [(5,"#27382f"),(2,c)]:
         for dx,dy in [(1,0),(-1,0),(0,1),(0,-1)]:
             d.line((x+dx*5,y+16+dy*5,x+dx*10,y+16+dy*10), fill=ink,width=w)
     d.ellipse((x-1,y+15,x+1,y+17),fill=c)
-atlas.save(out/"hud.png",optimize=True)
+if design:
+    from generate_farm_hud_icons import ATLAS_PATH, CELL, COLUMNS, ICONS
+    with Image.open(ATLAS_PATH) as shared:
+        shared=shared.convert("RGBA")
+    keyface=ImageFont.load_default(size=17)
+    def badge(x,y,w,h,key,name,label,active):
+        if name=="footpath":
+            art=Image.new("RGBA",(48,48))
+            tile=ImageDraw.Draw(art)
+            tile.polygon([(3,29),(24,17),(46,27),(25,42)],fill="#748357",outline="#b5b987")
+            tile.line([(9,32),(22,30),(24,24),(36,23)],fill="#dbc492",width=7)
+            art=art.resize((h-6,h-6),Image.Resampling.LANCZOS)
+        else:
+            index=next(i for i,(icon,_) in enumerate(ICONS) if icon==name)
+            u,v=index%COLUMNS*CELL,index//COLUMNS*CELL
+            art=shared.crop((u,v,u+CELL,v+CELL)).resize((h-6,h-6),Image.Resampling.LANCZOS)
+        d.rounded_rectangle((x,y,x+w-3,y+h-3),radius=4,
+                            fill="#375a49" if active else "#203a31",
+                            outline="#f9da89" if active else "#608174",width=3 if active else 1)
+        atlas.alpha_composite(art,(x+3,y+2))
+        ky=y+(h-22)//2
+        d.rounded_rectangle((x+h,ky,x+h+17,ky+19),radius=3,fill="#192f27")
+        centered_ink(atlas,(x+h,ky,18,20),line_ink(keyface,str(key)),"#fff4d6")
+        ink=line_ink(fonts[16],label)
+        assert ink.width+23 <= w-h, label
+        centered_ink(atlas,(x+h+19,y,w-h-23,h-3),ink,"#fff4d6")
+    ground=[("hoe","鍬"),("watering_can","じょうろ"),("seed_carrot","ニンジン"),
+            ("seed_tomato","トマト"),("seed_pumpkin","かぼちゃ"),("harvest_basket","収穫")]
+    for slot in range(6):
+        seed=2<=slot<=4
+        selected=(0,2,1,1,1,3)[slot]
+        for k,item in enumerate((ground[0],ground[slot] if seed else ("seed_bag","種"),ground[1],ground[5])):
+            badge(152*k,1080+48*slot,152,48,k+1,*item,k==selected)
+    def strip(x,y,w,h,label):
+        ink=line_ink(fonts[17],label)
+        assert ink.width+16 <= w, label
+        d.rounded_rectangle((x,y,x+w-1,y+h-2),radius=4,fill=(19,41,35,230))
+        centered_ink(atlas,(x,y,w,h-1),ink,"#fff4d6")
+    strip(0,832,960,36,"飛行編集　 WASD 移動　 Space 上昇　 Ctrl 下降　 Tab 着地　 Z 戻す　 Y やり直し　 F7 桟橋")
+    for i,label in enumerate(("左で上げる・右で下げる","左で引く・右で埋める","左で置く・右で外す")):
+        y=872+36*i
+        for k,(name,tool) in enumerate((("terrain_steps","整地"),("canal","水路"),("water_source","取水口"))):
+            badge(120*k,y,120,36,k+1,name,tool,k==i)
+        strip(362,y,308,36,label)
+    strip(680,872,250,28,"畑に照準を合わせる")
+    for height in range(6):
+        y=872+28*(height+1)
+        strip(680,y,198,28,"照準のマス　高さ")
+        d.rounded_rectangle((880,y,929,y+26),radius=3,fill="#203e35")
+        centered_ink(atlas,(880,y,50,27),line_ink(keyface,str(height)),"#fff4d6")
+    strip(0,1368,960,36,"草地づくり・飛行　 WASD 移動　 Space 上昇　 Ctrl 下降　 Tab 着地　 Z 戻す　 Y やり直す")
+    strip(0,1408,960,36,"草地づくり・徒歩　 WASD 移動　 Tab 飛行　 Z 戻す　 Y やり直す　 F7 桟橋")
+    meadow=[("terrain_steps","盛り土"),("canal","水路"),("water_source","取水口"),("hoe","畑"),("footpath","小径")]
+    for i,hint in enumerate(("左：上げる　右：下げる","左ドラッグ：掘る　右：埋める","左：通水を始める　右：外す","左ドラッグ：耕す　右：草地へ","左ドラッグ：敷く　右：草地へ")):
+        y=1448+36*i
+        for k,(name,tool) in enumerate(meadow):
+            badge(120*k,y,120,36,k+1,name,tool,k==i)
+        strip(604,y,346,36,hint)
+    strip(0,1640,960,36,"水路農業　｜　飛行　 WASD 移動　 Space・Ctrl 上下　 Shift 微調整　 Tab 着地　 Z・Y 戻す／やり直す　 F7 桟橋")
+    strip(0,1676,960,36,"水路農業　｜　徒歩　 WASD 移動　 Shift 微調整　 Tab 飛行　 Z・Y 戻す／やり直す　 F7 桟橋")
+    for i,line in enumerate(("最初のひと掘り　｜　左クリックで目の前の土を掘り、水路をつなぐ",
+                             "段々畑の途中に土が一マス。道具 2 の水路で掘ってみよう",
+                             "水路がつながった。水が下の段に届くまで見てみよう",
+                             "下の段まで水が届いた！　畑を広げよう。F7 で桟橋から眺める",
+                             "自由に造ろう　｜　取水口から、同じ高さか低い水路へ水が流れる",
+                             "段々畑の周りの草地に照準を合わせよう。池・桟橋・元の畑はそのまま",
+                             "今の編集を破棄して最初から？　3秒以内にもう一度 F8 で決定")):
+        strip(0,1712+36*i,660,36,line)
+atlas.save(out/("design_hud.png" if design else "hud.png"),optimize=True)

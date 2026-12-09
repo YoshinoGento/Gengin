@@ -910,6 +910,10 @@ labels += [
     ["PracticeUseEmptyBed","耕してある空き畝を選ぼう"],
     ["PracticeTomatoSown","この畝にトマトの種をまいた"],
     ["EnterTour","農場を散策"],
+    ["PracticeSpeedStart","右の２倍か４倍で育てよう"],
+    ["PracticeSpeedWatch","トマトの生育メーターを見よう"],
+    ["PracticeSpeedRestore","芽が育った。１倍に戻そう"],
+    ["PracticeSpeedDone","１倍に戻った。練習はここまで"],
 ]
 goal_debug_labels = labels[next(i for i, row in enumerate(labels) if row[0] == "PestWarning"):]
 assert len({name for name, _ in labels}) == len(labels)
@@ -939,17 +943,21 @@ for name, text in labels:
     rects.append((shelf[2], shelf[0], width, label_height))
     shelf[2] += width + 4
 bubble_y = ascii_y + 128
-height = bubble_y + 140
+height = bubble_y + 136  # Bubble art is 132 px tall, with a four-pixel sampling gutter.
 assert height <= 4096, "Split the label atlas before adding more rows"
 atlas = Image.new("RGBA", (atlas_width, height))
 draw = ImageDraw.Draw(atlas)
-for (name, text), (x, y, _, _) in zip(labels, rects):
-    draw.text((x + 2, y + 4), text, fill="white", font=label_fonts[name], anchor="lt", stroke_width=HUD_STROKE)
 for (name, text), (x, y, width, height_) in zip(labels, rects):
-    left, top, right, bottom = draw.textbbox((x + 2, y + 4), text, font=label_fonts[name], anchor="lt", stroke_width=HUD_STROKE)
-    assert x <= left <= right <= x + width and y <= top <= bottom <= y + height_, name
-    assert atlas.getchannel("A").crop((x, y, x + width, y + height_)).getbbox(), name
+    # Center the painted glyphs, not the advance width or the font's ascender box.
+    mask, _ = label_fonts[name].getmask2(text, mode="L", anchor="lt", stroke_width=HUD_STROKE)
+    ink = Image.frombytes("L", mask.size, bytes(mask))
+    ink = ink.crop(ink.getbbox())
+    assert 0 < ink.width <= width and 0 < ink.height <= height_, name
+    cell = Image.new("RGBA", ink.size, "white")
+    cell.putalpha(ink)
+    atlas.paste(cell, (x + (width-ink.width)//2, y + (height_-ink.height)//2))
 ascii_font = face(24)
+ascii_ink = []
 for i in range(95):
     x, y = (i % 40) * 32, ascii_y + (i // 40) * 40
     glyph = chr(32 + i)
@@ -958,6 +966,7 @@ for i in range(95):
     inset = max(1, int(-left + 1))
     assert 0 <= left + inset <= right + inset <= 24 and 0 <= 28 + top <= 28 + bottom <= 36, glyph
     draw.text((x + inset, y + 28), glyph, font=ascii_font, fill="white", anchor="ls", stroke_width=HUD_STROKE)
+    ascii_ink.append(atlas.crop((x,y,x+24,y+36)).getchannel("A").getbbox() or (0,0,0,0))
 # Authored UI masks share the existing atlas and descriptor. Tails point to offscreen spectators.
 for side in range(2):
     x = side * 360
@@ -1099,6 +1108,9 @@ header += f"inline constexpr std::array<AtlasRect, {len(rects)}> kLabels = {{{{\
 header += "".join("    {" + ", ".join(str(v) + ".0f" for v in r) + "},\n" for r in rects) + "}};\n"
 header += f"inline constexpr float kAtlasWidth = {atlas.width}.0f;\n"
 header += f"inline constexpr float kAsciiY = {ascii_y}.0f;\n"
+header += "struct GlyphInk { unsigned char left, top, right, bottom; };\n"
+header += f"inline constexpr std::array<GlyphInk, {len(ascii_ink)}> kAsciiInk = {{{{\n"
+header += "".join("    {" + ", ".join(map(str, r)) + "},\n" for r in ascii_ink) + "}};\n"
 header += "#ifdef _DEBUG\n"
 header += f"inline constexpr std::array<std::u8string_view, {len(goal_debug_labels)}> kGoalDebugText = {{{{\n"
 header += "".join(f"    u8{json.dumps(label, ensure_ascii=False)},\n" for _, label in goal_debug_labels)

@@ -1,5 +1,6 @@
 #include "farm/ui/FarmRuntimeUI.h"
 #include "farm/ui/FarmSeedShopView.h"
+#include "farm/ui/FarmMenuView.h"
 #include "farm/ui/FarmHotbarView.h"
 #include "farm/system/FarmCanalLessonSystem.h"
 #include "farm/ui/FarmControlGuideView.h"
@@ -120,6 +121,7 @@ void RuntimeUI::PrepareNames(const View& view) {
             Gdiplus::Font font(L"Yu Gothic UI", 26, Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
             Gdiplus::SolidBrush brush(Gdiplus::Color(255, 255, 234, 166));
             Gdiplus::StringFormat format;
+            format.SetLineAlignment(Gdiplus::StringAlignmentCenter);
             format.SetFormatFlags(Gdiplus::StringFormatFlagsNoWrap);
             format.SetTrimming(Gdiplus::StringTrimmingEllipsisCharacter);
             for (int i = 0; i < 2; ++i) {
@@ -165,12 +167,12 @@ void RuntimeUI::Panel(const Rect& r, const Vector4& color, const fieldsign::Regi
 void RuntimeUI::InfoPanel(const Rect& r,float alpha) {
     Panel(r,{1,1,1,alpha},fieldsign::Info(r.width,r.height));
 }
-void RuntimeUI::LabelQuad(Label label, const Rect& r, const Vector4& color) {
+void RuntimeUI::LabelQuad(Label label, const Rect& r, const Vector4& color, TextAlign align,float inset) {
     const auto index = static_cast<std::size_t>(label);
     if (index >= kLabels.size()) return;
     const auto& uv = kLabels[index];
-    const float scale = (std::min)(1.0f, (std::max)(0.0f, r.width - 20.0f) / uv.width);
-    AtlasQuad(uv, {r.x + 10, r.y + (r.height - uv.height * scale) * .5f, uv.width * scale, uv.height * scale}, color);
+    const auto dest=FitText(r,{uv.width,uv.height},align,inset);
+    if (dest.width>0) AtlasQuad(uv,dest,color);
 }
 void RuntimeUI::AtlasQuad(const AtlasRect& uv, const Rect& r, const Vector4& color) {
     if (labelCount_ >= labels_.size()) return;
@@ -199,11 +201,30 @@ void RuntimeUI::DrawGuideSign(const Item& item, bool field, bool hover) {
         const bool detail=item.request.action==Action::FieldDetails;
         const char* shortcut = detail ? "Tab" : item.request.action==Action::WalkToggle ? "F4" :
             item.request.action==Action::EnterTour ? "F7" : "H";
-        ValueText(shortcut,{key.x+(detail ? 6 : 10),key.y+2},key.x+key.width,{.93f,.82f,.57f,1},.65f);
+        FitValue(shortcut,key,{.93f,.82f,.57f,1},.65f);
     }
     LabelQuad(item.label,GuideLayout::signText(item.rect,field),item.selected ? Vector4{1,.88f,.56f,1} : Vector4{.98f,.96f,.85f,1});
 }
-void RuntimeUI::ValueText(const std::string& value, Vector2 position, float right, const Vector4& color, float scale) {
+void RuntimeUI::FitValue(const std::string_view& value, const Rect& slot, const Vector4& color, float maxScale,TextAlign align) {
+    if (value.empty() || value.size()>digits_.size() || slot.width<=0 || slot.height<=0) return;
+    constexpr float advance=14.f;
+    float l=advance*static_cast<float>(value.size())+24.f,t=36.f,r=0,b=0,pen=0;
+    for (unsigned char c : value) {
+        const auto& ink=kAsciiInk[(c>=32 && c<=126 ? c : '?')-32];
+        if (ink.right>ink.left) {
+            l=(std::min)(l,pen+ink.left); r=(std::max)(r,pen+ink.right);
+            t=(std::min)(t,float(ink.top)); b=(std::max)(b,float(ink.bottom));
+        }
+        pen+=advance;
+    }
+    if (r<=l || b<=t) return;
+    const float s=(std::min)({maxScale,slot.width/(r-l),slot.height/(b-t)});
+    const float freeWidth=slot.width-(r-l)*s;
+    const Vector2 origin{slot.x+(align==TextAlign::Right ? freeWidth : freeWidth*.5f)-l*s,slot.y+(slot.height-(b-t)*s)*.5f-t*s};
+    // The transparent glyph-cell padding may extend past the fitted ink bounds.
+    ValueText(value,origin,origin.x+(pen+24.f)*s,color,s);
+}
+void RuntimeUI::ValueText(const std::string_view& value, Vector2 position, float right, const Vector4& color, float scale) {
     const auto tint = WithOpacity(color, opacity_);
     // Numeric/status identifiers only; Japanese labels use whole-line atlas regions.
     for (const unsigned char c : value) {
@@ -396,7 +417,7 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
         const float resultOpacity=frame.resultReveal;
         if (ceremony && resultOpacity>0) {
             const float left=frame.unsubmitted ? 658.f : FarmContestStageLayout::kResultLeft;
-            const float height=frame.unsubmitted ? 440.f : 260.f;
+            const float height=frame.unsubmitted ? 440.f : FarmContestStageLayout::ResultPanelHeight(frame);
             InfoPanel({left,160,1248-left,height},.97f*resultOpacity);
             Panel({left,160,4,height},{.70f,.64f,.40f,resultOpacity});
         }
@@ -456,10 +477,10 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
         if (watching) return; // The film owns the screen; field hints and guide chrome stay behind it.
     } else if (view.modal) {
         Panel({0, 0, 1280, 720}, {0.01f, 0.015f, 0.02f, 0.75f});
-        InfoPanel(view.menuShell ? Rect{130,24,1020,688} : Rect{130,32,1020,656});
+        InfoPanel(view.menuShell ? MenuLayout::Board(view.menuNotice) : Rect{130,32,1020,656});
         if (view.menuShell) {
-            Panel({150,112,980,2},{.22f,.29f,.28f,1});
-            Panel({150,618,980,2},{.22f,.29f,.28f,1});
+            Panel(MenuLayout::headerRule,{.22f,.29f,.28f,1});
+            Panel(MenuLayout::footerRule,{.22f,.29f,.28f,1});
         }
     }
     if (view.observation) {
@@ -507,11 +528,11 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
                 Panel({item.rect.x,item.rect.y+item.rect.height-3,item.rect.width,3},{1.f,.80f,.32f,1.f});
             continue; // The physical sheet already supplies the label and background.
         }
-        if (item.label == Label::HomeMark || ((item.label==Label::GoalBuy || item.label==Label::FirstShopGoal) && view.simpleField && !view.hotbarVisible) ||
+        const bool ownPanel = item.label == Label::HomeMark || ((item.label==Label::GoalBuy || item.label==Label::FirstShopGoal) && view.simpleField && !view.hotbarVisible) ||
             item.label==Label::FungicideActive || (view.fungicideSlot && item.request.action==Action::None &&
              (item.label==Label::FungicidePick ||
-              item.label==Label::FungicideSick || item.label==Label::PracticalFungicideAim)))
-            InfoPanel(item.rect);
+              item.label==Label::FungicideSick || item.label==Label::PracticalFungicideAim));
+        if (ownPanel) InfoPanel(item.rect);
         if (item.request.action == Action::HarvestDisplaySelect) {
             if (item.focused || item.rect.Contains(pointer))
                 Panel({item.rect.x+8,item.rect.y+item.rect.height-4,item.rect.width-16,3},{1.f,.84f,.42f,1.f});
@@ -582,7 +603,7 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
                 const float x = item.rect.x+item.rect.width-width-5;
                 const float y = item.rect.y+item.rect.height-36*scale-3;
                 Panel({x-2,y,width+4,36*scale}, {0.025f,0.03f,0.028f,0.94f});
-                ValueText(item.value,{x,y},item.rect.x+item.rect.width-3,{1,1,0.94f,1},scale);
+                FitValue(item.value,{x,y,width,36*scale},{1,1,0.94f,1},scale);
             }
             if ((item.request.action == Action::Tool || item.request.action == Action::AimFungicide) && item.selected) selectedTool = &item;
             if (barFocus) focusedSlot = &item;
@@ -621,10 +642,17 @@ void RuntimeUI::Draw(const View& view, Vector2 pointer) {
             LabelQuad(item.label,labelRect,{1.f,.87f,.47f,1});
             continue;
         }
+        const auto align=item.value.empty() && (button || ownPanel || item.darkInk || view.audioSettings ||
+            item.centerText) ? TextAlign::Center : TextAlign::Left;
         LabelQuad(item.label, labelRect, item.darkInk ? darkInk : !item.enabled ? Vector4{0.42f, 0.46f, 0.45f, 1} :
-            item.warning ? Vector4{1.0f, 0.72f, 0.32f, 1} : Vector4{0.96f, 0.98f, 0.96f, 1});
-        if (!item.value.empty()) ValueText(item.value, {item.rect.x + item.valueOffset,
-            item.rect.y + (item.leadingIcon ? (item.rect.height-36)*.5f : 1)}, item.rect.x + item.rect.width,
+            item.warning ? Vector4{1.0f, 0.72f, 0.32f, 1} : Vector4{0.96f, 0.98f, 0.96f, 1},align,
+            ((view.menuShell && button && item.value.empty()) || item.rightAlignedValue) ? kFrameTextInset : 10.f);
+        if (item.rightAlignedValue) {
+            const Rect cell{item.rect.x+item.valueOffset,item.rect.y,
+                item.rect.width-item.valueOffset-kFrameTextInset,item.rect.height};
+            FitValue(item.value,cell,{1.f,.87f,.50f,1},1.f,TextAlign::Right);
+        } else if (!item.value.empty()) ValueText(item.value, {item.rect.x + item.valueOffset,
+            item.rect.y + (item.rect.height-36)*.5f}, item.rect.x + item.rect.width,
             item.darkInk ? darkInk : Vector4{1.0f, 0.87f, 0.50f, 1});
         if (item.label==Label::FungicideActive)
             LabelQuad(Label::FungicideSecondUnit,{item.rect.x+item.valueOffset+14.f*static_cast<float>(item.value.size()),item.rect.y,52,item.rect.height},fieldsign::kWhite);

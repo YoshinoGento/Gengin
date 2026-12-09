@@ -27,23 +27,24 @@ inline void BuildPlayFlowView(View& view, FarmPlayFlow::Phase phase, const FarmH
     const bool result = phase == FarmPlayFlow::Phase::Result;
     if (phase == FarmPlayFlow::Phase::Briefing) {
         view.briefing = true;
-        view.Add(data.freeFarming ? Label::FreeMode : data.contestSeason ? Label::SeasonMode : Label::TrialStart,
+        view.Heading(data.freeFarming ? Label::FreeMode : data.contestSeason ? Label::SeasonMode : Label::TrialStart,
             {40, 28, 810, 44});
-        view.Metric(Label::TrialDay, {900, 28, 332, 44}, 170, std::to_string(data.day));
+        view.Ledger(Label::TrialDay, {900, 28, 332, 44}, 170, std::to_string(data.day));
         view.Add(firstCrop ? Label::FirstCropIntro : Label::LessonIntro,{40,493,1184,42});
         if (data.freeFarming || data.contestSeason)
             view.Add(data.freeFarming ? Label::FreeGoal : staged ? Label::CampaignGoal : Label::SeasonGoal, {40,544,1184,42});
         else view.Metric(Label::TrialGoal, {40, 544, 1184, 42}, 650, std::to_string(data.goalMoney) + "G");
         const bool practiceFirst = canalLesson && data.day==1 && !firstCrop;
         if (canalLesson) view.Add(Label::PracticeDeviceScope,{40,587,1184,32});
-        view.Add(practiceFirst ? Label::LessonBegin : firstCrop ? Label::FirstCropEnter : Label::TrialBegin, {40,628,canalLesson ? 368.f : 560.f,56},
+        constexpr float edge=40.f, gap=24.f, cell=(1280.f-2*edge-2*gap)/3;
+        view.Add(practiceFirst ? Label::LessonBegin : firstCrop ? Label::FirstCropEnter : Label::TrialBegin, {edge,628,canalLesson ? cell : 560.f,56},
             {practiceFirst ? Action::LessonStart : Action::FlowContinue},true,true);
-        if (canalLesson) view.Add(Label::HoePracticeEntry,{442,628,396,56},{Action::HoePracticeStart});
-        if (canalLesson) view.Add(practiceFirst ? Label::TrialBegin : Label::PracticeStart,{872,628,368,56},
+        if (canalLesson) view.Add(Label::HoePracticeEntry,{edge+cell+gap,628,cell,56},{Action::HoePracticeStart});
+        if (canalLesson) view.Add(practiceFirst ? Label::TrialBegin : Label::PracticeStart,{edge+2*(cell+gap),628,cell,56},
             {practiceFirst ? Action::FlowContinue : Action::LessonStart});
         return;
     }
-    view.Add(data.freeFarming ? Label::FreeMode : data.contestSeason ? Label::SeasonMode : result ? Label::TrialComplete : Label::TrialStart, {166, 66, 940, 52});
+    view.Heading(data.freeFarming ? Label::FreeMode : data.contestSeason ? Label::SeasonMode : result ? Label::TrialComplete : Label::TrialStart, {166, 66, 940, 52});
     view.Add(data.freeFarming ? Label::FreeGoal : data.contestSeason ? Label::SeasonGoal : Label::TrialGoal, {166, 130, 940, 42});
     char text[64]{};
     if (data.contestSeason || data.freeFarming) std::snprintf(text, sizeof(text), "%d", data.day);

@@ -11,6 +11,7 @@ struct Stroke {
     int tile=-1;
     Vector3 contact{};
     float scale{}, moisture{}, age{};
+    bool handheld{};
 };
 struct ToolPose {
     Vector3 grip{};

@@ -11,6 +11,11 @@ struct FarmerPose {
     float yaw{}, stride{};
     float bladeDepth{}; // 0 carried, 1 in the ground.
     FurrowMark furrow{};
+    bool carriesHoe=true;
+    bool fieldWorker{};
+    float kneePhase{};
+    bool carriesCan{};
+    int workTarget=-1;
 };
 
 // The footprint stays four-connected, even at corners or on a slow frame.

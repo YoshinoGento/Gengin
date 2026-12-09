@@ -1,5 +1,6 @@
 #pragma once
 #include "farm/core/FarmTypes.h"
+#include "farm/core/FarmTerrainLimits.h"
 #include "farm/system/FarmDateSystem.h"
 #include <array>
 
@@ -23,7 +24,11 @@ struct FarmStagePolicy { bool enabled = false; };
 struct FarmStageAccess {
     bool restricted = false;
     int stage = 2;
+#ifdef FARM_TERRACE_WORKSHOP
+    int maximumHeight = farm::kHighestTerrainLevel;
+#else
     int maximumHeight = kFarmStageRulesV1.back().maximumHeight;
+#endif
     int nextUnlockDay = 0;
     [[nodiscard]] bool Allows(farm::CropType crop) const noexcept {
         if (!farm::IsPlantableCrop(crop)) return false;

@@ -30,6 +30,12 @@ struct FarmContestStageLayout {
     static constexpr Vector3 kCeremonyFocus{-3.3f,1.2f,0};
     static constexpr float kCeremonySpecimenHeight=2.40f, kCeremonyPitch=.13f;
     static constexpr float kResultLeft=920;
+    static constexpr farmui::Rect kResultReviewButton{944,410,288,44};
+    static constexpr float kResultPanelTop=160.f;
+    [[nodiscard]] static float ResultPanelHeight(const FarmContestPresentationSystem::Frame& frame) noexcept {
+        return frame.comparison.valid && frame.comparison.staged && frame.comparison.passed ?
+            kResultReviewButton.y+kResultReviewButton.height+farmui::kFrameTextInset-kResultPanelTop : 260.f;
+    }
     // Rigid plaque on the table front, left of the rosette; shared by wood and printed face.
     static constexpr Vector3 kNamePosition{-3.85f,.60f,-1.28f};
     static constexpr Vector3 kNameScale{1.5f,.6f,1.f};

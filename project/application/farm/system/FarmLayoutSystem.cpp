@@ -1,4 +1,5 @@
 #include "farm/system/FarmLayoutSystem.h"
+#include "farm/core/FarmTerrainLimits.h"
 #include "externals/nlohmann/json.hpp"
 #include <algorithm>
 #include <chrono>
@@ -50,9 +51,10 @@ farm::FarmGrid::Snapshot Decode(const Json& j) {
     result.tiles.reserve(tiles.size());
     for (const auto& value : tiles) {
         farm::FarmTile tile{};
-        tile.heightLevel = Integer(value.at("height"), 0, 2);
+        tile.heightLevel = Integer(value.at("height"), 0, farm::kHighestTerrainLevel);
         tile.feature = static_cast<farm::FarmTileFeature>(Integer(value.at("feature"), 0, 2));
         tile.retainsPondBank = value.value("retainsPondBank",false);
+        tile.footpath = value.value("footpath",false);
         Require(!tile.retainsPondBank || tile.feature==farm::FarmTileFeature::Canal);
         if (version >= 2) {
             Require(value.at("irrigationEnabled").is_boolean());
@@ -114,6 +116,7 @@ bool FarmLayoutSystem::SaveNew(const std::string& name, const farm::FarmGrid& gr
                 {"repellentPlant", tile->repellentPlant},
                 {"cultivated", tile->feature == farm::FarmTileFeature::None && tile->state != farm::FarmTileState::Empty}});
             if (tile->retainsPondBank) tiles.back()["retainsPondBank"]=true;
+            if (tile->footpath) tiles.back()["footpath"]=true;
         }
         const Json json{{"kind", "farm_layout"}, {"version", 3}, {"name", name},
             {"width", grid.GetWidth()}, {"height", grid.GetHeight()}, {"tiles", std::move(tiles)}};
@@ -151,7 +154,7 @@ bool FarmLayoutSystem::Load(const std::string& id, farm::FarmGrid& grid, int max
         snapshot.selectedX = selection >= 0 ? selection % snapshot.width : 0;
         snapshot.selectedY = selection >= 0 ? selection / snapshot.width : 0;
         // Validation completes before one atomic grid replacement; economy/date are not inputs.
-        if (maximumHeight < 0 || maximumHeight > 2) { error_ = "地形の高さ上限が不正です。"; return false; }
+        if (maximumHeight < 0 || maximumHeight > farm::kHighestTerrainLevel) { error_ = "地形の高さ上限が不正です。"; return false; }
         for (const auto& tile : snapshot.tiles) if (tile.heightLevel > maximumHeight) {
             error_ = "未解放の高さを含む配置です。現在の畑は変更していません。"; return false;
         }

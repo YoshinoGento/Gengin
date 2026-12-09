@@ -23,8 +23,9 @@ def stage():
     from pathlib import Path
     for name in ('scenery.obj','pier_path.obj','pier_path.png','tour_pool.obj','manifest.json','grass_layout.json'):
         entries[Path('Resources/farm/arrival')/name]=OVERLAY/name
-    shader=Path('Resources/shader/FarmScenicStream.PS.hlsl')
-    entries[shader]=ROOT/'project'/shader
+    for name in ('FarmScenicStream.PS.hlsl','FarmScenicPond.PS.hlsl','ScenicWaterSurface.hlsli'):
+        shader=Path('Resources/shader')/name
+        entries[shader]=ROOT/'project'/shader
     entries[Path('RiverGuide.txt')]=ROOT/'docs/design/ScenicRiverTrial.txt'
     manifest=[]
     for rel,src in entries.items():

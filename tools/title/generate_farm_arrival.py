@@ -14,6 +14,7 @@ import farm_scenic_river as river
 import farm_pier_path as trail
 import farm_walk_foliage as foliage
 import farm_meadow
+from farm_meadow_boundary import margin_sampler
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "project/Resources/farm/arrival"
@@ -22,7 +23,6 @@ TREE_POSITIONS = ((-13,22),(-22,36),(6,30),(18,25),(28,42))
 GRASS_SEED = 71893
 SHADOW_PATCHES = 60
 GRASS_BOUNDS = (-40,40,-24,56)
-GRASS_JITTER = .06
 GRASS_SCALE = (.95,1.05)
 # Runtime plot, two-track road, tool bench and close-up leaf, before wind/patch expansion.
 PLOT_KEEPOUT = (-4,4,3.2,12.8)  # Maximum 5x6 farm plus a walking margin.
@@ -34,32 +34,31 @@ def build_grass_layout(rows=None):
     rows=river.sections() if rows is None else rows
     rng = random.Random(GRASS_SEED)
     patches = []
-    cells = {}
+    margin = margin_sampler(rows,GRASS_KEEPOUTS)
+    samples = {}
+    step = grass.PATCH_SPACING/2
     x0,x1,z0,z1 = GRASS_BOUNDS
     for zi in range(int((z1-z0)/grass.PATCH_SPACING)+1):
         for xi in range(int((x1-x0)/grass.PATCH_SPACING)+1):
-            x = x0+xi*grass.PATCH_SPACING+rng.uniform(-GRASS_JITTER,GRASS_JITTER)
-            z = z0+zi*grass.PATCH_SPACING+rng.uniform(-GRASS_JITTER,GRASS_JITTER)
+            x,z=x0+2*xi*step,z0+2*zi*step
             scale = rng.uniform(*GRASS_SCALE)
-            west_core = -30.1<=x<=-14.9 and -14.1<=z<=46.1
-            if not west_core and (abs(x)>33+3.4*math.sin(z*.19)+2.1*math.sin(z*.41) or
-                                  z < -17+3.6*math.sin(x*.13) or z>49+3.8*math.cos(x*.22)):
+            contour=[]
+            for dz in (-step,0,step):
+                for dx in (-step,0,step):
+                    key=(x+dx,z+dz)
+                    if key not in samples: samples[key]=margin(*key)
+                    contour.append(samples[key])
+            if max(contour)<=0:
                 continue
-            extent = (scale*(grass.PATCH_RADIUS+grass.MAX_LEAN+grass.MAX_WIDTH/2)
-                      +grass.MAX_WIND*(grass.MAX_HEIGHT*scale)**2/grass.BEND_HEIGHT)
-            if trail.too_close(x,z,extent) or tour.in_scenic_gap(x,z,extent) or river.overlaps_grass(x,z,extent,rows) or any(x+extent >= a and x-extent <= b and z+extent >= c and z-extent <= d
-                   for a,b,c,d in GRASS_KEEPOUTS):
-                continue
+            # Rotate the square tile without changing its footprint or repeating a four-cell pattern.
+            turn=random.Random(GRASS_SEED+zi*257+xi).randrange(4)
             patches.append({"position":[x,grass.terrain_height(x,z),z],"scale":scale,
-                            "yaw":((xi+3*zi+xi*zi)%4)*math.pi/2,"tint":foliage.meadow_tint(x,z)})
-            cells[xi,zi]=patches[-1]
-    for (xi,zi),patch in cells.items():
-        patch['exposedEdges']=sum(bit for dx,dz,bit in ((-1,0,1),(1,0,2),(0,-1,4),(0,1,8))
-                                  if (xi+dx,zi+dz) not in cells)
+                            "yaw":turn*math.pi/2,"tint":foliage.meadow_tint(x,z),
+                            "plantingMargins":contour})
     patches.sort(key=lambda p: math.hypot(p["position"][0],p["position"][2]-8))
     if not 0 < len(patches) <= grass.MAX_PATCHES:
         raise ValueError("Arrival grass instance budget exceeded")
-    return {"version":1,"shadowCount":min(SHADOW_PATCHES,len(patches)),"patches":patches}
+    return {"version":2,"shadowCount":min(SHADOW_PATCHES,len(patches)),"patches":patches}
 
 
 def write_asset_json(path,text):

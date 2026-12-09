@@ -106,7 +106,7 @@ bool FarmCanalLessonSystem::Begin(bool hoePractice) {
     preview_.Initialize(); water_.Initialize(); tools_.Initialize();
     work_ = FieldStep::None; equipment_.Initialize(); practiceShop_.Close(); practiceShelf_.Reset();
     hoeStep_=hoePractice ? HoeStep::Equip : HoeStep::Off; hoeSeconds_=0;
-    practiceDay_=kPracticeDay; pendingId_=0; pendingGeneration_=0;
+    practiceDay_=kPracticeDay; practiceSpeed_=1; pendingId_=0; pendingGeneration_=0;
     seedBed_=-1; picked_=false; waterHint_=false;
     extensions_=0; received_=0; moved_=observingIntake_=false;
     FarmRules rules{};
@@ -410,6 +410,19 @@ bool FarmCanalLessonSystem::BeginTomatoHeightPractice() {
 void FarmCanalLessonSystem::FocusTomatoBed(int index) {
     if (hoeStep_==HoeStep::ChooseTomatoBed)
         target_=grid_.SetSelectedIndex(index) ? index : -1;
+}
+bool FarmCanalLessonSystem::SetPracticeSpeed(int speed) noexcept {
+    if (!ShowsPracticeSpeed() || hoeStep_==HoeStep::SpeedDone || (speed!=1 && speed!=2 && speed!=4)) return false;
+    practiceSpeed_=speed;
+    if (hoeStep_==HoeStep::TomatoPlanted && speed>1) hoeStep_=HoeStep::WatchTomato;
+    else if (hoeStep_==HoeStep::RestoreSpeed && speed==1) hoeStep_=HoeStep::SpeedDone;
+    return true;
+}
+void FarmCanalLessonSystem::ObserveTomatoGrowth(float seconds,const FarmGrowthSystem& growth) {
+    if (hoeStep_!=HoeStep::WatchTomato || !growth.Update(grid_,seconds,static_cast<float>(practiceSpeed_))) return;
+    const auto* plant=grid_.GetTile(target_);
+    if (plant && plant->crop==CropType::Tomato && plant->growth>=kFarmGrowthStageGrowingMinimum)
+        hoeStep_=practiceSpeed_==1 ? HoeStep::SpeedDone : HoeStep::RestoreSpeed;
 }
 bool FarmCanalLessonSystem::OpenPracticeShop() {
     if (hoeStep_!=HoeStep::FindShop) return false;

@@ -13,10 +13,10 @@ public:
         saved=previous; active=width>0 && height>0;
         x=(width-1)*.5f; z=-.65f; yaw=0; pitch=.53f; target=-1;
     }
-    void Step(float side,float forward,float mouseX,float mouseY,float dt,int width,int height) noexcept {
+    void Step(float side,float forward,float mouseX,float mouseY,float dt,int width,int height,float margin=.74f) noexcept {
         if(!active || width<1 || height<1 || !std::isfinite(dt) ||
             !std::isfinite(mouseX) || !std::isfinite(mouseY)) return;
-        constexpr float sensitivity=.0024f, speed=2.15f, margin=.74f;
+        constexpr float sensitivity=.0024f, speed=2.15f;
         yaw=std::remainder(yaw+mouseX*sensitivity,2*std::numbers::pi_v<float>);
         pitch=std::clamp(pitch+mouseY*sensitivity,-1.15f,1.29f);
         const float step=speed*std::clamp(dt,0.f,.08f)/(std::max)(1.f,std::hypot(side,forward));

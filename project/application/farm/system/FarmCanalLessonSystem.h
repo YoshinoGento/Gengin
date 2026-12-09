@@ -16,7 +16,7 @@ public:
     enum class FieldStep { None, Till, Sow, Water, Pick, Done };
     enum class HoeStep { Off, Equip, Till, Reveal, Tips, FindShop, BuySeed, EquipBag, Sow, SowReveal, SeedTips,
         ReadWater, EquipCan, WaterBed, WaterEnough, WaterTips, EquipBasket, PickRipe, Picked, HarvestTips, Shelf, ShelfChecked, ContestDesk, ConfirmSubmission,
-        EquipTomato, ChooseTomatoBed, TomatoPlanted };
+        EquipTomato, ChooseTomatoBed, TomatoPlanted, WatchTomato, RestoreSpeed, SpeedDone };
     static constexpr int kFilmFrames=36, kFilmFps=12, kFilmColumns=6;
     struct Frame { Phase phase; bool first, rejected, reaches; float before, moisture;
         FieldStep work = FieldStep::None; FarmTool tool = FarmTool::Hoe;
@@ -57,6 +57,13 @@ public:
     bool FinishSubmission(bool confirm);
     int FiledContestIndex() const noexcept;
     bool BeginTomatoHeightPractice();
+    bool SetPracticeSpeed(int speed) noexcept;
+    void ObserveTomatoGrowth(float seconds,const FarmGrowthSystem& growth);
+    int PracticeSpeed() const noexcept { return practiceSpeed_; }
+    bool ShowsPracticeSpeed() const noexcept {
+        return hoeStep_==HoeStep::TomatoPlanted || hoeStep_==HoeStep::WatchTomato ||
+            hoeStep_==HoeStep::RestoreSpeed || hoeStep_==HoeStep::SpeedDone;
+    }
     void FocusTomatoBed(int index);
     int PracticeDay() const noexcept { return practiceDay_; }
     const FarmEconomySystem::HarvestRecord* PendingTomato() const noexcept {
@@ -122,6 +129,7 @@ private:
     FarmToolSystem equipment_;
     HoeStep hoeStep_=HoeStep::Off;
     int practiceDay_=kPracticeDay, pendingId_=0;
+    int practiceSpeed_=1;
     std::uint64_t pendingGeneration_=0;
     float hoeSeconds_=0;
     bool waterHint_=false;
