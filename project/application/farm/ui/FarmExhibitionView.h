@@ -28,14 +28,14 @@ inline void BuildExhibitionView(View& view, const FarmExhibitionSystem& system) 
             Label::GalleryLargeShop, Label::GalleryQualityMuseum, Label::GalleryQualityKnife,
             Label::GalleryNutrientSoil, Label::GalleryWaterCare, Label::GalleryPortrait, Label::GalleryGuests
         }};
-        view.Add(Label::ClearGalleryTitle, {152,64,972,52});
+        view.Heading(Label::ClearGalleryTitle, {152,64,972,52});
         for (int i=0; i<system.CaseCount(); ++i)
             view.Add(labels[i], {152+(i%4)*246.f,168+(i/4)*104.f,234,80}, {Action::ExhibitionSelect,i},
                 system.Available(i), system.Selection()==i);
         view.Add(system.Startup() ? Label::ReturnTitle : Label::Close, {780,624,344,48}, {Action::ExhibitionExit});
         return;
     }
-    view.Add(Label::ExhibitionTitle, {176,70,928,52});
+    view.Heading(Label::ExhibitionTitle, {176,70,928,52});
     view.Add(Label::ExhibitionGoal, {176,156,928,42});
     view.Metric(Label::ContestTargetShort, {176,212,928,42}, 370,
         std::to_string(kFarmStageRulesV1.back().passingPoints) + " pt");

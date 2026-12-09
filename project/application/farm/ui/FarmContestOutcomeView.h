@@ -19,7 +19,7 @@ inline void BuildContestOutcomeView(View& view, const FarmContestOutcomeSystem::
     const FarmEconomySystem::ContestResults& results, bool confirmingRetry, bool failed) {
     view.modal = true; view.contestOutcome = true; view.outcomeReveal = frame.reveal;
     if (confirmingRetry) {
-        view.Add(Label::OutcomeRetryTitle, {112,142,1056,56});
+        view.Heading(Label::OutcomeRetryTitle, {112,142,1056,56});
         view.Add(Label::OutcomeRetryCopy, {112,272,1056,40});
         view.Add(Label::OutcomeRetryNew, {112,328,1056,40});
         if (failed) view.Add(Label::OutcomeSaveFailed, {112,420,1056,40});

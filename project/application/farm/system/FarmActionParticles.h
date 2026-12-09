@@ -9,6 +9,7 @@
 #include <span>
 
 namespace farm {
+struct FarmerPose;
 enum class FieldGrain { Clod, Dust, Leaf, Drop, Foam, Ripple, WetSoil, Seed, CoverSoil, PourDrop, Soak, Seep, LandingPuff,
     FootSpray, FootSheet };
 struct FieldParticle {
@@ -30,10 +31,10 @@ public:
     static constexpr std::size_t kCapacity = 144;
     void Clear() noexcept;
     FieldCues TakeSounds() noexcept { const auto result=sounds_; sounds_.reset(); return result; }
-    void OnTool(const FarmToolActionResult& committed, const FarmGrid& grid, const FarmVisualSystem& visual);
+    void OnTool(const FarmToolActionResult& committed, const FarmGrid& grid, const FarmVisualSystem& visual,const FarmerPose* worker=nullptr);
     void OnBasketLanding(const FarmGrid& grid,const harvest::BasketLanding& contact) noexcept;
     void Update(const FarmGrid& grid, const FarmIrrigationSystem& water, const FarmVisualSystem& visual,
-        float dt, float rain, bool visible);
+        float dt, float rain, bool visible,const FarmerPose* worker=nullptr);
     std::span<const FieldParticle> Read() const noexcept { return {particles_.data(),count_}; }
     float SproutScale(const FarmGrid& grid,int tile,CropType crop) const noexcept;
     std::span<const watering::Pour> Pours(const FarmGrid& grid) const noexcept;
@@ -46,9 +47,9 @@ public:
     }
 private:
     void ScatterHoeImpact(const hoeing::Stroke& stroke);
-    void StartPour(int index,const FarmTileVisualData& bed,float added);
+    void StartPour(int index,const FarmTileVisualData& bed,float added,const FarmerPose* worker);
     void Bind(const FarmGrid& grid) noexcept;
-    void Step(float dt,const FarmGrid& grid,const FarmIrrigationSystem& water) noexcept;
+    void Step(float dt,const FarmGrid& grid,const FarmIrrigationSystem& water,const FarmerPose* worker) noexcept;
     void Sow(int index,CropType crop,const FarmTileVisualData& bed);
     void SampleWater(const FarmGrid& grid, const FarmIrrigationSystem& water, const FarmVisualSystem& visual,
         std::span<const FarmIrrigationTileFlow> flows);

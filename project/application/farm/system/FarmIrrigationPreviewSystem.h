@@ -86,7 +86,7 @@ private:
 	std::uint64_t candidateRevision_ = 0;
 	const FarmStageAccessSystem* stageAccess_ = nullptr;
 	[[nodiscard]] int MaximumAllowedHeight() const noexcept {
-		return stageAccess_ ? stageAccess_->Get().maximumHeight : kFarmStageRulesV1.back().maximumHeight;
+		return stageAccess_ ? stageAccess_->Get().maximumHeight : FarmStageAccess{}.maximumHeight;
 	}
 	[[nodiscard]] bool ExtendCanalPathTo(const FarmGrid& sourceGrid, int tileIndex);
 	FarmRules rules_{};

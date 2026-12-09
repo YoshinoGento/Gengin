@@ -6,6 +6,21 @@ from generate_title_grass import PATCH_RADIUS
 
 ROWS,COLUMNS=13,15
 SEED_STALKS=(26,91)
+BASE_SPREAD=.043
+
+
+def plant_position(tuft,rng):
+    col,row=tuft%COLUMNS,tuft//COLUMNS
+    x,z=col+rng.random(),row+rng.random()
+    # Neighboring shoots sometimes share a tussock, but not every stem is a satellite.
+    stand=random.Random(9749+(row//2)*COLUMNS+col//2)
+    cx=2*(col//2)+stand.uniform(.55,1.45)
+    cz=2*(row//2)+stand.uniform(.55,1.45)
+    pull=rng.uniform(.22,.78) if rng.random()<.73 else 0
+    radius=PATCH_RADIUS-BASE_SPREAD
+    def coord(value,count):
+        return (2*min(1,max(0,value/count))-1)*radius
+    return coord(x+pull*(cx-x),COLUMNS),coord(z+pull*(cz-z),ROWS)
 
 
 def ribbon(mesh,rows,phase,shades,tag):
@@ -19,37 +34,46 @@ def build(far=False):
     mesh=Mesh()
     for tuft in range(ROWS*COLUMNS):
         rng=random.Random(15791+tuft)
-        x=((tuft%COLUMNS+rng.uniform(.05,.95))/COLUMNS*2-1)*PATCH_RADIUS
-        z=((tuft//COLUMNS+rng.uniform(.05,.95))/ROWS*2-1)*PATCH_RADIUS
+        x,z=plant_position(tuft,rng)
         patch=.5+.28*math.sin(3.1*x+1.4*z)+.21*math.sin(3.2*z-1.3*x)
-        h=rng.uniform(.14,.29)*(.68+.68*patch)
-        fan=rng.uniform(0,math.tau)
+        h=rng.uniform(.15,.265)*(.62+.83*patch)
+        # The stand has a common lay; individual leaves can cross it or lean away.
+        fan=2.8*math.sin(1.8*x+.7*z)+1.9*math.sin(1.7*z-x)+rng.uniform(-1.65,1.65)
         phase=rng.random()
+        shoots=[]
+        for i in range(3):
+            heading=fan+rng.uniform(-2.65,2.65)
+            radius=rng.uniform(.012,BASE_SPREAD)
+            shoots.append((x+radius*math.cos(heading),z+radius*math.sin(heading),heading))
         for blade in range(4 if far else 5):
-            yaw=fan+blade*2.40+rng.uniform(-.45,.45)
-            height=h*rng.uniform(.76,1.06)*(1-.085*blade)
-            width=rng.uniform(.026,.045)*(1+.24*patch)
-            lean=rng.uniform(.070,.176)
-            twist=rng.uniform(-.95,.95)
-            shade=rng.uniform(.14,.32)
+            bx,bz,heading=shoots[blade%len(shoots)]
+            yaw=heading+rng.uniform(-.85,.85)+(1.55 if blade>=3 else 0)
+            upright=blade==0
+            height=h*(rng.uniform(.96,1.13) if upright else rng.uniform(.53,1.01))
+            width=rng.uniform(.026,.045)*(1+.23*patch)
+            lean=rng.uniform(.057,.112) if upright else rng.uniform(.11,.174)
+            twist=rng.uniform(-1,1)
+            shade=rng.uniform(.11,.32)
             dx,dz=math.cos(yaw),math.sin(yaw)
-            segments=(2 if blade==0 and tuft%2==0 else 1) if far else (3,2,2,1,1)[blade]
+            segments=(2 if blade==0 and tuft%2==0 else 1) if far else (2,2,2,2,1)[blade]
             rows=[]; shades=[]
             for j in range(segments+1):
                 t=j/segments
-                along=lean*(.10*t+.90*t*t)
-                # A short sheath opens into a blade, with the outer half arcing away.
-                y=height*(1.42*t-.48*t**3)
-                w=width*(.78+.26*math.sin(math.pi*t))*(1-t**2)*(.92 if not far else 1.32)
+                along=lean*(.16*t+.84*t*t)
+                # Outer leaves arch lower than the emerging central shoot.
+                dip=.32 if upright else .68
+                y=height*((1+dip)*t-dip*t**3)
+                side=lean*.19*twist*t*t
+                w=width*(.50+.64*math.sin(math.pi*t))*(1-t**2)*(.99 if not far else 1.58)
                 def edge(sign):
-                    return (x+dx*along-sign*w*math.sin(yaw+t*twist)*.5,y,
-                            z+dz*along+sign*w*math.cos(yaw+t*twist)*.5)
+                    return (bx+dx*along-dz*side-sign*w*math.sin(yaw+t*twist)*.5,y,
+                            bz+dz*along+dx*side+sign*w*math.cos(yaw+t*twist)*.5)
                 rows.append((edge(-1),edge(1)))
                 shades.append(shade+.45*t+.045*t*(blade%3))
             ribbon(mesh,rows,phase,shades,'blade')
         # A short offset shoot breaks up the exposed ground between primary fans.
         if not far:
-            yaw=fan+rng.uniform(-.7,.7)
+            yaw=fan+rng.uniform(-2.2,2.2)
             vx,vz=math.cos(yaw),math.sin(yaw)
             r=rng.uniform(.055,.10); a,b=x+r*vx,z+r*vz
             w=rng.uniform(.011,.020)

@@ -15,6 +15,8 @@ struct Pour {
     int tile=-1;
     Vector3 center{};
     float half{},age{},startMoisture{};
+    bool handheld{};
+    bool interrupted{};
 };
 struct CanPose {
     Vector3 pivot{};

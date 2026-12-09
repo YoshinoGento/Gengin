@@ -352,6 +352,7 @@ nlohmann::json BuildJson(
 			} },
 		});
 		if (tile.retainsPondBank) document["tiles"].back()["retainsPondBank"] = true;
+		if (tile.footpath) document["tiles"].back()["footpath"] = true;
 	}
 	document["economy"] = {
 		{ "money", economySnapshot.money },
@@ -635,6 +636,8 @@ bool ParseSnapshot(
 				error = "Invalid pond bank flag."; return false;
 			}
 			tile.retainsPondBank = tileJson.value("retainsPondBank",false);
+			if (tileJson.contains("footpath") && !tileJson["footpath"].is_boolean()) {error="Invalid footpath flag."; return false;}
+			tile.footpath = tileJson.value("footpath",false);
 			candidate.tiles.push_back(tile);
 		}
 
@@ -1503,12 +1506,19 @@ bool FarmDocumentSystem::Reset(
 	farm::FarmGrid::Snapshot snapshot;
 	snapshot.width = grid.GetWidth();
 	snapshot.height = grid.GetHeight();
+#ifdef FARM_TERRACE_WORKSHOP
+	snapshot.width=farm::workshop::start.width;
+	snapshot.height=farm::workshop::start.height;
+#else
 	if (FarmDevelopmentSystem::StandardSize(snapshot.width, snapshot.height))
 		snapshot.height = FarmDevelopmentSystem::kInitialHeight;
+#endif
 	snapshot.selectedX = 0;
 	snapshot.selectedY = 0;
 	snapshot.tiles.assign(static_cast<std::size_t>(snapshot.width) * snapshot.height, farm::FarmTile{});
+#ifndef FARM_TERRACE_WORKSHOP
 	if (defaultMode_ == FarmProgressionMode::FreeFarming) farm::pond::PrepareStarter(snapshot);
+#endif
 	const farm::FarmGrid::Snapshot previousGridSnapshot = [&]() {
 		farm::FarmGrid::Snapshot value;
 		grid.CaptureSnapshot(value);

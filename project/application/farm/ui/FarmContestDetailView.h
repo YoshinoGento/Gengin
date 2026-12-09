@@ -32,7 +32,7 @@ inline void Advice(View& view, const FarmQualityAdvice& advice, float y) {
     const Label label=ReviewAxis(advice.focus);
     if (label != Label::ContestHintTitle && advice.lowestPercent >= 0)
         view.Metric(label, {680,y,552,38}, 350, std::to_string(advice.lowestPercent)+"%");
-    else view.Add(Label::ContestHintTitle, {680,y,552,38});
+    else view.Heading(Label::ContestHintTitle, {680,y,552,38});
     view.Add(Hint(advice.focus), {680,y+48,552,38});
 }
 inline void ReviewHistoryRow(View& view, const FarmContestReviewComparison& comparison) {
@@ -58,7 +58,7 @@ inline Label NextCrop(const FarmContestComparison& data) noexcept {
 }
 inline void Summary(View& view, const FarmContestPresentationSystem::Frame& frame) {
     const auto& data = frame.comparison;
-    view.Metric(Label::ContestTargetShort, {944,346,288,42}, 166, data.staged ? std::to_string(data.target)+" pt" : "--");
+    view.Ledger(Label::ContestTargetShort, {944,346,288,42}, 166, data.staged ? std::to_string(data.target)+" pt" : "--");
     if (!frame.complete) return;
     const auto& advice=data.qualityAdvice;
     Label best=Label::ResultStrengthUnknown;
@@ -86,7 +86,7 @@ inline void Summary(View& view, const FarmContestPresentationSystem::Frame& fram
         view.Add(Label::ReadContestPaper,FarmContestStageLayout::PaperBounds(frame),
             {Action::ContestTab,static_cast<int>(Page::Quality)});
     else if (data.valid && data.staged && data.passed)
-        view.Add(Label::ExperienceResults,{944,410,288,44},{Action::ContestTab,static_cast<int>(Page::Quality)});
+        view.Add(Label::ExperienceResults,FarmContestStageLayout::kResultReviewButton,{Action::ContestTab,static_cast<int>(Page::Quality)});
 }
 inline void FailedReview(View& view, const FarmContestComparison& data) {
     view.Metric(Label::PaperShortfall,{680,249,552,40},250,std::to_string(data.shortfall)+" pt");
@@ -226,7 +226,7 @@ inline void BuildContestDetailView(View& view, const FarmContestPresentationSyst
     const auto verdict = !frame.verdictVisible ? Label::ContestJudging : !data.staged ? Label::ContestEntered :
         data.passed ? Label::StagePassed : Label::StageFailed;
     view.Add(verdict, {summary ? 944.f : 48.f,174,summary ? 288.f : 540.f,46});
-    view.Metric(Label::ContestScoreShort, {summary ? 944.f : 680.f,summary ? 250.f : 174.f,summary ? 288.f : 552.f,46}, summary ? 110.f : 210.f,
+    view.Ledger(Label::ContestScoreShort, {summary ? 944.f : 680.f,summary ? 250.f : 174.f,summary ? 288.f : 552.f,46}, summary ? 110.f : 210.f,
         frame.totalReveal > 0 ? std::to_string(frame.displayedTotal)+" / 100" : "--");
     switch (frame.page) {
     case Page::Result: Summary(view,frame); break;

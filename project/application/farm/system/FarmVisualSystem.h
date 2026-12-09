@@ -31,6 +31,8 @@ struct FarmVisualLayout {
 	float waterBottomOffset = 0.025f;
 	float waterMaxDepth = 0.12f;
 	float pondLipRise = 0.0f; // Rendered elevation of the external reservoir, not extra tile stock.
+	bool creativeMeadow = false;
+	bool meadowExhibit = false;
 };
 
 // Value-only presentation contract. Mesh/Material ownership stays with the renderer.
@@ -56,6 +58,7 @@ public:
 	void Initialize(const FarmVisualLayout& layout, const FarmRules& rules = {}) noexcept;
 
 	[[nodiscard]] Vector3 GetTileCenter(const FarmGrid& grid, int tileIndex) const noexcept;
+	[[nodiscard]] Vector3 BoardCenter(const FarmGrid& grid) const noexcept;
 	[[nodiscard]] FarmTileVisualData GetTileVisualData(const FarmGrid& grid, int tileIndex) const noexcept;
 	[[nodiscard]] float GetCropRenderScale(const FarmTile& tile) const noexcept;
 	[[nodiscard]] bool TryPickTile(

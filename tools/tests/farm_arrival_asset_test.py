@@ -151,31 +151,33 @@ class ArrivalAssets(unittest.TestCase):
             self.assertIn(patch['yaw'],[j*math.pi/2 for j in range(4)])
             self.assertAlmostEqual(y,grass.terrain_height(x,z))
             extent=scale*(grass.PATCH_RADIUS+grass.MAX_LEAN+grass.MAX_WIDTH/2)+grass.MAX_WIND*(grass.MAX_HEIGHT*scale)**2/grass.BEND_HEIGHT
-            self.assertFalse(arrival.trail.too_close(x,z,extent))
             self.assertTrue(-50<x-extent<x+extent<50 and -74<z-extent<z+extent<86)
-            for a,b,c,d in arrival.GRASS_KEEPOUTS:
-                self.assertFalse(x+extent>=a and x-extent<=b and z+extent>=c and z-extent<=d)
+            self.assertEqual(len(patch['plantingMargins']),9)
+            self.assertTrue(all(-5<=v<=5 for v in patch['plantingMargins']))
             distance=math.hypot(x,z-8)
             self.assertGreaterEqual(distance,previous_distance)
             previous_distance=distance
 
-    def test_grass_contiguous_background_rows(self):
+    def test_visible_grass_clears_paths_river_and_plot(self):
         patches=arrival.build_grass_layout()['patches']
-        uncut=arrival.build_grass_layout(rows=[])['patches']
-        kept={tuple(p['position']) for p in patches}
         channel=arrival.river.sections()
-        for p in uncut:
+        for p in patches:
             x,_,z=p['position']
-            sc=p['scale']
-            radius=sc*(grass.PATCH_RADIUS+grass.MAX_LEAN+grass.MAX_WIDTH/2)+grass.MAX_WIND*(grass.MAX_HEIGHT*sc)**2/grass.BEND_HEIGHT
-            self.assertEqual(tuple(p['position']) not in kept,arrival.river.overlaps_grass(x,z,radius,channel))
-        # The underlying meadow has no missing cells; only the authored river may interrupt it.
-        for zi in range(25):
-            z=-14+zi*2.5
-            row=sorted(p['position'][0] for p in uncut if abs(p['position'][2]-z)<.061 and p['position'][0]<-15)
-            self.assertGreaterEqual(len(row),6)
-            for a,b in zip(row,row[1:]):
-                self.assertLessEqual(b-a,2.62)
+            m=p['plantingMargins']
+            if min(m)>2.4: continue
+            for dx in (-1.55,-1.1,-.6,0,.6,1.1,1.55):
+                for dz in (-1.55,-1.1,-.6,0,.6,1.1,1.55):
+                    ix,iz=int(dx>=0),int(dz>=0)
+                    u,v=1+dx/1.25-ix,1+dz/1.25-iz
+                    i=3*iz+ix
+                    d=(1-v)*((1-u)*m[i]+u*m[i+1])+v*((1-u)*m[i+3]+u*m[i+4])
+                    if d<=0: continue
+                    xx,zz=x+dx,z+dz
+                    self.assertFalse(arrival.trail.too_close(xx,zz,.45))
+                    self.assertFalse(arrival.tour.in_scenic_gap(xx,zz,.45))
+                    self.assertFalse(arrival.river.overlaps_grass(xx,zz,.45,channel))
+                    for a,b,c,e in arrival.GRASS_KEEPOUTS:
+                        self.assertFalse(a-.45<=xx<=b+.45 and c-.45<=zz<=e+.45)
 
     def test_ground_shared_edges_sample_identical_uvs(self):
         mesh=landscape.Mesh()

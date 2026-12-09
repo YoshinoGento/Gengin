@@ -221,6 +221,7 @@ struct FarmTile {
 	FarmMoldState mold{};
 	// A ditch dug along the pond still has its outer earthen wall.
 	bool retainsPondBank = false;
+	bool footpath = false; // Surface finish beneath later soil edits; never a water conduit.
 };
 
 inline bool IsValidFarmTileFeature(FarmTileFeature feature) noexcept

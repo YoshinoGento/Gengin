@@ -25,6 +25,7 @@ bool TilesEqual(const farm::FarmTile& left, const farm::FarmTile& right)
 		left.feature == right.feature &&
 		left.irrigationEnabled == right.irrigationEnabled &&
 		left.retainsPondBank == right.retainsPondBank &&
+		left.footpath == right.footpath &&
 		left.state == right.state &&
 		left.crop == right.crop &&
 		left.moisture == right.moisture &&
@@ -347,6 +348,21 @@ bool FarmToolActionSystem::CompostSelectedTile(farm::FarmGrid& grid)
 	auto after = *tile;
 	if (!FarmSoilSystem::ApplyCompost(after)) return false;
 	return CommitTileChange(grid, grid.GetSelectedIndex(), *tile, after, "Apply Compost");
+}
+
+bool FarmToolActionSystem::CanPaintCover(const farm::FarmTile& t,GroundCover cover) noexcept {
+    if(t.feature!=farm::FarmTileFeature::None || t.crop!=farm::CropType::None || t.repellentPlant) return false;
+    return t.footpath!=(cover==GroundCover::Path) ||
+        t.state!=(cover==GroundCover::Bed?farm::FarmTileState::Tilled:farm::FarmTileState::Empty);
+}
+bool FarmToolActionSystem::PaintCover(farm::FarmGrid& grid,int index,GroundCover cover)
+{
+    const auto* tile=grid.GetTile(index);
+    if(!tile || !CanPaintCover(*tile,cover)) return false;
+    auto after=*tile;
+    after.state=cover==GroundCover::Bed?farm::FarmTileState::Tilled:farm::FarmTileState::Empty;
+    after.footpath=cover==GroundCover::Path;
+    return CommitTileChange(grid,index,*tile,after,"Paint Ground Cover");
 }
 
 bool FarmToolActionSystem::RaiseSelectedTile(farm::FarmGrid& grid)

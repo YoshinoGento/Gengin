@@ -24,6 +24,9 @@ public:
     void DrawShadow();
     void Draw();
     void DrawReflection(float waterHeight);
+#ifdef FARM_TERRACE_WORKSHOP
+    void SetFieldFootprint(const Vector4& bounds) noexcept { fieldFootprint_=bounds; }
+#endif
     void Finalize() noexcept;
 private:
     static constexpr std::size_t kMaximumPatches = 1024;
@@ -31,7 +34,7 @@ private:
         Vector4 positionScale{};
         Vector4 tint{};
         Vector2 yaw{};
-        Vector2 edgeMaskAndPadding{};
+        Vector3 plantingMargins[3]{};
     };
     struct Constants {
         Matrix4x4 viewProjection{};
@@ -40,9 +43,17 @@ private:
         Vector4 wind{};
         Vector4 wave{};
         vegetation::GrassPressureTrail::Samples trail{};
+#ifdef FARM_TERRACE_WORKSHOP
+        Vector4 fieldFootprint{};
+#endif
     };
-    static_assert(sizeof(Instance) == 48);
+    static_assert(sizeof(Instance) == 76);
+#ifdef FARM_TERRACE_WORKSHOP
+    Vector4 fieldFootprint_{};
+    static_assert(sizeof(Constants)==256);
+#else
     static_assert(sizeof(Constants) == 240);
+#endif
     static_assert(sizeof(Constants) <= D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
     bool CreatePipelines(Landscape landscape);
     void BindAndDraw(bool shadow);

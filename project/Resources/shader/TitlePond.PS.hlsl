@@ -64,9 +64,10 @@ float4 main(VertexShaderOutput input) : SV_Target0 {
     // The logo's artistic water echo is separate from the geometrically reflected world.
     const float2 logoOrigin = float2(.035,.77), logoSize = float2(.28,.1834);
     float2 logoUV = (input.texcoord+distortion-logoOrigin)/logoSize;
-    if (all(logoUV>0) && all(logoUV<1)) {
+    const float titleOpacity = saturate(waterColor.a);
+    if (titleOpacity>0 && all(logoUV>0) && all(logoUV<1)) {
         float4 echo = titleLogo.SampleLevel(imageSampler,float2(logoUV.x,1-logoUV.y),0);
-        color = lerp(color,echo.rgb,echo.a*.36*sqrt(light));
+        color = lerp(color,echo.rgb,echo.a*titleOpacity*.36*sqrt(light));
     }
     return float4(lerp(original.rgb,saturate(color),edge),1);
 }

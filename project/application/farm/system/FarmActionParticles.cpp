@@ -1,4 +1,5 @@
 #include "farm/system/FarmActionParticles.h"
+#include "farm/system/FarmHandToolPose.h"
 #include "farm/core/FarmGrid.h"
 #include "farm/system/FarmIrrigationSystem.h"
 #include <algorithm>
@@ -113,7 +114,7 @@ float FarmActionParticles::PendingWater(const FarmGrid& grid,int index) const no
     }
     return 0.f;
 }
-void FarmActionParticles::StartPour(int index,const FarmTileVisualData& bed,float added) {
+void FarmActionParticles::StartPour(int index,const FarmTileVisualData& bed,float added,const FarmerPose* worker) {
     using namespace watering;
     auto* slot=&pours_.front();
     for(auto& p:pours_) {
@@ -132,7 +133,8 @@ void FarmActionParticles::StartPour(int index,const FarmTileVisualData& bed,floa
     const int available=static_cast<int>(kCapacity-count_);
     if(available<2) return;
     const int patches=(std::min)(kPatches,available/2), drops=(std::min)(kDrops,available-patches);
-    *slot={index,bed.center,bed.halfExtent,0,before};
+    if(worker) for(auto& p:pours_) if(p.handheld) p.interrupted=true;
+    *slot={index,bed.center,bed.halfExtent,0,before,worker!=nullptr};
     std::array<Vector3,kPatches> targets{};
     for(int i=0;i<patches;++i) {
         const float x=(-.36f+.32f*i)*bed.halfExtent,z=(-.43f+.21f*(i%2))*bed.halfExtent;
@@ -142,7 +144,7 @@ void FarmActionParticles::StartPour(int index,const FarmTileVisualData& bed,floa
     }
     for(int i=0;i<drops;++i) {
         const float release=kTip+i*kSpacing;
-        const auto nozzle=Pose(*slot,release).Rose();
+        const auto nozzle=worker?handtool::Can(*worker,release).rose:Pose(*slot,release).Rose();
         auto hit=targets[i%patches];
         hit.x+=(Random()-.5f)*.22f*bed.halfExtent; hit.z+=(Random()-.5f)*.28f*bed.halfExtent;
         hit.y=bed.center.y+.006f+FarmBedLift((hit.x-bed.center.x)/bed.halfExtent);
@@ -151,7 +153,7 @@ void FarmActionParticles::StartPour(int index,const FarmTileVisualData& bed,floa
         drop->age=-release; drop->wateredTile=index;
     }
 }
-void FarmActionParticles::OnTool(const FarmToolActionResult& result, const FarmGrid& grid, const FarmVisualSystem& visual) {
+void FarmActionParticles::OnTool(const FarmToolActionResult& result, const FarmGrid& grid, const FarmVisualSystem& visual,const FarmerPose* worker) {
     if (!result.Succeeded()) return;
     const auto* tile = grid.GetTile(result.tileIndex);
     if (!tile || tile->feature != FarmTileFeature::None) return;
@@ -164,12 +166,20 @@ void FarmActionParticles::OnTool(const FarmToolActionResult& result, const FarmG
     p.y = floor+.045f;
     if (result.status == FarmToolActionStatus::Applied) {
         if (result.tool == FarmTool::Hoe && tile->state == FarmTileState::Tilled) {
-            const auto contact=data.center+Vector3{0,kFarmSoilRidgeHeight,-.12f*data.halfExtent};
-            hoe_.Start({result.tileIndex,contact,1.85f*data.halfExtent,tile->moisture});
+            auto contact=data.center+Vector3{0,kFarmSoilRidgeHeight,-.12f*data.halfExtent};
+            if(worker && worker->fieldWorker && worker->carriesHoe) {
+                const auto blade=handtool::BladeAtContact(*worker);
+                const float inset=.90f*data.halfExtent;
+                contact.x+=std::clamp(blade.x-data.center.x,-inset,inset);
+                contact.z=data.center.z+std::clamp(blade.z-data.center.z,-inset,inset);
+                float soil{};
+                if(visual.TryGetSoilHeight(grid,contact,soil)) contact.y=soil;
+            }
+            hoe_.Start({result.tileIndex,contact,1.85f*data.halfExtent,tile->moisture,0,worker && worker->fieldWorker && worker->carriesHoe});
         } else if (result.tool==FarmTool::Seed && tile->state==FarmTileState::Planted && IsPlantableCrop(tile->crop)) {
             Sow(result.tileIndex,tile->crop,data);
         } else if (result.tool == FarmTool::Water && result.moistureAfter > result.moistureBefore) {
-            StartPour(result.tileIndex,data,result.moistureAfter-result.moistureBefore);
+            StartPour(result.tileIndex,data,result.moistureAfter-result.moistureBefore,worker && worker->fieldWorker && worker->carriesCan?worker:nullptr);
         }
         return;
     }
@@ -244,10 +254,11 @@ void FarmActionParticles::ScatterHoeImpact(const hoeing::Stroke& stroke) {
     }
     if(dry) Scatter(FieldGrain::Dust,stroke.contact,stroke.contact.y,3,.43f*unit,.72f*unit,.11f*unit,.04f*unit);
 }
-void FarmActionParticles::Step(float dt,const FarmGrid& grid,const FarmIrrigationSystem& water) noexcept {
+void FarmActionParticles::Step(float dt,const FarmGrid& grid,const FarmIrrigationSystem& water,const FarmerPose* worker) noexcept {
     sowing_=false;
     for(auto& cue:pours_) if(cue.tile>=0) {
-        if(cue.age<watering::kTip && cue.age+dt>=watering::kTip) Mark(sounds_,FieldCue::Pour);
+        if(cue.handheld && (!worker || !worker->fieldWorker || !worker->carriesCan)) cue.interrupted=true;
+        if(!cue.interrupted && cue.age<watering::kTip && cue.age+dt>=watering::kTip) Mark(sounds_,FieldCue::Pour);
         cue.age+=dt;
         if(cue.age>=watering::kSoaked+watering::kSpacing*watering::kPatches) cue={};
     }
@@ -263,6 +274,15 @@ void FarmActionParticles::Step(float dt,const FarmGrid& grid,const FarmIrrigatio
         if (p.wateredTile>=0) {
             using namespace watering;
             if (p.kind==FieldGrain::PourDrop && p.age>=0) {
+                if(before<0) {
+                    const auto cue=std::find_if(pours_.begin(),pours_.end(),[&](const auto& c){return c.tile==p.wateredTile && c.handheld;});
+                    if(cue!=pours_.end()) {
+                        if(cue->interrupted || !worker) { p=particles_[--count_]; continue; }
+                        const auto hit=p.position+p.velocity*kDropFlight;
+                        p.position=handtool::Can(*worker,cue->age-p.age).rose;
+                        p.velocity=(hit-p.position)*(1.f/kDropFlight);
+                    }
+                }
                 const float u=std::clamp(p.age/kDropFlight,0.f,1.f);
                 const float air=kDropFlight*(u-std::clamp(before/kDropFlight,0.f,1.f));
                 const float bounce=std::clamp((p.age-kDropFlight)/kBounce,0.f,1.f);
@@ -403,14 +423,14 @@ void FarmActionParticles::SampleWater(const FarmGrid& grid, const FarmIrrigation
     nextWaterTile_ = (nextWaterTile_+checked)%flows.size();
 }
 void FarmActionParticles::Update(const FarmGrid& grid, const FarmIrrigationSystem& water,
-    const FarmVisualSystem& visual, float dt, float rain, bool visible) {
+    const FarmVisualSystem& visual, float dt, float rain, bool visible,const FarmerPose* worker) {
     Bind(grid);
     const auto revision=water.MeasurementRevision();
     if (!visible) { sounds_.reset(); count_=0; pours_={}; hoe_={}; arrivals_.Clear(); sowing_=false; lastMeasurement_=revision; waterCooldown_=0; return; }
     if (!std::isfinite(dt) || dt <= 0) return;
     dt=(std::min)(dt,.1f);
     wetLeafSeconds_=rain>.1f ? kRainDripMemory : (std::max)(0.f,wetLeafSeconds_-dt);
-    Step(dt,grid,water);
+    Step(dt,grid,water,worker);
     arrivals_.Advance(dt);
     waterCooldown_=(std::max)(0.f,waterCooldown_-dt);
     std::span<const FarmIrrigationTileFlow> flows;

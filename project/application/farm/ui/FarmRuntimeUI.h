@@ -62,6 +62,8 @@ struct Item {
     float opacity = 1;
     bool leadingIcon = false;
     bool lessonOutline = false;
+    bool centerText = false;
+    bool rightAlignedValue = false;
 };
 [[nodiscard]] inline Rect IconCaptionRect(Label label) noexcept {
     const auto index = static_cast<std::size_t>(label);
@@ -134,6 +136,7 @@ struct View {
     bool hoePracticeField=false;
     std::optional<Label> equipHint;
     bool menuShell = false;
+    bool menuNotice = false;
     bool audioSettings = false;
     title::AudioSettingsFrame audioFrame{};
     bool briefing = false;
@@ -182,7 +185,7 @@ struct View {
     inline static constexpr Rect kObservationTop{16, 16, 1248, 52};
     inline static constexpr Rect kObservationBottom{16, 408, 1248, 280};
     inline static constexpr Rect kTerrainTop{16, 16, 1248, 96};
-    inline static constexpr Rect kBriefingTop{0,0,1280,96}, kBriefingBottom{0,496,1280,224};
+    inline static constexpr Rect kBriefingTop{0,0,1280,96}, kBriefingBottom{0,476,1280,244};
     inline static constexpr Rect kTerrainBottom{16, 520, 1248, 184};
     inline static constexpr auto kFarmHudPanels = HUDLayout::panels;
     std::array<std::string, 2> recordNames{};
@@ -196,6 +199,11 @@ struct View {
         items[count - 1].icon = icon;
         items[count - 1].value = std::move(badge);
     }
+    void Heading(Label label, const Rect& rect) {
+        if (count>=items.size()) return;
+        Add(label,rect);
+        items[count-1].centerText=true;
+    }
     void MarkFocused(int index) noexcept {
         if (index >= 0 && static_cast<std::size_t>(index) < (std::min)(count, items.size()))
             items[index].focused = true;
@@ -206,6 +214,11 @@ struct View {
     void Metric(Label label, const Rect& rect, float offset, std::string value, const Request& request = {}) {
         if (count >= items.size()) return;
         items[count++] = {label, rect, request, true, false, std::move(value), false, offset};
+    }
+    void Ledger(Label label,const Rect& rect,float offset,std::string value) {
+        if(count>=items.size()) return;
+        Metric(label,rect,offset,std::move(value));
+        items[count-1].rightAlignedValue=true;
     }
     template<class Predicate>
     [[nodiscard]] bool AnyHUDRegion(Predicate hit) const noexcept {
@@ -280,11 +293,12 @@ public:
 private:
     void Panel(const Rect& rect, const Vector4& color, const fieldsign::Region& surface = fieldsign::kFill);
     void InfoPanel(const Rect& rect, float alpha=1.f);
-    void LabelQuad(Label label, const Rect& rect, const Vector4& color);
+    void LabelQuad(Label label, const Rect& rect, const Vector4& color, TextAlign align=TextAlign::Center,float inset=10.f);
     void AtlasQuad(const AtlasRect& uv, const Rect& rect, const Vector4& color);
     void DrawGuideBoard();
     void DrawGuideSign(const Item& item, bool field, bool hover);
-    void ValueText(const std::string& value, Vector2 position, float right,
+    void FitValue(const std::string_view& value, const Rect& slot, const Vector4& color, float maxScale,TextAlign align=TextAlign::Center);
+    void ValueText(const std::string_view& value, Vector2 position, float right,
         const Vector4& color = {1.0f, 0.87f, 0.50f, 1}, float scale = 1.0f);
     void IconQuad(HUDIcon icon, const Rect& rect, const Vector4& color);
     void DrawBedMark(const View::BedMark& mark);

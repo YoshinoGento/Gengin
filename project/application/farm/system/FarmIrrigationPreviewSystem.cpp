@@ -15,6 +15,7 @@ bool TilesEqual(const FarmTile& left, const FarmTile& right) noexcept
 		left.feature == right.feature &&
 		left.irrigationEnabled == right.irrigationEnabled &&
 		left.retainsPondBank == right.retainsPondBank &&
+		left.footpath == right.footpath &&
 		left.mold == right.mold &&
 		left.repellentPlant == right.repellentPlant &&
 		left.state == right.state &&

@@ -251,7 +251,11 @@ void FarmRuntimeController::AcceptPendingRequest(const FarmRuntimeContext& s) {
         const bool expanded = s.gamePlayEditorBridge.Execute(command);
         pendingExpansion_ = {};
         focusedItem_ = -1;
+#ifdef FARM_TERRACE_WORKSHOP
+        status_ = expanded ? Label::Success : Label::DevelopmentChanged;
+#else
         status_ = expanded ? Label::DevelopmentDone : Label::DevelopmentChanged;
+#endif
         if (expanded) {
             sowing_.AfterExpansion(s.farmGrid.GetGeneration());
             diseaseLessons_.Expanded(s.farmGrid);

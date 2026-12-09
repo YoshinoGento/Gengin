@@ -4,28 +4,27 @@
 #include <optional>
 #include "farm/system/FarmTourSystem.h"
 #include "farm/data/FarmTourRig.h"
+#include "farm/system/FarmHandToolPose.h"
 
 namespace farm {
+inline FarmMeshPart RigPart(FarmMeshShape shape,const Vector3& feet,float yaw,float size,
+                            float side,float height,float forward,float pitch,float twist=0.f) noexcept {
+    const float sy=std::sin(yaw),cy=std::cos(yaw);
+    FarmMeshPart part{};
+    part.shape=shape; part.yaw=yaw+twist; part.pitch=pitch; part.scale={size,size,size};
+    part.position=feet+Vector3{size*(side*cy+forward*sy),size*height,size*(forward*cy-side*sy)};
+    return part;
+}
 template<class Emit>
-void VisitSpectators(const tour::Traffic& traffic,const Vector3& camera,Emit emit) {
+void VisitRoadWalker(int costume,float distance,const Vector3& feet,float yaw,Emit emit) {
     constexpr std::array bodies{FarmMeshShape::SpectatorStraw,FarmMeshShape::SpectatorScarf,FarmMeshShape::SpectatorCap};
     constexpr std::array cadence{4.45f,4.15f,4.65f};
-    for(const auto& p:traffic.People()) {
-        if(!p.sign) continue;
-        const auto road=tour::RoadAt(traffic.Route(),p.z);
-        const float x=road.x+tour::laneOffset*p.sign;
-        if(std::hypot(x-camera.x,p.z-camera.z)>54.f) continue;
-        const float yaw=road.yaw+(p.sign<0?std::numbers::pi_v<float>:0.f);
-        const float size=tour::bodySizes[p.costume], phase=p.distance*cadence[p.costume], swing=std::sin(phase);
-        const float y=tour::TerrainHeight(x,p.z)+.025f;
+        const float size=tour::bodySizes[costume], phase=distance*cadence[costume], swing=std::sin(phase);
         const auto limb=[&](FarmMeshShape shape,float offset,float height,float pitch,float twist,float forward=0.f) {
-            FarmMeshPart part; part.shape=shape; part.yaw=yaw+twist; part.pitch=pitch;
-            offset+=.009f*std::cos(phase);
-            part.position={x+size*(offset*std::cos(yaw)+forward*std::sin(yaw)),y+size*(height+.013f*swing*swing),
-                p.z+size*(forward*std::cos(yaw)-offset*std::sin(yaw))};
-            part.scale={size,size,size}; emit(part);
+            emit(RigPart(shape,feet,yaw,size,offset+.009f*std::cos(phase),
+                         height+.013f*swing*swing,forward,pitch,twist));
         };
-        limb(bodies[p.costume],0,0,.018f,.055f*swing);
+        limb(bodies[costume],0,0,.018f,.055f*swing);
         for(float side:{-1.f,1.f}) {
             using namespace tour::rig;
             const float thigh=side*swing*.46f;
@@ -37,10 +36,53 @@ void VisitSpectators(const tour::Traffic& traffic,const Vector3& camera,Emit emi
             limb(side<0 ? FarmMeshShape::SpectatorArm : FarmMeshShape::SpectatorRightArm,
                  side*shoulderX,shoulder,-side*swing*.31f-.06f,.055f*swing);
         }
+}
+template<class Emit>
+void VisitSpectators(const tour::Traffic& traffic,const Vector3& camera,Emit emit) {
+    for(const auto& p:traffic.People()) {
+        if(!p.sign) continue;
+        const auto road=tour::RoadAt(traffic.Route(),p.z);
+        const float x=road.x+tour::laneOffset*p.sign;
+        if(std::hypot(x-camera.x,p.z-camera.z)>54.f) continue;
+        VisitRoadWalker(p.costume,p.distance,{x,tour::TerrainHeight(x,p.z)+.025f,p.z},
+                       road.yaw+(p.sign<0?std::numbers::pi_v<float>:0.f),emit);
     }
 }
 inline constexpr float kHoeHandSide=.206f, kWristLength=.285f;
 inline constexpr float kPullArmPitch=.50f, kPullHoePitch=.16f;
+template<class Emit>
+void VisitFieldWorker(const FarmerPose& pose,Emit emit,float hoeAge=0.f,float pourAge=0.f) {
+    using namespace tour::rig;
+    constexpr float size=handtool::workerScale;
+    const float lift=handtool::Bob(pose);
+    const auto part=[&](FarmMeshShape shape,float x,float y,float z,float pitch) {
+        emit(RigPart(shape,pose.feet,pose.yaw,size,x,y+lift,z,pitch));
+    };
+    part(FarmMeshShape::SpectatorStraw,0,0,0,.055f*pose.bladeDepth);
+    for(float side:{-1.f,1.f}) {
+        const float thigh=side*pose.stride*.45f;
+        const float recovery=(std::max)(0.f,-side*pose.kneePhase);
+        const float knee=.72f*recovery*recovery;
+        part(FarmMeshShape::SpectatorThigh,side*hipX,hip,0,thigh);
+        part(FarmMeshShape::SpectatorBoot,side*hipX,hip-thighLength*std::cos(thigh),
+             -thighLength*std::sin(thigh),thigh+knee);
+        float arm=-side*pose.stride*.32f;
+        const auto hoe=handtool::Hoe(hoeAge,pose.stride);
+        if(side>0) arm=pose.carriesHoe?hoe.arm:pose.carriesCan?handtool::Can(pose,pourAge).arm:std::lerp(arm,-.82f,pose.bladeDepth);
+        part(side<0?FarmMeshShape::SpectatorArm:FarmMeshShape::SpectatorRightArm,side*shoulderX,shoulder,0,arm);
+        if(side>0 && pose.carriesHoe) {
+            FarmMeshPart tool{}; tool.shape=FarmMeshShape::FarmerHoe;
+            tool.position=handtool::Palm(pose,arm); tool.yaw=pose.yaw; tool.pitch=hoe.pitch;
+            tool.scale={handtool::hoeScale,handtool::hoeScale,handtool::hoeScale}; emit(tool);
+        } else if(side>0 && pose.carriesCan) {
+            const auto can=handtool::Can(pose,pourAge);
+            FarmMeshPart tool{}; tool.shape=FarmMeshShape::WateringCan; tool.position=can.pivot;
+            tool.pitch=can.rotation.x; tool.yaw=can.rotation.y; tool.roll=can.rotation.z;
+            tool.scale={handtool::canScale,handtool::canScale,handtool::canScale};
+            tool.color={.40f,.64f,.65f,1.f}; emit(tool);
+        }
+    }
+}
 inline std::array<FarmMeshPart,6> BuildFarmerModel(const FarmerPose& pose) noexcept {
     const float sy=std::sin(pose.yaw),cy=std::cos(pose.yaw);
     const float lift=.018f*std::abs(pose.stride);

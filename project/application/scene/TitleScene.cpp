@@ -81,7 +81,7 @@ void TitleScene::Draw() {
     renderer_.Draw();
     const auto frame = presentation_.GetFrame();
     if (ready_) view_.DrawLogo(frame);
-    if (pondReady_) pondRenderer_.Draw(pond_.GetFrame(),renderer_.GetReflectionSrv());
+    if (pondReady_) pondRenderer_.Draw(pond_.GetFrame(),renderer_.GetReflectionSrv(),frame.uiAlpha);
     if (ready_) view_.DrawPrompt(frame);
     if (!presentation_.IsLeaving()) settingsView_.Draw(settings_.GetFrame());
 }

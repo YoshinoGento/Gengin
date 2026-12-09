@@ -29,6 +29,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include "farm/render/FarmContestStageLayout.h"
 
 namespace {
 using namespace farmui;
@@ -488,6 +489,31 @@ void TestCaptionLayout() {
 
 #include "farm/ui/FarmWeatherView.h"
 int main() {
+    {
+        constexpr auto board=MenuLayout::Board(false);
+        constexpr auto bodyRight=MenuLayout::Cell(1,0);
+        static_assert(MenuLayout::Tab(0).x==MenuLayout::details.x && MenuLayout::Cell(0,0).x==MenuLayout::details.x);
+        static_assert(MenuLayout::resume.x+MenuLayout::resume.width==bodyRight.x+bodyRight.width);
+        static_assert(MenuLayout::guide.y==MenuLayout::resume.y && MenuLayout::guide.height==MenuLayout::details.height);
+        static_assert(MenuLayout::resume.y+MenuLayout::resume.height+16 <= board.y+board.height);
+        constexpr auto row=SeedShopLayout::ReceiptRow(218);
+        constexpr auto plus=SeedShopLayout::QuantityButton(1);
+        static_assert(row.x-SeedShopLayout::shopReceipt.x==kFrameTextInset && row.x+row.width==plus.x+plus.width);
+        FarmContestPresentationSystem::Frame result{};
+        result.comparison.valid=result.comparison.staged=result.comparison.passed=true;
+        const auto review=FarmContestStageLayout::kResultReviewButton;
+        assert(review.y+review.height+kFrameTextInset<=FarmContestStageLayout::kResultPanelTop+FarmContestStageLayout::ResultPanelHeight(result));
+    }
+    {
+        constexpr Rect slot{40,50,200,36};
+        for (Vector2 natural : {Vector2{32,24},Vector2{400,38},Vector2{86,88}}) {
+            const auto fit=FitText(slot,natural,TextAlign::Center);
+            assert(std::abs(Center(fit).x-Center(slot).x)<.001f && std::abs(Center(fit).y-Center(slot).y)<.001f);
+            assert(fit.width<=slot.width-20 && fit.height<=slot.height);
+            assert(FitText(slot,natural,TextAlign::Left).x==slot.x+10);
+        }
+        assert(FitText({0,0,16,40},{50,24},TextAlign::Center).width==0);
+    }
     {
         using namespace farm::presentation;
         constexpr std::array overlay{Screen::FirstPerson, Screen::Guide, Screen::Lesson, Screen::Gap, Screen::Audio,
@@ -1417,6 +1443,21 @@ int main() {
         }
     }
     assert(kAsciiY + 128 <= 4096);
+    for(int speed : {1,2,4}) {
+        View rail;
+        BuildFieldShopEntry(rail,true);
+        BuildFieldStorageEntry(rail,true);
+        BuildSpeedChoices(rail,SpeedPlacement::RightRail,true,true,static_cast<float>(speed));
+        assert(rail.count==5);
+        for(std::size_t i=0;i<rail.count;++i) {
+            const auto& item=rail.items[i];
+            const auto box=HUDLayout::UtilitySlot(static_cast<int>(i));
+            const auto hit=rail.Hit({box.x+box.width/2,box.y+box.height/2});
+            assert(hit.action==(i==0 ? Action::OpenSeedShop : i==1 ? Action::HarvestDisplay : Action::Speed));
+            if(i>=2) assert(hit.argument==(1<<static_cast<int>(i-2)) && item.selected==(hit.argument==speed));
+            assert(separated(item.rect,HUDLayout::UtilitySlot(5)));
+        }
+    }
     for (bool paused : {false,true}) for (bool canEdit : {false,true})
     for (bool canControlTime : {false,true})
     for (float speed : {1.0f,2.0f,4.0f,3.0f,std::numeric_limits<float>::quiet_NaN()}) {

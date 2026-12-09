@@ -3,6 +3,7 @@ import json
 import math
 import re
 import statistics
+from collections import defaultdict
 import sys
 import tempfile
 import unittest
@@ -71,8 +72,20 @@ class FarmMeadow(unittest.TestCase):
                     mid=tuple(round((a[k]+c[k])/2,6) for k in (0,2))
                     bases[mid]=uv[0][1]
             return bases
-        self.assertEqual(roots(near),roots(far))
-        self.assertEqual(len(roots(far)),meadow.ROWS*meadow.COLUMNS)
+        bases=roots(far)
+        self.assertEqual(roots(near),bases)
+        shoots=defaultdict(list)
+        for pos,phase in bases.items():
+            shoots[phase].append(pos)
+        self.assertEqual(len(shoots),meadow.ROWS*meadow.COLUMNS)
+        for group in shoots.values():
+            self.assertEqual(len(group),3)
+            self.assertLessEqual(max(math.dist(a,b) for a in group for b in group),2*meadow.BASE_SPREAD+.000002)
+        centers=[tuple(map(statistics.mean,zip(*group))) for group in shoots.values()]
+        nearest=[min(math.dist(a,b) for b in centers if b!=a) for a in centers]
+        # Both adjacent plants and more open ground must survive in the same tile.
+        q=statistics.quantiles(nearest,n=4)
+        self.assertGreater(q[2]/q[0],1.65)
         for mesh,name,budget in ((near,'near',2800),(far,'far',1000)):
             self.assertLessEqual(len(mesh.triangles),budget)
             self.assertGreater(sum(t[-1]=='seed' for t in mesh.triangles),0)
@@ -109,17 +122,28 @@ class FarmMeadow(unittest.TestCase):
                 else:
                     self.fail('No visible ground triangle at sampled meadow position')
 
-    def test_only_exposed_edges_shorten(self):
+    def test_density_contour_crosses_tile_interiors_without_seams(self):
         layout=json.loads((OUT/'grass_layout.json').read_text())
         x0,_,z0,_=farm.GRASS_BOUNDS
         cells={(round((p['position'][0]-x0)/farm.grass.PATCH_SPACING),
                 round((p['position'][2]-z0)/farm.grass.PATCH_SPACING)):p for p in layout['patches']}
         self.assertEqual(len(cells),len(layout['patches']))
-        self.assertTrue(any(p['exposedEdges']==0 for p in cells.values()))
-        self.assertTrue(any(p['exposedEdges']!=0 for p in cells.values()))
+        self.assertEqual(layout['version'],2)
+        self.assertTrue(any(min(p['plantingMargins'])>2.4 for p in cells.values()))
+        crossings=[]
         for (x,z),p in cells.items():
-            for dx,dz,bit in ((-1,0,1),(1,0,2),(0,-1,4),(0,1,8)):
-                self.assertEqual(bool(p['exposedEdges']&bit),(x+dx,z+dz) not in cells)
+            m=p['plantingMargins']
+            for neighbor,edge,opposite in (((x+1,z),m[2::3],slice(0,None,3)),
+                                           ((x,z+1),m[6:],slice(0,3))):
+                if neighbor in cells:
+                    self.assertEqual(edge,cells[neighbor]['plantingMargins'][opposite])
+                else:
+                    self.assertLessEqual(max(edge),0)
+            for i,j in ((0,1),(1,2),(3,4),(4,5),(0,3),(3,6)):
+                if m[i]*m[j]<0:
+                    crossings.append(int(10*m[i]/(m[i]-m[j])))
+        self.assertGreater(len(crossings),100)
+        self.assertEqual(set(crossings),set(range(10)))
 
     def test_ground_and_path_share_turf_only(self):
         with Image.open(ROOT/'project/Resources/title/countryside_atlas.png') as old, Image.open(OUT/'meadow_land.png') as new:

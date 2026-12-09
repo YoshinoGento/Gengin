@@ -3,6 +3,7 @@
 #include "farm/core/FarmGrid.h"
 #include "farm/system/FarmIrrigationSystem.h"
 #include "farm/system/FarmEconomySystem.h"
+#include "farm/system/FarmHandToolPose.h"
 #include "3d/LineDrawer.h"
 #include <iostream>
 #include <fstream>
@@ -202,6 +203,30 @@ void Sowing() {
     const size_t full=f.fx.Read().size(); Check(full==FarmActionParticles::kCapacity,"fill pool");
     f.Use(FarmTool::Seed);
     Check(f.fx.Read().size()==full && f.Count(FieldGrain::Seed)==0 && f.grid.GetTile(6)->crop==CropType::Carrot,"full pool affected commit");
+}
+void WorkerTools() {
+    Field f; FarmerPose w{}; w.fieldWorker=true; w.feet=f.visual.GetTileCenter(f.grid,6);
+    const auto use=[&](FarmTool tool) {f.fx.OnTool(f.tools.ApplyToolDetailed(f.grid,tool,CropType::Carrot,f.economy,1),f.grid,f.visual,&w);};
+    const auto tick=[&](float dt) {f.fx.Update(f.grid,f.water,f.visual,dt,0,true,&w);};
+    use(FarmTool::Hoe);
+    const auto* stroke=f.fx.HoeStrokes(f.grid)->Active();
+    Check(stroke && stroke->handheld && handtool::Hoe(hoeing::kLift,0).arm<handtool::Hoe(hoeing::kHit,0).arm,"hand hoe windup");
+    for(int i=0;i<4;++i) tick(.09f);
+    Check(f.Count(FieldGrain::Clod)>0,"missing hand hoe contact");
+    w.carriesHoe=false; w.carriesCan=true; use(FarmTool::Water);
+    const auto moisture=f.grid.GetTile(6)->moisture;
+    tick(.1f); tick(.1f); w.yaw=1.4f; w.feet.x+=.2f; tick(.021f);
+    int released=0;
+    for(const auto& d:f.fx.Read()) if(d.kind==FieldGrain::PourDrop && d.age>=0) {
+        const auto rose=handtool::Can(w,watering::kTip).rose;
+        Check(std::abs(rose.x-(d.position.x-d.velocity.x*d.age))<.001f &&
+              std::abs(rose.z-(d.position.z-d.velocity.z*d.age))<.001f,"drop detached after turn");
+        ++released;
+    }
+    Check(released==1,"first release timing");
+    w.carriesCan=false;
+    for(int i=0;i<7;++i) tick(.1f);
+    Check(f.Count(FieldGrain::PourDrop)==0 && f.grid.GetTile(6)->moisture==moisture,"unequipped can spilled or changed soil");
 }
 void HandWater() {
     using namespace watering;
@@ -480,7 +505,7 @@ void Trace(const char* path) {
 }
 }
 int main(int argc,char** argv) try {
-    ContactSounds(); Tools(); Water(); FirstArrival(); PondArrival(); DirectionalSoilArrival(); Sowing(); HandWater(); HoeContact(); BasketSpill(); HarvestSizes();
+    ContactSounds(); Tools(); Water(); FirstArrival(); PondArrival(); DirectionalSoilArrival(); Sowing(); WorkerTools(); HandWater(); HoeContact(); BasketSpill(); HarvestSizes();
     if (argc==3 && std::string_view(argv[1])=="--trace") Trace(argv[2]);
     std::cout<<"PASS: committed tools, sowing, can pose, drops, rebound, soaking, every crop, water paths, preview, capacity and geometry\n";
     return 0;

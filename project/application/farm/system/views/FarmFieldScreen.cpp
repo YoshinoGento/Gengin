@@ -119,8 +119,8 @@ void FarmRuntimeController::BuildFieldScreen(const FarmRuntimeContext &s) {
         view_.compactHUD = true;
         view_.simpleField = true;
         view_.Add(Label::WalkLeave, {24, 24, 190, 44}, {Action::WalkToggle});
-        view_.Add(Label::WalkKeys, {24, 618, 412, 38});
-        view_.Add(Label::WalkMouse, {24, 660, 412, 38});
+        view_.Heading(Label::WalkKeys, {24, 618, 412, 38});
+        view_.Heading(Label::WalkMouse, {24, 660, 412, 38});
         return;
     }
     const auto hud = s.host.BuildFarmHUDViewData();
@@ -150,6 +150,10 @@ void FarmRuntimeController::BuildFieldToolbar(const FarmRuntimeContext &s, const
         farmui::BuildTimeAdvanceControl(
             view_, timeAdvance, !s.farmProgressionSystem.IsCleared() && !s.farmProgressionSystem.IsFreeFarming());
     if (!fieldDetails_) {
+        if (!s.host.IsFollowingPlayer() && !timeAdvance.status.active && !s.farmProgressionSystem.IsCleared()) {
+            farmui::BuildFieldStorageEntry(view_,true);
+            farmui::BuildSpeedChoices(view_,farmui::SpeedPlacement::RightRail,true,!held,s.farmDateSystem.GetTimeScale());
+        }
         view_.IconButton(Label::Terrain, farmui::HUDIcon::Terrain, {260, 24, 52, 52}, {Action::TerrainField},
                          !s.farmProgressionSystem.IsCleared());
         if (held)

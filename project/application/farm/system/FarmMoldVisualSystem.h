@@ -1,4 +1,7 @@
 #pragma once
+#ifdef FARM_TERRACE_WORKSHOP
+#include "farm/lab/FarmWorkshopLand.h"
+#endif
 #include "farm/core/FarmGrid.h"
 #include "farm/system/FarmVisualSystem.h"
 #include "farm/system/FarmFungicideSystem.h"
@@ -8,7 +11,11 @@
 namespace farm {
 // One entry per bed in the largest playable farm (5x6). Nothing here is serialized.
 struct FarmMoldFrame {
+#ifdef FARM_TERRACE_WORKSHOP
+    static constexpr int kBeds = workshop::capacity;
+#else
     static constexpr int kBeds = 30;
+#endif
     struct Bed { Vector3 root{}; float unit{}, stain{}, puff{}; int index{}; bool shield{}; };
     std::array<Bed, kBeds> beds{};
     std::size_t count{};

@@ -65,6 +65,14 @@ void FarmRuntimeController::InitializeEdition() {
     firstCropTrial_=std::filesystem::is_regular_file("Settings/runtime/first_crop_trial.flag",error);
     fpsEdition_=std::filesystem::is_regular_file("Settings/runtime/first_person.flag",error);
     fpsAutoEnter_=fpsEdition_;
+#ifdef FARM_TERRACE_WORKSHOP
+    fpsAutoEnter_=false; // Open on the editable plot. F7 is a deliberate visit to the pier.
+    designEdition_=fpsEdition_ && std::filesystem::is_regular_file("Settings/runtime/design_plot.flag",error);
+    designStart_=designEdition_;
+    exhibitReturn_.reset();
+    exhibitRestartSeconds_=0.f;
+    plot_={};
+#endif
     if (fpsEdition_) flow_.Continue();
     mainGameOnly_ = std::filesystem::is_regular_file("Settings/runtime/main_game.flag", error);
     if (!mainGameOnly_ && std::filesystem::is_regular_file("Settings/runtime/system_experience.flag", error)) {
@@ -467,10 +475,11 @@ bool FarmRuntimeController::FrameFarm(const FarmRuntimeContext& s, bool followPl
     const float halfZ = static_cast<float>(grid.GetHeight())*pitch*0.5f;
     // Include every editable height and modest crop headroom, not only the current two corner tiles.
     constexpr float cropHeadroom = 0.8f;
-    const Vector3 minimum{layout.center.x-halfX, layout.center.y +
-        FarmToolActionSystem::kMinimumHeightLevel*layout.heightStep, layout.center.z-halfZ};
-    const Vector3 maximum{layout.center.x+halfX, layout.center.y +
-        FarmToolActionSystem::kMaximumHeightLevel*layout.heightStep+cropHeadroom, layout.center.z+halfZ};
+    const auto center=s.farmVisualSystem.BoardCenter(grid);
+    const Vector3 minimum{center.x-halfX, center.y +
+        FarmToolActionSystem::kMinimumHeightLevel*layout.heightStep, center.z-halfZ};
+    const Vector3 maximum{center.x+halfX, center.y +
+        FarmToolActionSystem::kMaximumHeightLevel*layout.heightStep+cropHeadroom, center.z+halfZ};
     const auto& projection = s.host.ReadCamera()->GetProjectionMatrix();
     farm::OverviewPose pose;
     constexpr farm::OverviewFrame kBriefingFrame{0.06f, 0.16f, 0.94f, 0.66f};

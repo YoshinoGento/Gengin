@@ -188,7 +188,9 @@ bool FarmRuntimeController::UpdateHoePractice(const FarmRuntimeContext& s,const 
     const auto* fw=Framework::GetInstance();
     const auto* clock=fw ? fw->GetFrameClock() : nullptr;
     const auto step=lesson_->HoePractice();
-    lesson_->Tick(clock ? clock->GetRealDeltaSeconds() : 0);
+    const float dt=clock ? clock->GetRealDeltaSeconds() : 0;
+    lesson_->Tick(dt);
+    lesson_->ObserveTomatoGrowth(dt,s.farmGrowthSystem);
     const auto hit=inside ? view_.Hit(pointer_) : farmui::Request{};
     const bool accept=input.TriggerKey(InputKey::Enter) || input.TriggerGamepadButton(InputGamepadButton::A);
     const bool back=input.TriggerKey(InputKey::Escape) || input.TriggerGamepadButton(InputGamepadButton::B);
@@ -196,7 +198,7 @@ bool FarmRuntimeController::UpdateHoePractice(const FarmRuntimeContext& s,const 
     const bool desk=step==H::ContestDesk;
     const bool confirming=step==H::ConfirmSubmission;
     auto choice=click ? hit : farmui::Request{};
-    if (step==H::Picked || shelf || desk || confirming) {
+    if (step==H::Picked || shelf || desk || confirming || lesson_->ShowsPracticeSpeed()) {
         const auto move=farm::ReadFieldStep(input,true);
         const int dir=move.x ? move.x : move.y;
         if (click) focusedItem_=-1;
@@ -206,10 +208,12 @@ bool FarmRuntimeController::UpdateHoePractice(const FarmRuntimeContext& s,const 
     }
     const auto pointedBed=[&]() { return inside ? PointedPracticeBed(s) : -1; };
     const bool leaveReceipt=back && desk && lesson_->ReadPracticeDesk().stage==FarmContestSubmissionSystem::EntryStage::Submitted;
-    if (choice.action==A::LessonExit || (step==H::TomatoPlanted && accept) || leaveReceipt || (back && !shelf && !desk && !confirming && step!=H::HarvestTips && step!=H::BuySeed && !shopKeyFocus_)) {
+    if (choice.action==A::LessonExit || (step==H::SpeedDone && accept) || leaveReceipt || (back && !shelf && !desk && !confirming && step!=H::HarvestTips && step!=H::BuySeed && !shopKeyFocus_)) {
         lesson_.reset(); focusedItem_=-1; shopKeyFocus_=false;
         s.host.ApplyCameraPose(practiceReturnPose_,!practiceReturnFollow_);
         s.host.SetUsePlayerCamera(practiceReturnFollow_);
+    } else if (lesson_->ShowsPracticeSpeed()) {
+        if (choice.action==A::Speed) lesson_->SetPracticeSpeed(choice.argument);
     } else if (step==H::Tips && (accept || (click && hit.action==A::LessonAgain))) {
         if (lesson_->ContinueToSeeds()) ui_.PreparePracticeFilm(farmui::FieldFilm::Seed);
     } else if (step==H::SeedTips && (accept || (click && hit.action==A::LessonAgain))) {

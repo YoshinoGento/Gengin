@@ -3,9 +3,9 @@
 #include <cstdint>
 #include <string_view>
 namespace farmui {
-inline constexpr char kAtlasContract[] = "FarmRuntimeAtlas:sha256:58079a9a287ff5dd0f957a70c9ba06689b6b691ba938407c5412045aaa02c211";
-inline constexpr std::uint64_t kAtlasFingerprint = 3597131717184702930ULL;
-inline constexpr std::uint64_t kAtlasByteCount = 2889115ULL;
+inline constexpr char kAtlasContract[] = "FarmRuntimeAtlas:sha256:b8a21659192f9365f63469186e3eeae9eac0e8ebf7eea9caffd0d3a546104ddb";
+inline constexpr std::uint64_t kAtlasFingerprint = 13720499146434119072ULL;
+inline constexpr std::uint64_t kAtlasByteCount = 3104072ULL;
 enum class Label {
     Menu,
     Farm,
@@ -1170,16 +1170,20 @@ enum class Label {
     PracticeUseEmptyBed,
     PracticeTomatoSown,
     EnterTour,
+    PracticeSpeedStart,
+    PracticeSpeedWatch,
+    PracticeSpeedRestore,
+    PracticeSpeedDone,
 };
 struct AtlasRect { float x, y, width, height; };
-inline constexpr AtlasRect MoistureDialUV(int percent,bool hot) noexcept { return {float(1320 + (percent % 51) * 44), float(3788 + ((hot ? 2 : 0) + percent / 51) * 44),40,40}; }
+inline constexpr AtlasRect MoistureDialUV(int percent,bool hot) noexcept { return {float(1320 + (percent % 51) * 44), float(3830 + ((hot ? 2 : 0) + percent / 51) * 44),40,40}; }
 inline constexpr int kGrowthSteps = 20;
 inline constexpr AtlasRect GrowthRingUV(int step, bool harvestable) noexcept {
     const int frame = (harvestable ? kGrowthSteps + 2 : 0) + (step >= 0 && step <= kGrowthSteps ? step + 1 : 0);
-    return {float(1320 + frame * 52), 3964, 48, 48};
+    return {float(1320 + frame * 52), 4006, 48, 48};
 }
-inline constexpr std::array<AtlasRect, 2> kCheerBubbleUV = {{{0, 3916, 352, 132}, {360, 3916, 352, 132}}};
-inline constexpr std::array<AtlasRect, 1163> kLabels = {{
+inline constexpr std::array<AtlasRect, 2> kCheerBubbleUV = {{{0, 3958, 352, 132}, {360, 3958, 352, 132}}};
+inline constexpr std::array<AtlasRect, 1167> kLabels = {{
     {0.0f, 0.0f, 160.0f, 38.0f},
     {164.0f, 0.0f, 160.0f, 38.0f},
     {328.0f, 0.0f, 160.0f, 38.0f},
@@ -2343,11 +2347,113 @@ inline constexpr std::array<AtlasRect, 1163> kLabels = {{
     {2259.0f, 3746.0f, 316.0f, 38.0f},
     {2579.0f, 3746.0f, 342.0f, 38.0f},
     {2925.0f, 3746.0f, 134.0f, 38.0f},
+    {3063.0f, 3746.0f, 316.0f, 38.0f},
+    {3383.0f, 3746.0f, 368.0f, 38.0f},
+    {0.0f, 3788.0f, 316.0f, 38.0f},
+    {320.0f, 3788.0f, 368.0f, 38.0f},
 }};
 inline constexpr float kAtlasWidth = 3840.0f;
-inline constexpr float kAsciiY = 3788.0f;
+inline constexpr float kAsciiY = 3830.0f;
+struct GlyphInk { unsigned char left, top, right, bottom; };
+inline constexpr std::array<GlyphInk, 95> kAsciiInk = {{
+    {0, 0, 0, 0},
+    {4, 10, 10, 27},
+    {2, 9, 11, 15},
+    {1, 8, 13, 28},
+    {2, 7, 13, 30},
+    {1, 9, 13, 28},
+    {1, 9, 13, 28},
+    {1, 8, 6, 15},
+    {5, 9, 11, 29},
+    {2, 9, 9, 29},
+    {1, 12, 13, 26},
+    {2, 14, 12, 25},
+    {1, 23, 7, 30},
+    {1, 17, 13, 20},
+    {1, 23, 6, 28},
+    {2, 9, 13, 28},
+    {2, 9, 13, 27},
+    {2, 9, 11, 28},
+    {2, 10, 13, 27},
+    {2, 9, 13, 27},
+    {2, 10, 13, 28},
+    {2, 9, 13, 27},
+    {2, 9, 13, 27},
+    {2, 10, 13, 28},
+    {0, 10, 13, 28},
+    {2, 10, 13, 28},
+    {5, 13, 9, 28},
+    {5, 14, 10, 27},
+    {2, 8, 13, 29},
+    {1, 15, 12, 22},
+    {2, 8, 13, 28},
+    {2, 9, 12, 27},
+    {1, 9, 13, 27},
+    {1, 11, 13, 28},
+    {1, 11, 13, 28},
+    {1, 10, 12, 28},
+    {2, 11, 13, 28},
+    {2, 11, 13, 27},
+    {2, 9, 13, 27},
+    {1, 10, 14, 28},
+    {1, 10, 13, 28},
+    {3, 10, 11, 27},
+    {0, 10, 13, 27},
+    {0, 10, 13, 27},
+    {1, 10, 12, 27},
+    {0, 10, 12, 28},
+    {1, 10, 13, 28},
+    {1, 10, 13, 28},
+    {1, 10, 13, 28},
+    {1, 10, 13, 27},
+    {1, 10, 13, 28},
+    {1, 10, 13, 27},
+    {2, 11, 13, 28},
+    {1, 10, 13, 28},
+    {1, 10, 12, 28},
+    {0, 10, 13, 28},
+    {1, 10, 12, 28},
+    {2, 10, 13, 28},
+    {1, 11, 13, 28},
+    {3, 10, 12, 29},
+    {1, 10, 13, 29},
+    {2, 10, 11, 28},
+    {3, 9, 12, 14},
+    {2, 28, 12, 31},
+    {1, 8, 7, 13},
+    {1, 16, 12, 28},
+    {2, 10, 12, 28},
+    {2, 15, 12, 28},
+    {1, 10, 13, 28},
+    {2, 15, 12, 28},
+    {2, 11, 12, 28},
+    {2, 15, 13, 30},
+    {1, 10, 12, 28},
+    {4, 11, 10, 28},
+    {1, 11, 12, 30},
+    {2, 10, 12, 28},
+    {4, 10, 10, 28},
+    {1, 16, 13, 28},
+    {2, 15, 12, 28},
+    {2, 15, 12, 28},
+    {2, 15, 13, 31},
+    {2, 14, 13, 30},
+    {3, 16, 13, 28},
+    {2, 16, 12, 28},
+    {2, 13, 12, 28},
+    {1, 15, 12, 27},
+    {2, 15, 13, 28},
+    {1, 15, 13, 28},
+    {2, 16, 12, 28},
+    {2, 15, 12, 31},
+    {2, 15, 12, 28},
+    {3, 8, 11, 29},
+    {6, 6, 9, 31},
+    {2, 8, 10, 29},
+    {1, 7, 13, 12},
+}};
 #ifdef _DEBUG
-inline constexpr std::array<std::u8string_view, 641> kGoalDebugText = {{
+inline constexpr std::array<std::u8string_view, 645> kGoalDebugText = {{
     u8"害虫の予兆：畑を確認",
     u8"害虫発生：畑を確認",
     u8"虫取り網で駆除",
@@ -2989,6 +3095,10 @@ inline constexpr std::array<std::u8string_view, 641> kGoalDebugText = {{
     u8"耕してある空き畝を選ぼう",
     u8"この畝にトマトの種をまいた",
     u8"農場を散策",
+    u8"右の２倍か４倍で育てよう",
+    u8"トマトの生育メーターを見よう",
+    u8"芽が育った。１倍に戻そう",
+    u8"１倍に戻った。練習はここまで",
 }};
 #endif
 }

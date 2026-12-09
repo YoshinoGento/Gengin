@@ -199,7 +199,7 @@ void SetLocalizedTexture(Sprite& sprite, Texture2DHandle handle, const Rect& bou
     if (natural.x <= 0 || natural.y <= 0) return;
     const float scale = (std::min)({maximumScale, bounds.width / natural.x, bounds.height / natural.y});
     const Vector2 size{natural.x * scale, natural.y * scale};
-    sprite.SetPosition({bounds.x, bounds.y + (bounds.height - size.y) * 0.5f});
+    sprite.SetPosition({bounds.x + (bounds.width-size.x)*0.5f, bounds.y + (bounds.height - size.y) * 0.5f});
     sprite.SetSize(size);
 }
 }
@@ -232,12 +232,13 @@ void FarmHUD::TextRun::Set(const BitmapFont& font, std::string_view value, const
     const float scale = (std::min)({maximumScale, bounds.height / glyphSize.y,
         bounds.width / (glyphSize.x * static_cast<float>(value.size()))});
     const float advance = glyphSize.x * scale;
+    const float left = bounds.x + (bounds.width-advance*static_cast<float>(value.size()))*.5f;
     for (char character : value) {
         Vector2 leftTop{}, size{};
         if (!font.TryGetGlyphRect(character, leftTop, size)) continue;
         Sprite& glyph = glyphs[count];
         glyph.SetTextureRect(leftTop, size);
-        glyph.SetPosition({bounds.x + static_cast<float>(count) * advance,
+        glyph.SetPosition({left + static_cast<float>(count) * advance,
             bounds.y + (bounds.height - size.y * scale) * 0.5f});
         glyph.SetSize({size.x * scale, size.y * scale});
         glyph.SetColor(color);
@@ -549,7 +550,7 @@ void FarmHUD::UpdateCropPieMenu() {
         ConfigureSurface(cropPiePanels_[i], {position.x, position.y, kPiePanelSize.x, kPiePanelSize.y},
             fieldsign::Button(kPiePanelSize.x,kPiePanelSize.y,crop == viewData_.selectedSeedCrop,hovered));
         SetLocalizedTexture(localizedCropPieNames_[i], cropTextureHandles_[CropTextureIndex(crop)],
-            {position.x + 30, position.y + 9, kPiePanelSize.x - 48, 37}, 0.95f);
+            {position.x + 18, position.y + 9, kPiePanelSize.x - 36, 37}, 0.95f);
         localizedCropPieNames_[i].SetColor(hovered ? kSelectedSlotTextColor : kTextColor);
         SetLocalizedTexture(localizedCropPieTraits_[i], cropPieTraitTextureHandles_[i],
             {position.x + 18, position.y + 46, kPiePanelSize.x - 36, 28}, 0.72f);

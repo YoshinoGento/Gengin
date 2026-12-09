@@ -6,6 +6,7 @@
 #include "farm/system/FarmIrrigationSystem.h"
 #include "farm/render/FarmSoilSurface.h"
 #include "farm/render/FarmCanalCorner.h"
+#include "farm/lab/FarmWorkshopLand.h"
 #include "environment/VegetationWind.h"
 #include <array>
 #include <cmath>
@@ -80,7 +81,12 @@ inline FarmWindPose CropWindPose(const FarmMeshPart& part, const vegetation::Win
 }
 struct FarmTileMeshParts {
 	// Soil: at most 26 patches plus either one planted bed or four boundary strips.
+#ifdef FARM_TERRACE_WORKSHOP
+    // Nine split soil quads with two layers plus the four grass boundary strips.
+    std::array<FarmMeshPart, 48> parts{};
+#else
 	std::array<FarmMeshPart, 32> parts{};
+#endif
 	std::size_t count = 0;
 };
 
@@ -290,7 +296,7 @@ inline FarmTileMeshParts BuildFarmTileMeshParts(
 	if (!visual.valid || !tile) { return result; }
 	const auto& layout = visualSystem.GetLayout();
 	const float cellHalf = (layout.tileSize + layout.tileGap) * 0.5f;
-	const float groundBottom = layout.center.y - kEarthDepth;
+	const float groundBottom = visual.center.y - tile->heightLevel*layout.heightStep - kEarthDepth;
 	const float half = visual.halfExtent;
 	const auto add = [&](const Vector3& position, const Vector3& scale, const Vector4& color, bool water = false, Vector2 slope = {}, FarmMeshShape shape = FarmMeshShape::Box, FarmMeshSurface surface = FarmMeshSurface::None, float rotation = 0.f) {
 		if (result.count >= result.parts.size() || !std::isfinite(position.x) ||
@@ -309,15 +315,19 @@ inline FarmTileMeshParts BuildFarmTileMeshParts(
 		const float wetness = visual.soilWetness;
 		// Early moisture changes should read from the overview without making fully wet soil black.
 		const float dampTone = wetness * (2.f - wetness);
-		const Vector4 soil = uncultivated
+        const bool path=tile->footpath && uncultivated;
+        const bool meadow=layout.creativeMeadow && uncultivated && workshop::InMeadow(grid.GetWidth(),index);
+		const Vector4 soil = path ? Vector4{.53f,.45f,.31f,1.f} : meadow ? Vector4{.32f,.46f,.20f,1.f} : uncultivated
 			? Vector4{0.27f - 0.08f * wetness, 0.57f - 0.15f * wetness, 0.13f, 1.0f}
 			: Vector4{0.58f - 0.37f * dampTone, 0.36f - 0.24f * dampTone, 0.18f - 0.11f * dampTone, 1.0f};
 		const Vector4 earth{0.43f - 0.16f * wetness, 0.24f - 0.10f * wetness, 0.10f, 1.0f};
-		const auto topSurface = uncultivated ? FarmMeshSurface::Grass : FarmMeshSurface::Soil;
+		const auto topSurface = path ? FarmMeshSurface::Earth : uncultivated ? FarmMeshSurface::Grass : FarmMeshSurface::Soil;
 		const auto surface = BuildFarmSoilSurface(grid, index, visualSystem);
 		if (!surface.valid) { return {}; }
 		bool flat = true;
 		for (const auto& point : surface.points) { flat &= std::abs(point.y - visual.center.y) < 0.000001f; }
+        // Unedited lowland uses the continuous scenic turf; keep slopes, paths and tilled beds.
+        if(layout.meadowExhibit && meadow && flat && !path && tile->heightLevel==0) return result;
 		if (flat) {
 			const float bodyTop = visual.center.y - kTopThickness;
 			add({visual.center.x, (groundBottom + bodyTop) * 0.5f, visual.center.z},
@@ -348,6 +358,7 @@ inline FarmTileMeshParts BuildFarmTileMeshParts(
 			}
 		}
 		if (uncultivated) {
+            if(meadow || path) return result;
 			// Inset within the shared flat plateau: ramps and water connections remain untouched.
 			const float edge = half * 0.80f;
 			const float width = half * 0.032f;

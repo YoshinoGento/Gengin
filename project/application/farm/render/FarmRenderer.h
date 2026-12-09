@@ -7,6 +7,9 @@
 #include "farm/system/FarmCarrotPull.h"
 #include <memory>
 #include <vector>
+#ifdef FARM_TERRACE_WORKSHOP
+#include "farm/lab/FarmWorkshopLand.h"
+#endif
 
 class Object3d;
 class Object3dCommon;
@@ -53,9 +56,18 @@ private:
 	bool visible_ = true;
 	int lastDrawTileCount_ = 0;
 	// Thirty editable cells, including the worst-case 32 surface parts per cell.
+#ifdef FARM_TERRACE_WORKSHOP
+    static constexpr std::size_t kMaximumParts = workshop::capacity * std::tuple_size_v<decltype(FarmTileMeshParts::parts)>;
+#else
 	static constexpr std::size_t kMaximumParts = 30 * 32;
+#endif
 	static constexpr std::size_t kMaximumTargetParts = 16;
+#ifdef FARM_TERRACE_WORKSHOP
+    static constexpr std::size_t kMaximumCropParts = workshop::capacity *
+        (std::tuple_size_v<decltype(FarmCropMeshParts::parts)> + std::tuple_size_v<decltype(FarmRepellentMeshParts::parts)>);
+#else
 	static constexpr std::size_t kMaximumCropParts = kMaximumParts * 2;
+#endif
 	static constexpr std::size_t kMaximumHarvestParts = 40;
 	Object3dCommon* common_ = nullptr; // Framework-owned, outlives scene.
 	std::array<Model*,kFarmMeshPaths.size()> meshModels_{}; // ModelManager-owned; shared by all tiles.

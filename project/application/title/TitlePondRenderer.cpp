@@ -80,7 +80,7 @@ void TitlePondRenderer::Finalize() noexcept {
     snapshot_.Reset(); pipeline_.Reset(); root_.Reset();
     dx_ = nullptr; srv_ = nullptr; snapshotState_ = D3D12_RESOURCE_STATE_COPY_DEST;
 }
-bool TitlePondRenderer::Draw(const PondFrame& frame, std::uint32_t reflectionSrv) {
+bool TitlePondRenderer::Draw(const PondFrame& frame, std::uint32_t reflectionSrv, float titleOpacity) {
     if (!dx_ || !srv_ || !snapshot_ || !root_ || !pipeline_) return false;
     auto* commands = dx_->GetCommandList();
     auto* source = dx_->GetRenderTextureResource();
@@ -95,7 +95,7 @@ bool TitlePondRenderer::Draw(const PondFrame& frame, std::uint32_t reflectionSrv
     values[14] = frame.nightAmount;
     const bool reflected = reflectionSrv != UINT32_MAX && srv_->IsAllocated(reflectionSrv);
     values[15] = reflected ? 1.0f : 0.0f;
-    values[16] = frame.waterColor.x; values[17] = frame.waterColor.y; values[18] = frame.waterColor.z; values[19] = 1;
+    values[16] = frame.waterColor.x; values[17] = frame.waterColor.y; values[18] = frame.waterColor.z; values[19] = titleOpacity;
     const std::array<Vector4,4> extras{frame.geometry,frame.inflow,frame.sunlight,frame.camera};
     for (std::size_t i=0; i<extras.size(); ++i) {
         values[20+i*4] = extras[i].x; values[21+i*4] = extras[i].y;

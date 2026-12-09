@@ -17,7 +17,7 @@ public:
     TitlePondRenderer& operator=(const TitlePondRenderer&) = delete;
     bool Initialize(DirectXCommon* dx, SrvManager* srv, TextureManager* textures);
     void Finalize() noexcept;
-    bool Draw(const PondFrame& frame, std::uint32_t reflectionSrv = UINT32_MAX);
+    bool Draw(const PondFrame& frame, std::uint32_t reflectionSrv, float titleOpacity);
 private:
     DirectXCommon* dx_ = nullptr;
     SrvManager* srv_ = nullptr;
