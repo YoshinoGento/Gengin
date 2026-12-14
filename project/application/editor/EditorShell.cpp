@@ -1,6 +1,7 @@
 #include "editor/EditorShell.h"
 
 #include "base/ImGuiManager.h"
+#include "base/GameCanvas.h"
 #include "base/Logger.h"
 #include "base/SrvManager.h"
 #include "base/WinApp.h"
@@ -15,6 +16,9 @@
 
 #ifdef USE_IMGUI
 #include "externals/imgui/imgui_internal.h"
+#include "editor/FarmRuleWindow.h"
+#include "editor/WorkshopControls.h"
+#include <cstdlib>
 #include <optional>
 #endif
 
@@ -27,6 +31,10 @@ EditorShell::~EditorShell() = default;
 
 void EditorShell::Initialize() {
 #ifdef USE_IMGUI
+	char workshopFlag[4]{};
+	size_t flagLength=0;
+	ruleLabOpen_=getenv_s(&flagLength,workshopFlag,sizeof(workshopFlag),"CG2_OPEN_RULE_LAB")==0 &&
+		flagLength==2 && workshopFlag[0]=='1';
 	engineDebugWindowManager_ = std::make_unique<EngineDebugWindowManager>();
 	postEffectDebugWindow_ = std::make_unique<PostEffectDebugWindow>();
 	skinningDebugWindow_ = std::make_unique<SkinningDebugWindow>();
@@ -69,14 +77,26 @@ void EditorShell::Draw(
     const bool timeAdvanceWasOpen = showFarmTimeAdvanceLive_;
 #endif
 	DrawMainMenuBar();
+	if(ruleLabOpen_){
+		const auto farmDock=ImGui::GetID("FarmEditorDockSpace");
+		if(ImGui::DockBuilderGetNode(farmDock))ImGui::DockSpace(farmDock,{},ImGuiDockNodeFlags_KeepAliveOnly);
+		if(!ruleLab_)ruleLab_=std::make_unique<editor::FarmRuleWindow>(editorSettings_.WorkshopPanels());
+		ruleLab_->Draw(ruleLabOpen_);
+		settingsDirty_|=editorSettings_.SetWorkshopPanels(ruleLab_->VisiblePanels());
+		return;
+	}
 	editor::GamePlayEditorScene* playScene = dynamic_cast<editor::GamePlayEditorScene*>(currentScene);
 	if (playScene) {
 		playScene->GetEditorBridge().BuildViewModel(gamePlayEditorViewModel_);
-		HandleFarmDocumentShortcut(*playScene);
-		if (!playScene->IsFarmGameMode()) { HandleFarmHistoryShortcuts(*playScene); }
+		if (!playScene->IsFarmGameMode()) {
+			HandleFarmDocumentShortcut(*playScene);
+			HandleFarmHistoryShortcuts(*playScene);
+		}
 		DrawFarmToolbar(*playScene);
 	}
-	const bool gameMode = playScene && playScene->IsFarmGameMode();
+	auto* pointerTarget = dynamic_cast<scene::ViewportInputTarget*>(currentScene);
+	const bool gameMode = (playScene && playScene->IsFarmGameMode()) ||
+		(pointerTarget && pointerTarget->NeedsCenteredGameView());
 	const ImGuiID dockspaceId = ImGui::GetID("FarmEditorDockSpace");
 	if (rebuildLayoutRequested_ && !gameMode) {
 		BuildDefaultFarmLayout(dockspaceId);
@@ -110,18 +130,18 @@ void EditorShell::Draw(
 			*srvManager,
 			postEffectSystem->GetFinalDisplaySrvIndex(),
 			{
-				static_cast<float>(WinApp::kClientWidth),
-				static_cast<float>(WinApp::kClientHeight),
+				graphics::canvas::width,
+				graphics::canvas::height,
 			},
 			editorSettings_.GetLanguage(), gameMode);
 	}
 
-	if (auto* pointerTarget = dynamic_cast<scene::ViewportInputTarget*>(currentScene)) {
+	if (pointerTarget) {
 		const auto& viewport = gameViewportWindow_.GetFrameState();
 		scene::ViewportPointerInput pointer;
 		pointer.position = viewport.virtualMousePosition;
-		pointer.sourceResolution = {static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight)};
-		pointer.valid = viewport.imageVisible;
+		pointer.sourceResolution = {graphics::canvas::width, graphics::canvas::height};
+		pointer.valid = viewport.imageVisible && viewport.hovered;
 		pointer.pressed = viewport.leftClicked;
 		pointer.held = ImGui::IsMouseDown(ImGuiMouseButton_Left);
 		pointer.focused = viewport.focused;
@@ -141,6 +161,7 @@ void EditorShell::Draw(
 		viewportState.mousePosition,
 		viewportState.hovered,
 		viewportState.focused);
+	if (gameMode) { return; }
 	bridge.BuildViewModel(gamePlayEditorViewModel_);
 	if (viewportState.leftClicked) {
 		editor::GamePlayEditorCommand selectCommand;
@@ -163,7 +184,6 @@ void EditorShell::Draw(
 		gamePlayEditorViewModel_.farmGeneration,
 		static_cast<int>(gamePlayEditorViewModel_.farmTiles.size()));
 
-	if (gameMode) { return; }
 	DrawFarmHierarchy(*playScene);
 	DrawFarmController(*playScene);
 	DrawFarmHistory(*playScene);
@@ -216,6 +236,8 @@ Vector2 EditorShell::GetMousePositionInViewport() const {
 
 void EditorShell::DrawMainMenuBar() {
 #ifdef USE_IMGUI
+    std::optional<editor::workshop::Palette> workshopColors;
+    if(ruleLabOpen_)workshopColors.emplace();
 	if (!ImGui::BeginMainMenuBar()) {
 		return;
 	}
@@ -266,6 +288,7 @@ void EditorShell::DrawMainMenuBar() {
 	}
 
 	if (ImGui::BeginMenu(text("Window"))) {
+		ImGui::MenuItem("畑ルール工房",nullptr,&ruleLabOpen_);
 		if (ImGui::MenuItem(text("CG5 Demo"), nullptr, cg5DemoWindow_.IsOpen())) {
 			cg5DemoWindow_.SetOpen(!cg5DemoWindow_.IsOpen());
 		}

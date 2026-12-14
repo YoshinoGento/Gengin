@@ -54,6 +54,10 @@ void EditorSettings::Load() {
 			0,
 			kMaxWorkspaceLayoutVersion);
 	}
+	if (json.contains("workshopPanels") && json["workshopPanels"].is_number_unsigned()) {
+		const auto panels = json["workshopPanels"].get<std::uint64_t>();
+		if (panels <= editor::workshop::allPanels) SetWorkshopPanels(static_cast<unsigned>(panels));
+	}
 }
 
 bool EditorSettings::Save() const {
@@ -71,6 +75,7 @@ bool EditorSettings::Save() const {
 	json["theme"] = GetThemeName(theme_);
 	json["language"] = editor::GetEditorLanguageStorageName(language_);
 	json["workspaceLayoutVersion"] = workspaceLayoutVersion_;
+	json["workshopPanels"] = workshopPanels_;
 	return JsonFile::Save(kEditorSettingsPath, json);
 }
 
@@ -182,6 +187,13 @@ bool EditorSettings::SetLanguage(EditorLanguage language) noexcept {
 		return false;
 	}
 	language_ = language;
+	return true;
+}
+
+bool EditorSettings::SetWorkshopPanels(unsigned panels) noexcept {
+	panels &= editor::workshop::allPanels;
+	if (workshopPanels_ == panels) return false;
+	workshopPanels_ = panels;
 	return true;
 }
 

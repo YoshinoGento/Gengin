@@ -11,6 +11,6 @@ Leaf main(float4 pos:POSITION,float3 normal:NORMAL,float2 uv:TEXCOORD0,uint id:S
     float breeze=sin(brush.w*1.8-dot(root.xz,float2(.31,.18)));
     pos.xz+=float2(.072,.035)*lever*breeze;
     Leaf o;o.clip=mul(float4(root.xyz+pos.xyz*(tree?root.w:1),1),vp);o.uv=uv;
-    o.light=.76+.30*saturate(dot(normal,solar.xyz));
+    o.light=(.76+.30*saturate(dot(normal,solar.xyz)))*solar.w;
     return o;
 }

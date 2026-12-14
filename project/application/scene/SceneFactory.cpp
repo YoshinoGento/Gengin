@@ -11,6 +11,8 @@
  * シーン生成の実装
  */
 std::unique_ptr<BaseScene> SceneFactory::CreateScene(const std::string& sceneName) {
+    if (sceneName == "LANDSCAPE") return std::make_unique<LandscapeDesignScene>();
+    if (sceneName == "MAIN_MENU") return std::make_unique<TitleScene>();
 	if (sceneName == "TITLE") {
         wchar_t trial[2]{};
         if(GetEnvironmentVariableW(L"SUIRO_WATER_TRIAL",trial,2)==1 && trial[0]==L'1')

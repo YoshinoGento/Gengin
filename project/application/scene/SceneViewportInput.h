@@ -15,6 +15,7 @@ struct ViewportPointerInput {
 class ViewportInputTarget {
 public:
     virtual ~ViewportInputTarget() = default;
+    virtual bool NeedsCenteredGameView() const noexcept { return false; }
     virtual void SetViewportPointerInput(const ViewportPointerInput& input) noexcept = 0;
 };
 }

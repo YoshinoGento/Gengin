@@ -275,6 +275,27 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
 	<ClCompile Include="application\editor\EditorSettingsWindow.cpp" />
 	<ClCompile Include="application\editor\EditorSelectionSystem.cpp" />
 	<ClCompile Include="application\editor\EditorShell.cpp" />
+    <ClCompile Include="application\editor\FarmRuleCompiler.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="application\editor\FarmRuleWorkspace.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="application\editor\FarmRuleWindowLayout.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="application\editor\FarmRuleWindow.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="application\editor\FarmRuleCodeEditor.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="application\editor\WorkshopAssetsView.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="application\editor\WorkshopMesh.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
 	<ClCompile Include="application\editor\ConsoleWindow.cpp" />
 	<ClCompile Include="application\editor\FarmControllerWindow.cpp" />
 	<ClCompile Include="application\editor\FarmHierarchyWindow.cpp" />
@@ -709,6 +730,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="engine\math\Transform.h" />
     <ClInclude Include="engine\base\Framework.h" />
 	<ClInclude Include="engine\base\FrameClock.h" />
+	<ClInclude Include="engine\base\GameCanvas.h" />
     <ClInclude Include="engine\base\InitializationTask.h" />
 	<ClInclude Include="application\editor\CG5DemoWindow.h" />
 	<ClInclude Include="application\demo\PostEffectSubmissionDemo.h" />
@@ -720,6 +742,19 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
 	<ClInclude Include="application\editor\EditorSettingsWindow.h" />
 	<ClInclude Include="application\editor\EditorSelectionSystem.h" />
 	<ClInclude Include="application\editor\EditorShell.h" />
+    <ClInclude Include="application\editor\FarmRuleCompiler.h" />
+    <ClInclude Include="application\editor\FarmRuleWorkspace.h" />
+    <ClInclude Include="application\editor\FarmRuleWindow.h" />
+    <ClInclude Include="application\editor\FarmRuleCodeEditor.h" />
+    <ClInclude Include="application\editor\WorkshopAssetsView.h" />
+    <ClInclude Include="application\editor\WorkshopMesh.h" />
+    <ClInclude Include="application\editor\WorkshopPanels.h" />
+    <ClInclude Include="application\editor\WorkshopControls.h" />
+    <ClInclude Include="application\editor\FarmRuleReference.h" />
+    <ClInclude Include="application\farm\rules\GardenRule.h" />
+    <ClInclude Include="application\farm\rules\GardenRuleTypes.h" />
+    <ClInclude Include="application\farm\rules\PlayerGardenRule.inl" />
+    <ClInclude Include="application\farm\system\FarmSceneryProjection.h" />
 	<ClInclude Include="application\editor\FarmControllerWindow.h" />
 	<ClInclude Include="application\editor\FarmPestPlaytestSystem.h" />
 	<ClInclude Include="application\editor\FarmNextGoalDebugCases.h" />
@@ -824,6 +859,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <ClInclude Include="application\title\TitleAudioMix.h" />
     <ClInclude Include="application\title\TitleAudioSettingsSystem.h" />
     <ClInclude Include="application\title\TitleAudioSettingsLayout.h" />
+    <ClInclude Include="application\title\TitleGuide.h" />
     <ClInclude Include="application\title\TitleAudioSettingsView.h" />
     <ClInclude Include="application\title\TitlePresentationLayout.h" />
     <ClInclude Include="application\title\TitleCropPresentation.h" />
@@ -890,6 +926,7 @@ copy "$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x64\dxil.dll" "$(TargetDir)dx
     <None Include="Resources\title\logo.png" />
     <None Include="Resources\title\start.png" />
     <None Include="Resources\title\audio_settings.png" />
+    <None Include="Resources\title\before_play.png" />
     <None Include="Resources\title\ASSET_CREDITS.txt" />
     <None Include="Resources\title\audio\morning.wav" />
     <None Include="Resources\title\audio\day.wav" />

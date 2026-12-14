@@ -20,6 +20,7 @@ class FarmProgressionSystem;
 class FarmStageAccessSystem;
 class FarmToolActionSystem;
 class FarmToolSystem;
+namespace farm::land {class World;}
 class FarmTimeAdvanceControlSystem;
 struct FarmSaleResult;
 struct FarmToolActionResult;
@@ -45,6 +46,8 @@ public:
     virtual void SetUsePlayerCamera(bool enabled) = 0;
     virtual void InitializeTimeline() = 0;
     virtual void RequestFarmLayoutLibrary() noexcept = 0;
+    virtual bool ChooseFarmScenery() {return false;}
+    virtual const farm::land::World* FarmScenery() const noexcept {return nullptr;}
     virtual bool ResetFarmSession() = 0;
     virtual bool RetryCompletedSeason() = 0;
     virtual void RouteFarmSale(const FarmSaleResult& result) = 0;

@@ -30,6 +30,7 @@
 class BaseScene;
 class EngineDebugWindowManager;
 namespace editor { class GamePlayEditorScene; }
+namespace editor { class FarmRuleWindow; }
 class Input;
 class PostEffectDebugWindow;
 class PostEffectSystem;
@@ -51,8 +52,15 @@ public:
 		PostEffectSystem* postEffectSystem);
 
 	[[nodiscard]] Vector2 GetMousePositionInViewport() const;
+#ifdef USE_IMGUI
+	bool RuleLabOpen() const { return ruleLabOpen_; }
+#endif
 
 private:
+#ifdef USE_IMGUI
+	std::unique_ptr<editor::FarmRuleWindow> ruleLab_;
+	bool ruleLabOpen_=false;
+#endif
 	void DrawMainMenuBar();
 	void DrawCG5Demo(PostEffectSystem& postEffectSystem);
 	void DrawEditorSettingsWindow();

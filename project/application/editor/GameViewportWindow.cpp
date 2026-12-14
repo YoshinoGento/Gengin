@@ -57,9 +57,12 @@ void GameViewportWindow::Draw(
 					imageBottomRight.y - imageTopLeft.y,
 				};
 
-				frameState_.imageTopLeft = { imageTopLeft.x, imageTopLeft.y };
+				// Gameplay drag receipts use main-window client pixels, even in a docked view.
+				const ImVec2 origin = (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
+					? mainViewport->Pos : ImVec2{};
+				frameState_.imageTopLeft = { imageTopLeft.x - origin.x, imageTopLeft.y - origin.y };
 				frameState_.imageSize = actualDisplaySize;
-				frameState_.mousePosition = { mousePosition.x, mousePosition.y };
+				frameState_.mousePosition = { mousePosition.x - origin.x, mousePosition.y - origin.y };
 				frameState_.virtualMousePosition = {
 					(mousePosition.x - imageTopLeft.x) / actualDisplaySize.x * virtualResolution.x,
 					(mousePosition.y - imageTopLeft.y) / actualDisplaySize.y * virtualResolution.y,

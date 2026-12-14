@@ -75,7 +75,7 @@ public:
     auto TourParticles() const noexcept { return tourFeet_.Read(); }
     auto TakeTourStep() noexcept { return tour_.TakeStep(); }
     farm::CarrotGrip CarrotGripPose() const noexcept { return fps_.active ? carrotPull_.Pose(fps_.yaw) : farm::CarrotGrip{}; }
-    void UpdateTourSpeech(const Vector3& eye,const Matrix4x4& viewProjection,float dt);
+    void UpdateTourSpeech(const Vector3& eye,const Matrix4x4& viewProjection,float dt,bool hasNativeRoad=true);
     void Draw() { if (tour_.active) { if(talkVisible_) talkSprite_.Draw(); if(tour_.help) tourGuide_.Draw(); } else if (fps_.active) fpsHUD_.Draw(fpsFrame_); else ui_.Draw(view_, pointer_); }
     void PauseForPestWarning() noexcept { paused_ = true; }
     farm::FarmDiseaseLessons& DiseaseLessons() noexcept { return diseaseLessons_; }

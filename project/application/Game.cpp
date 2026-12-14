@@ -62,22 +62,26 @@ void Game::Update() {
 	postEffectSystem_->Update(GetFrameClock()->GetFrameDeltaSeconds());
 
 	ImGuiManager::GetInstance()->Begin();
-	sceneManager_->PrepareFixedUpdate();
-	while (GetFrameClock()->ConsumeFixedStep()) {
-		sceneManager_->FixedUpdate(GetFrameClock()->GetFixedDeltaSeconds());
-	}
-
+	bool pauseScene=false;
 #ifdef USE_IMGUI
+	pauseScene=editorShell_ && editorShell_->RuleLabOpen();
 	if (editorShell_) {
 		editorShell_->Draw(
 			sceneManager_->GetCurrentScene(),
 			GetInput(),
 			GetSrvManager(),
 			postEffectSystem_.get());
+		pauseScene=pauseScene || editorShell_->RuleLabOpen();
+		if(pauseScene)SetFieldMouseLook(false);
 	}
 #endif
 
-	sceneManager_->Update();
+	// Publish this frame's viewport and its input owner before consuming gameplay input.
+	if(!pauseScene)sceneManager_->PrepareFixedUpdate();
+	while (GetFrameClock()->ConsumeFixedStep()) {
+		if(!pauseScene)sceneManager_->FixedUpdate(GetFrameClock()->GetFixedDeltaSeconds());
+	}
+	if(!pauseScene)sceneManager_->Update();
 	ImGuiManager::GetInstance()->End();
 }
 

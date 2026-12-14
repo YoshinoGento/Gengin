@@ -1,5 +1,6 @@
 #include "farm/system/FarmRuntimeController.h"
 #include "farm/system/actions/FarmTileCommand.h"
+#include "base/GameCanvas.h"
 #include "farm/system/views/FarmViewQueries.h"
 #include "farm/ui/FarmHotbarView.h"
 #include "farm/ui/FarmMenuView.h"
@@ -232,8 +233,8 @@ bool FarmRuntimeController::DeferScreenTransition(const FarmRuntimeContext& s, c
     if (pendingScreenTransition_.action != Action::None) return true;
     scene::RipplePoint origin{};
     if (pointerTriggered_ && std::isfinite(pointer_.x) && std::isfinite(pointer_.y) &&
-        pointer_.x >= 0 && pointer_.x <= WinApp::kClientWidth && pointer_.y >= 0 && pointer_.y <= WinApp::kClientHeight)
-        origin = {pointer_.x / static_cast<float>(WinApp::kClientWidth), pointer_.y / static_cast<float>(WinApp::kClientHeight)};
+        pointer_.x >= 0 && pointer_.x <= graphics::canvas::width && pointer_.y >= 0 && pointer_.y <= graphics::canvas::height)
+        origin = {pointer_.x / graphics::canvas::width, pointer_.y / graphics::canvas::height};
     auto sound = scene::TransitionSoundTheme::Ledger;
     auto style = scene::TransitionStyle::Ripple;
     switch (request.action) {
@@ -767,7 +768,8 @@ bool FarmRuntimeController::Update(const FarmRuntimeContext& s, const Input& inp
         frameCaptured_ = true; return true;
     }
     const auto previousPointer=pointer_;
-    const bool insideViewport = s.host.ConvertMouseToVirtualScreen(input.GetMousePosition(), pointer_);
+    const bool insideViewport = s.host.IsViewportHovered() && s.host.ConvertMouseToVirtualScreen(input.GetMousePosition(), pointer_);
+    if (!insideViewport) pointer_={-1.f,-1.f};
     if (previousPointer.x!=pointer_.x || previousPointer.y!=pointer_.y ||
         input.TriggerMouseButton(InputMouseButton::Left) || input.TriggerMouseButton(InputMouseButton::Right) ||
         input.TriggerMouseButton(InputMouseButton::Middle) || input.GetMouseWheelDelta()!=0) shopKeyFocus_=false;
@@ -779,7 +781,7 @@ bool FarmRuntimeController::Update(const FarmRuntimeContext& s, const Input& inp
     if (UpdateMenuAudio(s, input)) { hotbarSlot_ = -1; return true; }
     UpdateContestScreen();
     Refresh(s);
-    const bool click = input.TriggerMouseButton(InputMouseButton::Left);
+    const bool click = insideViewport && input.TriggerMouseButton(InputMouseButton::Left);
     if (lesson_ && contestPresentation_.Active())
         return UpdateContestDetailInput(s,input,insideViewport && click,insideViewport ? view_.Hit(pointer_) : farmui::Request{});
     if (lesson_ && lesson_->HoePractice()!=farm::FarmCanalLessonSystem::HoeStep::Off)

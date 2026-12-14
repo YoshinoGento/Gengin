@@ -76,7 +76,7 @@ struct Oracle{
         D3D11_SUBRESOURCE_DATA init{};init.pSysMem=values.data();ComPtr<ID3D11Buffer> buf;
         check(dev->CreateBuffer(&d,&init,&buf));return buf;
     }
-    auto draw(const std::filesystem::path& shader,bool stream,float phase,float night,bool deep=false,bool editor=false,float alternate=0,float edgeOffset=0){
+    auto draw(const std::filesystem::path& shader,bool stream,float phase,float night,bool deep=false,bool editor=false,float alternate=0,float edgeOffset=0,int sheet=-1,float depth=0){
         auto code=compile(shader);ComPtr<ID3D11PixelShader> ps;
         check(dev->CreatePixelShader(code->GetBufferPointer(),code->GetBufferSize(),nullptr,&ps));
         std::array<float,48> pond{};pond[0]=.71f;pond[1]=.79f;pond[2]=.76f;pond[3]=night;
@@ -91,26 +91,50 @@ struct Oracle{
             std::copy_n(pond.begin(),4,f.begin()+28);f[31]=1;
             std::copy_n(pond.begin()+32,4,f.begin()+32);
             f[36]=-.36f;f[37]=.91f;f[38]=.21f;f[39]=1;
+            if(sheet>=0){
+                f[2]=f[5]=f[15]=1;f[11]=.5f; // Side view: clip X = world Z, clip Y = world Y.
+                f[16]=f[17]=-.75f;f[27]=-4;
+            }
             b0=constants(f);
-            struct Cell {float land,base;int cover,wet;float corners[8];int deck,mask;float flow[2],bank,current,pad[2];};
-            static_assert(sizeof(Cell)==80);
+            struct Cell {float land,base;int cover,wet;float corners[8];int deck,mask;float flow[2],bank,current,pad[2],waterCorners[4];};
+            static_assert(sizeof(Cell)==96);
             std::array<Cell,64> cells{};
             for(int z=0;z<8;++z)for(int x=0;x<8;++x){
                 auto& c=cells[z*8+x];c.wet=2+x+z;c.bank=stream?(x==2?.5f:1.1f):2.f;
                 c.current=stream?1.f:0.f;c.flow[0]=z>3?1.f:0.f;c.flow[1]=z<=3?1.f:0.f;
+                c.pad[0]=depth;
+            }
+            if(sheet>=0){
+                auto& source=cells[0];source.wet=sheet==2?-1:0;source.pad[1]=.7f;
+                source.land=-4;std::fill_n(source.corners,4,-4.f); // Only the vertical water face intersects this view.
+                std::fill_n(source.corners+4,4,.7f);source.corners[4]=sheet==0?.7f:-.7f;
+                std::fill_n(source.waterCorners,4,.7f);std::fill_n(cells[1].waterCorners,4,-.7f);
             }
             D3D11_BUFFER_DESC desc{};desc.ByteWidth=sizeof(cells);desc.StructureByteStride=sizeof(Cell);
             desc.BindFlags=D3D11_BIND_SHADER_RESOURCE;desc.MiscFlags=D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
             D3D11_SUBRESOURCE_DATA data{};data.pSysMem=cells.data();ComPtr<ID3D11Buffer> board;
             check(dev->CreateBuffer(&desc,&data,&board));ComPtr<ID3D11ShaderResourceView> srv;
             check(dev->CreateShaderResourceView(board.Get(),nullptr,&srv));ctx->PSSetShaderResources(2,1,srv.GetAddressOf());
+            if(sheet>=0)ctx->VSSetShaderResources(0,1,srv.GetAddressOf());
         }
         ID3D11Buffer* buffers[]{b0.Get(),b1.Get(),b2.Get()};ctx->PSSetConstantBuffers(0,3,buffers);
         ctx->VSSetConstantBuffers(0,1,test.GetAddressOf());ctx->VSSetShader(editor?editorVS.Get():vs.Get(),nullptr,0);ctx->PSSetShader(ps.Get(),nullptr,0);
         ID3D11RenderTargetView* targets[]{views[0].Get(),views[1].Get()};ctx->OMSetRenderTargets(2,targets,nullptr);
         const float clear[]{1,0,1,0};for(auto& v:views)ctx->ClearRenderTargetView(v.Get(),clear);
         D3D11_VIEWPORT viewport{0,0,float(width),float(height),0,1};ctx->RSSetViewports(1,&viewport);
-        ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);ctx->Draw(editor?6:3,0);ctx->OMSetRenderTargets(0,nullptr,nullptr);
+        ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        if(sheet>=0){
+            ComPtr<ID3DBlob> bytes,errors;const auto path=shader.parent_path()/"LandscapeWorld.VS.hlsl";
+            auto hr=D3DCompileFromFile(path.c_str(),nullptr,D3D_COMPILE_STANDARD_FILE_INCLUDE,"main","vs_5_0",0,0,&bytes,&errors);
+            if(FAILED(hr) && errors)std::fprintf(stderr,"%s\n",static_cast<const char*>(errors->GetBufferPointer()));
+            check(hr);ComPtr<ID3D11VertexShader> terrain;
+            check(dev->CreateVertexShader(bytes->GetBufferPointer(),bytes->GetBufferSize(),nullptr,&terrain));
+            D3D11_RASTERIZER_DESC rs{};rs.FillMode=D3D11_FILL_SOLID;rs.CullMode=D3D11_CULL_NONE;rs.DepthClipEnable=TRUE;
+            ComPtr<ID3D11RasterizerState> state;check(dev->CreateRasterizerState(&rs,&state));ctx->RSSetState(state.Get());
+            ctx->VSSetConstantBuffers(0,1,b0.GetAddressOf());ctx->VSSetShader(terrain.Get(),nullptr,0);
+            ctx->DrawInstanced(102,1,0,0);ctx->RSSetState(nullptr);
+        }else ctx->Draw(editor?6:3,0);
+        ctx->OMSetRenderTargets(0,nullptr,nullptr);
         std::vector<unsigned char> bytes(2*width*height*4);
         for(int i=0;i<2;++i){ctx->CopyResource(readback.Get(),rt[i].Get());D3D11_MAPPED_SUBRESOURCE mapped{};
             check(ctx->Map(readback.Get(),0,D3D11_MAP_READ,0,&mapped));
@@ -173,6 +197,20 @@ int main(int argc,char** args){
         }
         std::printf("Editor moving water, same world samples with different triangle gradients and tile origins: max %d/255\n",seam);
         std::printf("Across a cell boundary (0.00008 world units): max %d/255; animation signal %d/255\n",edge,animated);
+        if(argc==3){
+            auto sheet=[&](int mode,float t){return oracle.draw(shader,true,t,0,false,true,0,0,mode);};
+            const auto fall=sheet(1,.12f),later=sheet(1,.5f),flat=sheet(0,.12f),dry=sheet(2,.12f);
+            int covered=0,changing=0;
+            for(size_t i=0;i<width*height*4;i+=4){
+                if(flat[i+3] || dry[i+3])throw std::runtime_error("phantom sheet on flat or dry edge");
+                if(fall[i+3]){++covered;if(std::abs(int(fall[i])-int(later[i]))>4)++changing;}
+            }
+            const auto shallow=oracle.draw(shader,true,.12f,0,false,true,0,0,-1,.25f);
+            const auto pool=oracle.draw(shader,true,.12f,0,false,true,0,0,-1,1.8f);
+            int darkened=0;for(size_t i=0;i<width*height*4;i+=4)if(int(shallow[i])-int(pool[i])>4)++darkened;
+            std::printf("Vertical sheet pixels %d, animated %d, depth-darkened %d; flat/dry pixels 0\n",covered,changing,darkened);
+            if(covered<1500 || changing<500 || darkened<500)return 1;
+        }
         return worst>1 || deepError>1 || seam>1 || edge>3 || animated<8;
     }catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());return 1;}
 }

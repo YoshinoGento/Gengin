@@ -1,7 +1,7 @@
 from PIL import Image
 from title_text_raster import ROOT, label, save_asset
 
-image = Image.new("RGBA", (640, 360))
+image = Image.new("RGBA", (640, 400))
 def row_label(row, text, width, center):
     tile = Image.new("RGBA", (width,40))
     label(tile, (4,4), text, 28, (240,247,232,255), outline=False)
@@ -13,5 +13,6 @@ for row, (text,width) in enumerate(zip(["音量設定", "環境音", "水音", "
 for column, text in enumerate("0123456789%"):
     label(image, (column*24+1, 283), text, 24, (240,247,232,255), outline=False)
 row_label(8, "審査音", 176, False)
+row_label(9, "畑デザイン  G", 200, True)
 save_asset(image, ROOT / "project/Resources/title/audio_settings.png")
 print("PASS smooth title sound settings labels and percent glyphs")

@@ -85,7 +85,8 @@ InitializationTask FarmArrivalRenderer::InitializeIncrementally(Object3dCommon* 
 
 void FarmArrivalRenderer::Prepare(Camera* camera, const FarmStartPresentationSystem::Frame& frame,
     bool supported, float deltaSeconds, const farm::FarmRainFrame& weather, const vegetation::WindFrame& wind,
-    const farm::tour::Visit& visit) {
+    const farm::tour::Visit& visit,bool customSurroundings) {
+    customSurroundings_=customSurroundings;
     visibleScene_=ready_ && supported && camera;
     if(!visibleScene_) return;
     using namespace farm::arrival;
@@ -134,9 +135,12 @@ void FarmArrivalRenderer::Prepare(Camera* camera, const FarmStartPresentationSys
     // Keep celestial discs below the terrain; this opening uses dawn illumination, not another sky clock.
     atmosphere.sun.center={.5f,3}; atmosphere.moon.center={.5f,4};
     sky_.Update(atmosphere,*camera,false,visit.active?&worldSun:nullptr);
-    if(visit.active) grass_.Update(atmosphere,*camera,visit.GrassTrail());
-    else grass_.Update(atmosphere,*camera);
-    fireflies_.Prepare(*camera,atmosphere.nightAmount,ambientTime_);
+    sceneryLight_={atmosphere.skyHorizon,atmosphere.skyTop,visit.active?worldSun:farm::land::sunlight,atmosphere.groundExposure/.55f};
+    if(!customSurroundings_){
+        if(visit.active) grass_.Update(atmosphere,*camera,visit.GrassTrail());
+        else grass_.Update(atmosphere,*camera);
+        fireflies_.Prepare(*camera,atmosphere.nightAmount,ambientTime_);
+    }
     visible_.fill(true);
     const auto pose=[&](Part part,const Vector3& position,const Vector3& scale,const Vector4& color,const Vector3& rotation=Vector3{}) {
         auto& object=objects_[part]; object.SetPosition(position); object.SetRotation(rotation);
@@ -182,6 +186,10 @@ void FarmArrivalRenderer::Prepare(Camera* camera, const FarmStartPresentationSys
         visible_[Splash1+i]=frame.arrival && splashTime>=0 && splashTime<.26f;
     }
     const auto ambient=farm::BuildOutdoorAmbientTint(atmosphere.skyTop,atmosphere.skyHorizon);
+    if(customSurroundings_){
+        visible_[Scenery]=false;
+        std::fill(visible_.begin()+PierPath,visible_.end(),false);
+    }
     for(std::size_t i=0;i<Count;++i) if(visible_[i]) {
         objects_[i].SetOutdoorAmbient(ambient);
         objects_[i].Update(camera,0);
@@ -194,12 +202,14 @@ void FarmArrivalRenderer::Draw() {
         if(i==Pool) objects_[i].DrawStaticWithPipeline(pondPass_.Get());
         else objects_[i].Draw();
     }
-    grass_.Draw();
-    fireflies_.Draw(common_->GetDxCommon()->GetCommandList());
+    if(!customSurroundings_){
+        grass_.Draw();
+        fireflies_.Draw(common_->GetDxCommon()->GetCommandList());
+    }
 }
 void FarmArrivalRenderer::DrawShadow() {
     if(!visibleScene_) return;
     for(std::size_t i=0;i<Count;++i)
         if(visible_[i] && (i==PierPath || i>=Crown0 || (i!=Wet && i!=Drop && i!=Shine && i<Splash1))) objects_[i].DrawShadow();
-    grass_.DrawShadow();
+    if(!customSurroundings_)grass_.DrawShadow();
 }

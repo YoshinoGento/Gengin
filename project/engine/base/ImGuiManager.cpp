@@ -92,6 +92,14 @@ bool ImGuiManager::TryAddFontOption(
 		return false;
 	}
 
+	constexpr auto symbols = "C:/Windows/Fonts/segmdl2.ttf";
+	if (std::filesystem::is_regular_file(symbols, error)) {
+		static const ImWchar onlyPrivateUse[] = {1, 0xdfff, 0xf900, 0xffff, 0};
+		ImFontConfig merge{};
+		merge.MergeMode = true;
+		merge.GlyphExcludeRanges = onlyPrivateUse;
+		io.Fonts->AddFontFromFileTTF(symbols, pixelSize, &merge);
+	}
 	fontOptions_.push_back({ displayName, font });
 	Logger::Log(std::string("ImGui font registered: ") + displayName + " <- " + fontPath);
 	return true;

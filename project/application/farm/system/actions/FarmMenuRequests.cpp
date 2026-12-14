@@ -200,6 +200,9 @@ bool FarmRuntimeController::HandleDocumentRequest(const FarmRuntimeContext& s,
     case Action::LayoutLibrary:
         s.host.RequestFarmLayoutLibrary();
         return true;
+    case Action::FarmScenery:
+        s.host.ChooseFarmScenery();
+        return true;
     case Action::Previous:
     case Action::Next:
         documentIndex_ = farm::presentation::ListIndex(documentIndex_, s.farmDocumentSystem.GetDocuments().size(),

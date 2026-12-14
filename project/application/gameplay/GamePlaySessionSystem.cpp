@@ -1,4 +1,7 @@
 #include "gameplay/GamePlaySessionSystem.h"
+#include "farm/system/FarmScenerySystem.h"
+#include "farm/design/LandscapeGround.h"
+#include "farm/ui/FarmRecordDialog.h"
 #include "farm/data/FarmStartingSeeds.h"
 #ifdef FARM_TERRACE_TRIAL
 #include "farm/lab/FarmTerraceTrial.h"
@@ -36,6 +39,7 @@
 #include "2d/TextureManager.h"
 #include "base/Logger.h" // 追加：外部ロガーツールのインクルード
 #include <algorithm>
+#include "base/GameCanvas.h"
 #include <cassert>
 #include <cmath>
 #include <filesystem>
@@ -50,8 +54,8 @@ constexpr float kMouseLookSensitivity = 0.005f;
 constexpr float kMousePanSensitivity = 0.01f;
 constexpr float kMouseWheelZoomSpeed = 2.0f;
 constexpr float kEditorCameraFastMultiplier = 3.0f;
-constexpr float kVirtualScreenWidth = 1280.0f;
-constexpr float kVirtualScreenHeight = 720.0f;
+constexpr float kVirtualScreenWidth = graphics::canvas::width;
+constexpr float kVirtualScreenHeight = graphics::canvas::height;
 constexpr std::size_t kTimelineSnapshotCapacity = 60u * 10u;
 constexpr float kTimelineScrubAudioRate = 0.55f;
 constexpr float kTimelineAudioEnterTransitionSeconds = 0.08f;
@@ -418,6 +422,47 @@ GamePlaySessionSystem::GamePlaySessionSystem(BaseScene& owner, SceneManager* man
     : owner_(owner), sceneManager_(manager) {}
 GamePlaySessionSystem::~GamePlaySessionSystem() = default;
 
+farm::land::FieldBounds GamePlaySessionSystem::SceneryBounds() const {
+    const auto center=farmVisualSystem_.BoardCenter(farmGrid_);
+    const auto& layout=farmVisualSystem_.GetLayout();
+    const float halfPitch=(layout.tileSize+layout.tileGap)*.5f;
+    return {center.x,center.z,halfPitch*farmGrid_.GetWidth(),halfPitch*farmGrid_.GetHeight()};
+}
+
+const farm::land::World* GamePlaySessionSystem::FarmScenery() const noexcept {
+    return farmScenery_?farmScenery_->View():nullptr;
+}
+
+bool GamePlaySessionSystem::EnableScenery(int slot,bool remember){
+    if(!farmScenery_ || !farmArrivalRenderer_.IsReady())return false;
+    if(!gardenRenderer_){
+        auto renderer=std::make_unique<farm::land::GroundRenderer>();
+        if(!renderer->Initialize(framework_->GetDxCommon(),TextureManager::GetInstance(),framework_->GetModelManager()))return false;
+        gardenRenderer_=std::move(renderer);
+    }
+    return farmScenery_->Apply(slot,SceneryBounds(),remember);
+}
+
+bool GamePlaySessionSystem::ChooseFarmScenery(){
+    if(!farmScenery_ || !framework_->GetWinApp())return false;
+    const auto owner=framework_->GetWinApp()->GetHwnd();
+    std::vector<farm::land::GardenEntry> entries;
+    if(!farmScenery_->Library().Read(entries)){
+        farmui::RecordNotice(owner,"保存した土地の一覧を読み取れませんでした。");return false;
+    }
+    std::vector<std::string> labels{"元の景色に戻す"};
+    for(const auto& entry:entries)labels.push_back(std::format("{}　[{:02}]",entry.name.empty()?"名前なしの土地":entry.name,entry.slot));
+    if(entries.empty() && !FarmScenery()){
+        farmui::RecordNotice(owner,"畑デザインモードで土地を保存すると、ここで景色を選べます。");return false;
+    }
+    const auto choice=farmui::ShowRecordDialog(owner,farmui::RecordDialogMode::FarmScenery,labels);
+    if(choice.action!=farmui::RecordDialogAction::Load || choice.selected<0 ||
+        static_cast<size_t>(choice.selected)>=labels.size())return false;
+    const bool ok=choice.selected==0?farmScenery_->Clear():EnableScenery(entries[choice.selected-1].slot,true);
+    if(!ok)farmui::RecordNotice(owner,"景色を変更できませんでした。今の景色と農地はそのままです。");
+    return ok;
+}
+
 bool GamePlaySessionSystem::SetFarmGameMode(bool enabled) {
 	if (farmGameMode_ == enabled) { return true; }
 	if (farmIrrigationPreviewSystem_.IsActive() || timelineScrubbing_) { return false; }
@@ -426,6 +471,7 @@ bool GamePlaySessionSystem::SetFarmGameMode(bool enabled) {
 		developmentPlayerCamera_ = usePlayerCamera_;
 		SetUsePlayerCamera(true);
 	} else {
+		if (framework_) framework_->SetFieldMouseLook(false);
 		SetUsePlayerCamera(developmentPlayerCamera_);
 	}
 	farmGameMode_ = enabled;
@@ -614,7 +660,6 @@ InitializationTask GamePlaySessionSystem::InitializeIncrementally() {
     co_await std::suspend_always{};
 	InitializeStageClearHUD();
     co_await std::suspend_always{};
-#ifndef USE_IMGUI
 	if (!farmSeedShopRenderer_.Initialize(framework_->GetObject3dCommon(), framework_->GetModelManager(), levelWhiteTextureHandle_)) {
 		AddLog("Farm seed shop presentation initialization failed.");
 	}
@@ -627,11 +672,15 @@ InitializationTask GamePlaySessionSystem::InitializeIncrementally() {
     if (!co_await farmArrivalRenderer_.InitializeIncrementally(framework_->GetObject3dCommon(), framework_->GetModelManager(),
         TextureManager::GetInstance())) AddLog("Arrival scenery unavailable; using the safe farm overview.");
     farmRuntimeController_.InitializePresentationAudio(framework_->GetAudio());
+    if(farmGameMode_ && farmArrivalRenderer_.IsReady()){
+        farmScenery_=std::make_unique<farm::land::FarmScenerySystem>();
+        if(const auto slot=farmScenery_->Remembered();slot && !EnableScenery(*slot,false))
+            AddLog("Saved scenery unavailable; using original surroundings.");
+    }
     co_await std::suspend_always{};
 	// A loaded farm needs its result snapshot before the first draw, not its ceremony yet.
 	farmRuntimeController_.ObserveProgress(RuntimeContext());
 	farmRuntimeController_.Refresh(RuntimeContext());
-#endif
 	// Reveal can draw before the first input/simulation update.
     farmRainPresentation_.Reset();
     farmWind_ = {};
@@ -707,21 +756,18 @@ void GamePlaySessionSystem::Update() {
     }
 
 	// Collect frame requests before scheduling Scene systems.
-#ifndef USE_IMGUI
-	farmRuntimeController_.ObserveProgress(RuntimeContext());
-#endif
+	if (farmGameMode_) farmRuntimeController_.ObserveProgress(RuntimeContext());
 	Input* frameInput = framework_ ? framework_->GetInput() : nullptr;
 	const bool controlHeld = frameInput && (frameInput->PushKey(DIK_LCONTROL) || frameInput->PushKey(DIK_RCONTROL));
 	bool levelReloadRequested = frameInput &&
 		(frameInput->TriggerKey(DIK_F5) || (controlHeld && frameInput->TriggerKey(DIK_R)));
 	bool cameraModeToggleRequested = !farmGameMode_ && frameInput && frameInput->TriggerKey(DIK_F1);
-	if (ImGuiManager::GetInstance()->WantsCaptureKeyboard()) {
+	if (farmGameMode_ ? !viewportFocused_ || ImGuiManager::GetInstance()->WantsTextInput()
+	                  : ImGuiManager::GetInstance()->WantsCaptureKeyboard()) {
 		levelReloadRequested = false;
 		cameraModeToggleRequested = false;
 	}
-#ifndef USE_IMGUI
-	if (farmRuntimeController_.ConsumesInput()) levelReloadRequested = false;
-#endif
+	if (farmGameMode_ && farmRuntimeController_.ConsumesInput()) levelReloadRequested = false;
 	if (levelReloadRequested && farmProgressionSystem_.IsCleared()) {
 		if (farmProgressionSystem_.IsContestSeason()) {
 			farmRuntimeController_.RequestSeasonRetry(RuntimeContext());
@@ -737,10 +783,9 @@ void GamePlaySessionSystem::Update() {
 
 	// Farm input has priority; editor-camera input uses unpaused real time.
 	const bool farmGridInputConsumed = HandleFarmInput();
+    if(farmScenery_ && farmScenery_->View())farmScenery_->Refit(SceneryBounds());
 	farmIrrigationSystem_.Rebuild(farmGrid_);
-#ifndef USE_IMGUI
-	if (!farmRuntimeController_.ConsumesInput())
-#endif
+	if (!farmGameMode_ || !farmRuntimeController_.ConsumesInput())
 		HandleCameraInput(realDeltaTime_, farmGridInputConsumed);
 	ClampCameraPitch();
 	if (!farmGameMode_ && !farmGridInputConsumed) {
@@ -749,9 +794,7 @@ void GamePlaySessionSystem::Update() {
 	SyncLevelGameplayPresentation();
 	UpdatePlayerCamera();
 
-#ifndef USE_IMGUI
-	if (!farmRuntimeController_.ConsumesInput()) HandleFarmHistoryInput();
-#endif
+	if (farmGameMode_ && !farmRuntimeController_.ConsumesInput()) HandleFarmHistoryInput();
 	if (!farmGameMode_ && viewportFocused_ && !ImGuiManager::GetInstance()->WantsTextInput()) {
 		HandleFarmDateDebugInput();
 	}
@@ -759,9 +802,7 @@ void GamePlaySessionSystem::Update() {
 	const bool comparisonEnded = farmGrowthComparisonSystem_.ObserveBeforeStep(farmGrid_) ||
 		(farmProgressionSystem_.IsCleared() && farmGrowthComparisonSystem_.Stop());
 	farmRuntimeController_.PauseOnComparisonEnd(comparisonEnded);
-#ifndef USE_IMGUI
-	farmRuntimeController_.Refresh(RuntimeContext());
-#endif
+	if (farmGameMode_) farmRuntimeController_.Refresh(RuntimeContext());
 	farmFeedbackSystem_.Update(realDeltaTime_);
 	if (timelineScrubbing_) farmHarvestVisualSystem_.Clear();
 	if (timelineScrubbing_ || !farmProgressionSystem_.PestsEnabled()) farmPestVisualSystem_.Clear();
@@ -779,9 +820,7 @@ void GamePlaySessionSystem::Update() {
         if(showActions && !practice && viewportFocused_) farmActionParticles_.OnBasketLanding(farmGrid_,contact);
     });
     farmHoveredTile_=practice ? practice->Target() : farmRuntimeController_.ResolveHoveredTile(RuntimeContext());
-#ifndef USE_IMGUI
-    if (!practice && frameInput) farmRuntimeController_.UpdateFieldWheelHint(RuntimeContext(), *frameInput, farmHoveredTile_);
-#endif
+    if (farmGameMode_ && !practice && frameInput) farmRuntimeController_.UpdateFieldWheelHint(RuntimeContext(), *frameInput, farmHoveredTile_);
     const bool waterPlay=farmGameMode_ && farmRenderer_.IsVisible() && viewportFocused_ && !practice &&
         !timelineScrubbing_ && !farmIrrigationPreviewSystem_.IsActive() &&
         !farmRuntimeController_.HidesFarmHUD() && !farmProgressionSystem_.IsCleared();
@@ -852,9 +891,7 @@ void GamePlaySessionSystem::PrepareRenderFrame(float presentationDeltaTime) {
 	camera_->SetTranslate(cameraPos_);
 	camera_->SetRotate(cameraRot_);
 	camera_->Update();
-#ifndef USE_IMGUI
-	farmRuntimeController_.UpdateTourSpeech(camera_->GetTranslate(),camera_->GetViewProjectionMatrix(),realDeltaTime_);
-#endif
+	if (farmGameMode_) farmRuntimeController_.UpdateTourSpeech(camera_->GetTranslate(),camera_->GetViewProjectionMatrix(),realDeltaTime_,FarmScenery()==nullptr);
 	sprite_->SetPosition(spritePos_);
 	sprite_->Update();
 	if (farmHudInitialized_) {
@@ -891,8 +928,7 @@ void GamePlaySessionSystem::PrepareRenderFrame(float presentationDeltaTime) {
 	spotLight.cosFalloffStart = std::cos(spotLightFalloff_);
 	lightingSystem->SetSpotLight(spotLight);
 	lightingSystem->SetCameraPosition(camera_->GetTranslate());
-#ifndef USE_IMGUI
-    if (farmRuntimeController_.ShowsContestDetail()) {
+    if (farmGameMode_ && farmRuntimeController_.ShowsContestDetail()) {
         const auto frame=farmRuntimeController_.ContestFrame();
         lightingSystem->SetDirectionalLight({FarmContestStageLayout::kCeremonyLightColor,
             FarmContestStageLayout::kCeremonyLightDirection,FarmContestStageLayout::kCeremonyLightIntensity});
@@ -902,7 +938,6 @@ void GamePlaySessionSystem::PrepareRenderFrame(float presentationDeltaTime) {
         lightingSystem->SetCameraPosition(ceremony ? FarmContestStageLayout::CeremonyView(frame).position :
             Vector3{0,0,-FarmContestStageLayout::CameraDistance(frame.specimenReveal)});
     }
-#endif
 
 	// Apply shared render settings consistently before each Object3d update.
 	auto UpdateObjectState = [&](Object3d* obj, float envCoef) {
@@ -957,9 +992,7 @@ void GamePlaySessionSystem::FixedUpdate(float fixedDeltaTime) {
     farmContestDaySystem_.Observe(farmDateSystem_.GetDay(), farmEconomySystem_.GetContestResults(), !farmProgressionSystem_.IsFreeFarming());
     if (farmContestDaySystem_.PendingDay()) return;
     if (layoutLibraryFrame_) return;
-#ifndef USE_IMGUI
-	if (farmRuntimeController_.BlocksSimulation()) return;
-#endif
+	if (farmGameMode_ && farmRuntimeController_.BlocksSimulation()) return;
 	// Deterministic gameplay mutation stays in fixed-step Systems.
 	if (timelineScrubbing_) {
 		const bool stepped = timelineForwardHeld_
@@ -979,11 +1012,11 @@ void GamePlaySessionSystem::FixedUpdate(float fixedDeltaTime) {
             farmProgressionSystem_.IsContestSeason() ? FarmContestEntrySystem::kContestDays.back() + 1 : 0);
         if (result.advanced) farmDocumentSystem_.MarkDirty();
         if (result.dayChanged) farmToolActionSystem_.ClearHistory();
-#ifndef USE_IMGUI
-        farmRuntimeController_.PauseOnComparisonEnd(result.comparisonEnded);
-        if (result.pestWarning) farmRuntimeController_.PauseForPestWarning();
-        if (result.weatherChanged) farmRuntimeController_.PauseForWeatherChange();
-#endif
+        if (farmGameMode_) {
+            farmRuntimeController_.PauseOnComparisonEnd(result.comparisonEnded);
+            if (result.pestWarning) farmRuntimeController_.PauseForPestWarning();
+            if (result.weatherChanged) farmRuntimeController_.PauseForWeatherChange();
+        }
 	}
 	const auto groundQuery = BuildPlayerGroundQuery();
 	levelGameplay_.UpdatePlayer(pendingPlayerCommand_, fixedDeltaTime, &groundQuery);
@@ -1237,9 +1270,11 @@ void GamePlaySessionSystem::PrepareFixedUpdate()
 	viewportImageTopLeft_ = {0, 0};
 	// Mouse coordinates must use the actual client size after F11 or a window resize.
 	viewportImageSize_ = runtimeWindow ? Vector2{static_cast<float>(runtimeWindow->GetClientWidth()), static_cast<float>(runtimeWindow->GetClientHeight())} : Vector2{};
-	if (input) {
-		viewportMousePosition_ = input->GetMousePosition();
-		keyboardCaptured = farmRuntimeController_.Update(RuntimeContext(), *input) || keyboardCaptured;
+	if (input) viewportMousePosition_ = input->GetMousePosition();
+#endif
+	if (farmGameMode_ && input) {
+		keyboardCaptured = farmRuntimeController_.Update(RuntimeContext(), *input) ||
+			!viewportFocused_ || ImGuiManager::GetInstance()->WantsTextInput();
 		if (farmRuntimeController_.RequestsTitle()) {
 			// SceneManager stops Update during departure, so stop the loop before handing off.
 			farmRainAudioSuspended_ = true;
@@ -1248,7 +1283,6 @@ void GamePlaySessionSystem::PrepareFixedUpdate()
 			return;
 		}
 	}
-#endif
 	const bool controlHeld = input && (input->PushKey(DIK_LCONTROL) || input->PushKey(DIK_RCONTROL));
 	const bool rewindKeyHeld = input && !keyboardCaptured && !controlHeld && input->PushKey(DIK_R);
 	const bool shiftHeld = input && (input->PushKey(DIK_LSHIFT) || input->PushKey(DIK_RSHIFT));
@@ -1436,7 +1470,7 @@ void GamePlaySessionSystem::UpdateLevelPlayerVisual()
 	} else if (playerAnimationState_ == PlayerAnimationState::Sneak) {
 		desiredMode = PlayerAnimationMode::Sneak;
 	}
-	if (!playerVisualConfigured_ || desiredMode != playerAnimationMode_) {
+	if (!farmGameMode_ && (!playerVisualConfigured_ || desiredMode != playerAnimationMode_)) {
 		ConfigureLevelPlayerAnimation(playerIndex, desiredMode);
 	}
 #endif
@@ -1448,6 +1482,10 @@ void GamePlaySessionSystem::UpdateLevelPlayerVisual()
 		playerObject->SetRotation({ 0.0f, std::atan2(facing.x, facing.z), 0.0f });
 	}
 #ifdef USE_IMGUI
+	if (farmGameMode_) {
+		playerObject->SetAnimationPlaying(false);
+		return;
+	}
 	const PlayerAnimationClip& clip = GetPlayerAnimationClip(playerAnimationMode_);
 	float targetSpeed = clip.playbackSpeed;
 	if (playerAnimationState_ == PlayerAnimationState::Idle) {
@@ -1732,13 +1770,12 @@ void GamePlaySessionSystem::RebuildCylinder() {
 void GamePlaySessionSystem::Draw() {
 	auto objCommon = framework_->GetObject3dCommon();
 	auto spriteCommon = framework_->GetSpriteCommon();
-#ifndef USE_IMGUI
-    if (farmRuntimeController_.ShowsContestDetail()) {
+    if (farmGameMode_ && farmRuntimeController_.ShowsContestDetail()) {
         farmContestRenderer_.Draw(farmRuntimeController_.ContestFrame());
         spriteCommon->PreDraw(); farmRuntimeController_.Draw();
         return;
     }
-    if (farmRuntimeController_.ShowsSeedShop() || farmRuntimeController_.ShowsHarvestDisplay()) {
+    if (farmGameMode_ && (farmRuntimeController_.ShowsSeedShop() || farmRuntimeController_.ShowsHarvestDisplay())) {
 		objCommon->BeginObjectPass();
         const bool shop = farmRuntimeController_.ShowsSeedShop();
         const int selection = farmRuntimeController_.SeedShopSelection();
@@ -1748,8 +1785,7 @@ void GamePlaySessionSystem::Draw() {
 		farmRuntimeController_.Draw();
 		return;
 	}
-#endif
-	const auto* lesson = farmRuntimeController_.CanalLesson();
+	const auto* lesson = farmGameMode_ ? farmRuntimeController_.CanalLesson() : nullptr;
 	const auto& preview = lesson ? lesson->Prediction() : farmIrrigationPreviewSystem_;
 	const farm::FarmGrid* previewGrid = preview.GetPreviewGrid();
 	const farm::FarmIrrigationSystem* previewIrrigation = preview.GetPreviewIrrigation();
@@ -1763,8 +1799,9 @@ void GamePlaySessionSystem::Draw() {
     const float halfPitch=(grassLayout.tileSize+grassLayout.tileGap)*.5f;
     farmArrivalRenderer_.SetFieldFootprint({grassCenter.x,grassCenter.z,displayedFarmGrid.GetWidth()*halfPitch,displayedFarmGrid.GetHeight()*halfPitch});
 #endif
+    const auto* garden=arrivalScenery && !lesson && !farmRuntimeController_.PresentsIntroduction()?FarmScenery():nullptr;
     farmArrivalRenderer_.Prepare(camera_.get(),farmRuntimeController_.StartFrame(),arrivalScenery,realDeltaTime_,
-        farmRainPresentation_.GetFrame(),farmWind_.GetFrame(),farmRuntimeController_.Tour());
+        farmRainPresentation_.GetFrame(),farmWind_.GetFrame(),farmRuntimeController_.Tour(),garden!=nullptr);
 	const farm::FarmIrrigationSystem& displayedIrrigation = irrigationPreviewActive ? *previewIrrigation : lesson ? lesson->Water() : farmIrrigationSystem_;
 	farmRenderer_.Prepare(displayedFarmGrid, farmVisualSystem_, camera_.get(),
 		farmHoveredTile_, irrigationPreviewActive || lesson ? nullptr : &farmHarvestVisualSystem_,
@@ -1780,7 +1817,7 @@ void GamePlaySessionSystem::Draw() {
             lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::Sow ||
             lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::ReadWater ||
             lesson->HoePractice()==farm::FarmCanalLessonSystem::HoeStep::WaterBed) ? lesson->Target() : -1,
-        arrivalScenery && !lesson && !farmRuntimeController_.PresentsIntroduction()? &farmRuntimeController_.Tour().traffic:nullptr);
+        arrivalScenery && !garden && !lesson && !farmRuntimeController_.PresentsIntroduction()? &farmRuntimeController_.Tour().traffic:nullptr);
 
 	auto DrawLevelObjects = [&]() {
 		if (!showLevelObjects_) {
@@ -1911,6 +1948,8 @@ void GamePlaySessionSystem::Draw() {
 	}
 
 	// ParticleManager performs compute updates before its graphics SRV read.
+    if(garden && gardenRenderer_)
+        gardenRenderer_->Draw(*garden,*camera_,-1,0,farmArrivalRenderer_.AmbientTime(),false,farmArrivalRenderer_.SceneryLight());
 	if (showParticles_) {
 		ParticleManager* particleManager = framework_->GetParticleManager();
 		if (gpuParticleDebugMode_ == GPUParticleDebugMode::Interaction) {
@@ -1958,23 +1997,16 @@ void GamePlaySessionSystem::Draw() {
 	// HUD is the final Scene overlay and does not mutate gameplay state.
 	if (farmHudInitialized_ || stageClearHudInitialized_) {
 		spriteCommon->PreDraw();
-#ifndef USE_IMGUI
-        if (!farmRuntimeController_.HidesFarmHUD() && !farmRuntimeController_.Farmer() && !farmRuntimeController_.PlayerCameraActive()) {
-#endif
+        if (!farmGameMode_ || (!farmRuntimeController_.HidesFarmHUD() && !farmRuntimeController_.Farmer() && !farmRuntimeController_.PlayerCameraActive())) {
 		if (farmHudInitialized_) {
 			farmHud_.Draw(farmRuntimeController_.SimpleField());
 		}
 		if (stageClearHudInitialized_) {
-#ifndef USE_IMGUI
-            // The native result/review UI already owns the farm-clear presentation.
-            if (!farmRuntimeController_.PresentsFarmResult())
-#endif
+            if (!farmGameMode_ || !farmRuntimeController_.PresentsFarmResult())
 			stageClearHud_.Draw();
 		}
-#ifndef USE_IMGUI
 		}
-		farmRuntimeController_.Draw();
-#endif
+		if (farmGameMode_) farmRuntimeController_.Draw();
 	}
 }
 
@@ -2072,9 +2104,7 @@ void GamePlaySessionSystem::ApplyFarmDayEvents(int previousDay) {
 	const auto result = farmProgressionSystem_.AdvancePests(farmGrid_, previousDay, day);
 	if (!result.changed) return;
 	farmDocumentSystem_.MarkDirty();
-#ifndef USE_IMGUI
-	if (result.warningStarted) farmRuntimeController_.PauseForPestWarning();
-#endif
+	if (farmGameMode_ && result.warningStarted) farmRuntimeController_.PauseForPestWarning();
 }
 
 void GamePlaySessionSystem::HandleFarmDateDebugInput() {
@@ -2107,9 +2137,7 @@ void GamePlaySessionSystem::HandleFarmDateDebugInput() {
 
 bool GamePlaySessionSystem::HandleFarmInput() {
     if (farmTimeAdvance_.Read().status.active) return true;
-#ifndef USE_IMGUI
-	if (farmRuntimeController_.ConsumesInput()) return true;
-#endif
+	if (farmGameMode_ && farmRuntimeController_.ConsumesInput()) return true;
 	if (!framework_) {
 		return false;
 	}
@@ -2137,7 +2165,7 @@ bool GamePlaySessionSystem::HandleFarmInput() {
 	}
 
 #ifdef USE_IMGUI
-	if (context.keyboardEnabled && viewportHovered_ &&
+	if (!farmGameMode_ && context.keyboardEnabled && viewportHovered_ &&
 		input->TriggerKey(InputKey::C)) {
 		Vector2 virtualMouse{};
 		if (ConvertMouseToVirtualScreen(viewportMousePosition_, virtualMouse)) {
@@ -2200,9 +2228,9 @@ bool GamePlaySessionSystem::HandleFarmInput() {
 	}
 #ifdef USE_IMGUI
 	// Only the editor uses immediate sale; Release opens a quote in the field controller.
-	if (result.sellRequested) {
+	if (!farmGameMode_ && result.sellRequested) {
 		RouteFarmSale(farmEconomySystem_.SellAll());
-	} else if (result.sellSelectedRequested) {
+	} else if (!farmGameMode_ && result.sellSelectedRequested) {
 		RouteFarmSale(farmEconomySystem_.SellCrop(
 			farmCropSelectionSystem_.GetSelectedCrop()));
 	}
@@ -2554,7 +2582,7 @@ void GamePlaySessionSystem::ToggleCameraMode() {
 }
 
 void GamePlaySessionSystem::UpdatePlayerCamera() {
-	if (farmRuntimeController_.PlayerCameraActive()) return;
+	if (farmGameMode_ && farmRuntimeController_.PlayerCameraActive()) return;
 	if (!usePlayerCamera_ || !levelGameplay_.HasPlayer()) {
 		return;
 	}
@@ -2705,7 +2733,7 @@ void GamePlaySessionSystem::HandleFieldMouseSelection() {
 	fieldMouseHitPosition_ = hitPosition;
 
 #ifdef USE_IMGUI
-	if (viewportHovered_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+	if (!farmGameMode_ && viewportHovered_ && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
 		if (particleTargets_.SelectAt(hitPosition)) {
 			fieldMouseSelectedIndex_ = particleTargets_.SelectedIndex();
 		}
@@ -2964,7 +2992,7 @@ bool GamePlaySessionSystem::UpdateCropBurstDebugInput() {
 	}
 
 #ifdef USE_IMGUI
-	if (viewportHovered_ &&
+	if (!farmGameMode_ && viewportHovered_ &&
 		fieldMouseHit_ &&
 		particleManager_ &&
 		ImGui::GetIO().KeyShift &&

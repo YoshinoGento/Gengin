@@ -106,6 +106,7 @@ inline void BuildMenuOverview(View& view, const MenuOverviewState& s) {
             std::to_string(s.suppliedCanals)+" / "+std::to_string(s.suppliedTiles));
         button(Label::Development,Action::Development,0,438);
         button(Label::Repellent,Action::Repellent,1,438);
+        button(Label::FarmScenery,Action::FarmScenery,0,518,s.unlocked);
     } else if (s.page == 2) {
         view.Heading(Label::MenuSaveHeading,{176,130,920,38});
         button(Label::Save,Action::Save,0,180,s.canSave);

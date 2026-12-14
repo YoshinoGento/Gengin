@@ -914,6 +914,7 @@ labels += [
     ["PracticeSpeedWatch","トマトの生育メーターを見よう"],
     ["PracticeSpeedRestore","芽が育った。１倍に戻そう"],
     ["PracticeSpeedDone","１倍に戻った。練習はここまで"],
+    ["FarmScenery","畑の周囲の景色を選ぶ"],
 ]
 goal_debug_labels = labels[next(i for i, row in enumerate(labels) if row[0] == "PestWarning"):]
 assert len({name for name, _ in labels}) == len(labels)

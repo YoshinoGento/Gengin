@@ -4,7 +4,7 @@
 #include <vector>
 
 namespace farmui {
-enum class RecordDialogMode { Name, LayoutLibrary, ProgressPicker };
+enum class RecordDialogMode { Name, LayoutLibrary, ProgressPicker, GardenName, GardenPicker, FarmScenery };
 enum class RecordDialogAction { Cancel, SaveNew, Load };
 struct RecordDialogResult {
     RecordDialogAction action = RecordDialogAction::Cancel;

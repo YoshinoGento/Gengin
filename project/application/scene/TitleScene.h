@@ -8,6 +8,7 @@
 #include "title/TitleAudioSystem.h"
 #include "title/TitleAudioSettingsSystem.h"
 #include "title/TitleAudioSettingsView.h"
+#include "title/TitleGuide.h"
 #include "title/TitlePondRenderer.h"
 #include "title/TitlePresentationLayout.h"
 
@@ -39,10 +40,12 @@ private:
 	title::TitleAudioSystem audio_;
 	title::TitleAudioSettingsSystem settings_;
 	title::TitleAudioSettingsView settingsView_;
+    title::TitleGuide guide_;
     title::TitlePondSystem pond_;
     title::TitlePondRenderer pondRenderer_;
 	title::AudioSettingsInput viewportInput_{};
 	bool viewportFocused_ = false;
 	bool ready_ = false;
     bool pondReady_ = false;
+    bool startLandscape_ = false;
 };
