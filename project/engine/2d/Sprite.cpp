@@ -1,5 +1,6 @@
 #include "Sprite.h"
 #include "base/Logger.h"
+#include "base/GameCanvas.h"
 #include <algorithm>
 #include <cassert>
 #include <memory>
@@ -96,7 +97,7 @@ void Sprite::Update() {
         MatrixMath::Multiply(scaleMatrix, MatrixMath::Multiply(rotateMatrix, translateMatrix)));
 
     Matrix4x4 viewMatrix = MatrixMath::MakeIdentity4x4();
-    Matrix4x4 projectionMatrix = MatrixMath::MakeOrthographicMatrix(0.0f, 0.0f, 1280.0f, 720.0f, 0.0f, 100.0f);
+    Matrix4x4 projectionMatrix = MatrixMath::MakeOrthographicMatrix(0.0f, 0.0f, graphics::canvas::width, graphics::canvas::height, 0.0f, 100.0f);
 
     transformationMatrixData_->World = worldMatrix;
     transformationMatrixData_->WVP = MatrixMath::Multiply(worldMatrix, MatrixMath::Multiply(viewMatrix, projectionMatrix));

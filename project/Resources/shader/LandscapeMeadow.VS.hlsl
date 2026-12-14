@@ -27,7 +27,7 @@ Grass main(float4 pos:POSITION,float3 normal:NORMAL,float2 uv:TEXCOORD0,uint id:
     Grass o;o.clip=mul(float4(bent.x,soil+h-.005,bent.y,1),vp);
     float shade=saturate(uv.x);
     float3 pigment=lerp(float3(.18,.30,.085),float3(.64,.81,.32),shade);
-    float illumination=.90+.10*abs(dot(normal,solar.xyz));
+    float illumination=(.90+.10*abs(dot(normal,solar.xyz)))*solar.w;
     o.color=pigment*float3(.55,.65,.40)*illumination*(.80+.20*crest+.21*saturate((shade-.32)*2)*crest*crest);
     o.clearance=min(min(1-max(a.x,a.y),verge-.025),stand+.10-.44*uv.y);
     return o;

@@ -40,6 +40,7 @@
 #include "farm/system/FarmVisualSystem.h"
 #include "farm/render/FarmRenderer.h"
 #include "farm/render/FarmArrivalRenderer.h"
+namespace farm::land {class FarmScenerySystem;class GroundRenderer;struct FieldBounds;}
 #include "farm/render/FarmSeedShopRenderer.h"
 #include "farm/render/FarmContestRenderer.h"
 #include "farm/ui/FarmHUD.h"
@@ -88,6 +89,8 @@ public:
 	[[nodiscard]] const Camera* GetCamera() const noexcept { return camera_.get(); }
 	bool SetFarmGameMode(bool enabled);
     void RequestFarmLayoutLibrary() noexcept override { layoutLibraryRequested_ = true; }
+    bool ChooseFarmScenery() override;
+    const farm::land::World* FarmScenery() const noexcept override;
 	[[nodiscard]] bool IsFarmGameMode() const noexcept { return farmGameMode_; }
 	// Cylinderメッシュの再生成（パラメータ変更時に呼ぶ）
 	// アニメーションモデルの動的切り替え（ImGuiからの呼び出し用）
@@ -106,6 +109,8 @@ public:
 
 private:
     FarmRuntimeContext RuntimeContext();
+    farm::land::FieldBounds SceneryBounds() const;
+    bool EnableScenery(int slot,bool remember);
     FarmSimulationStepSystem::Context SimulationContext();
     bool TimeAdvanceBlocked() const;
     void UpdateTimeAdvance();
@@ -342,17 +347,15 @@ private:
 	FarmHUD farmHud_;
 	FarmRuntimeController farmRuntimeController_;
     FarmArrivalRenderer farmArrivalRenderer_;
+    std::unique_ptr<farm::land::FarmScenerySystem> farmScenery_;
+    std::unique_ptr<farm::land::GroundRenderer> gardenRenderer_;
 	bool farmHudInitialized_ = false;
 	StageClearHUD stageClearHud_;
 	bool stageClearHudInitialized_ = false;
 	std::uint32_t farmRestartCount_ = 0;
 
 	bool showTerrain_ = false;
-#ifdef USE_IMGUI
-	bool farmGameMode_ = false;
-#else
 	bool farmGameMode_ = true;
-#endif
 	bool developmentPlayerCamera_ = true;
 	bool showSphere_ = false;
 	bool showPlane_ = false;

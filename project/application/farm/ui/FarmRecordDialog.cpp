@@ -1,5 +1,6 @@
 #include "farm/ui/FarmRecordDialog.h"
 #include <array>
+#include <cwchar>
 
 namespace farmui {
 namespace {
@@ -38,13 +39,17 @@ INT_PTR CALLBACK Procedure(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
     auto* state = reinterpret_cast<Context*>(GetWindowLongPtrW(dialog, DWLP_USER));
     if (message == WM_INITDIALOG) {
         state = reinterpret_cast<Context*>(lParam); SetWindowLongPtrW(dialog, DWLP_USER, lParam);
-        const bool naming = state->mode == RecordDialogMode::Name;
+        const bool naming = state->mode == RecordDialogMode::Name || state->mode == RecordDialogMode::GardenName;
         const bool library = state->mode == RecordDialogMode::LayoutLibrary;
-        SetWindowTextW(dialog, library ? L"畑の配置ライブラリ" : naming ? L"進行セーブに名前を付ける" : L"進行セーブを選ぶ");
+        const bool scenery=state->mode==RecordDialogMode::FarmScenery;
+        const auto title=state->mode==RecordDialogMode::GardenName ? L"畑デザイン：土地に名前を付けて保存" :
+            state->mode==RecordDialogMode::GardenPicker ? L"畑デザイン：保存した土地" :
+            scenery ? L"本編：畑の周囲の景色" : library ? L"畑の配置ライブラリ" : naming ? L"進行セーブに名前を付ける" : L"進行セーブを選ぶ";
+        SetWindowTextW(dialog,title);
         state->font = CreateFontW(-MulDiv(12, GetDpiForWindow(dialog), 72), 0, 0, 0, FW_NORMAL,
             FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Yu Gothic UI");
         Control(dialog, *state, L"STATIC", library ? L"高さ・耕した区画・用水路・水源のみ。進行セーブとは別の記録です。"
-            : naming ? L"保存名（日本語も入力できます）" : L"名前から記録を選択してください。", 0, 0, 12, 10, 416, 26);
+            : scenery ? L"畑と作物はそのまま、周囲の景色だけを変更します。" : naming ? L"保存名（日本語も入力できます）" : L"名前から記録を選択してください。", 0, 0, 12, 10, 416, 26);
         if (library || naming) {
             HWND edit = Control(dialog, *state, L"EDIT", Wide(state->initialName).c_str(), WS_TABSTOP | ES_AUTOHSCROLL, kName, 12, 42, 412, 24);
             SendMessageW(edit, EM_SETLIMITTEXT, 64, 0);
@@ -59,7 +64,7 @@ INT_PTR CALLBACK Procedure(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
         }
         if (library || naming) Control(dialog, *state, L"BUTTON", library ? L"この名前で配置を保存" : L"保存", WS_TABSTOP | BS_DEFPUSHBUTTON, IDOK, 12, 202, 145, 28);
         if (!naming) {
-            HWND load = Control(dialog, *state, L"BUTTON", library ? L"選んだ配置を適用…" : L"選んだ記録を開く…", WS_TABSTOP, kLoad, 168, 202, 145, 28);
+            HWND load = Control(dialog, *state, L"BUTTON", scenery ? L"この景色にする" : library ? L"選んだ配置を適用…" : L"選んだ記録を開く…", WS_TABSTOP, kLoad, 168, 202, 145, 28);
             EnableWindow(load, !state->names.empty());
         }
         Control(dialog, *state, L"BUTTON", L"閉じる", WS_TABSTOP, IDCANCEL, 326, 202, 98, 28);
@@ -73,15 +78,17 @@ INT_PTR CALLBACK Procedure(HWND dialog, UINT message, WPARAM wParam, LPARAM lPar
     if (message == WM_COMMAND) {
         const int id = LOWORD(wParam);
         if (id == IDCANCEL) { EndDialog(dialog, IDCANCEL); return TRUE; }
-        if (id == IDOK && state->mode != RecordDialogMode::ProgressPicker) {
+        const bool picker=state->mode==RecordDialogMode::ProgressPicker || state->mode==RecordDialogMode::GardenPicker || state->mode==RecordDialogMode::FarmScenery;
+        if (id == IDOK && !picker) {
             std::array<wchar_t, 66> value{}; GetDlgItemTextW(dialog, kName, value.data(), static_cast<int>(value.size()));
             const auto name = Utf8(value.data());
-            if (name.empty() || name.size() > 192) {
+            if (name.empty() || name.size() > 192 ||
+                (state->mode==RecordDialogMode::GardenName && value[std::wcsspn(value.data(), L" 　")]==0)) {
                 MessageBoxW(dialog, L"名前を入力してください（日本語は64文字まで）。", L"保存名", MB_OK | MB_ICONWARNING); return TRUE;
             }
             state->result = {RecordDialogAction::SaveNew, name, -1}; EndDialog(dialog, IDOK); return TRUE;
         }
-        if (id == kLoad) {
+        if (id == kLoad || (id==IDOK && picker) || (id==kList && HIWORD(wParam)==LBN_DBLCLK)) {
             const LRESULT selected = SendDlgItemMessageW(dialog, kList, LB_GETCURSEL, 0, 0);
             if (selected >= 0 && static_cast<std::size_t>(selected) < state->names.size()) {
                 state->result = {RecordDialogAction::Load, {}, static_cast<int>(selected)};

@@ -122,12 +122,13 @@ void Object3dCommon::EndShadowPass() {
 	TransitionShadowMap(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 	dxCommon_->SetSceneRenderTarget();
 	ID3D12GraphicsCommandList* commandList = dxCommon_->GetCommandList();
+	const auto target = dxCommon_->GetRenderTextureResource()->GetDesc();
 	const D3D12_VIEWPORT viewport = {
 		0.0f, 0.0f,
-		static_cast<float>(WinApp::kClientWidth), static_cast<float>(WinApp::kClientHeight),
+		static_cast<float>(target.Width), static_cast<float>(target.Height),
 		0.0f, 1.0f
 	};
-	const D3D12_RECT scissor = { 0, 0, WinApp::kClientWidth, WinApp::kClientHeight };
+	const D3D12_RECT scissor = { 0, 0, static_cast<LONG>(target.Width), static_cast<LONG>(target.Height) };
 	commandList->RSSetViewports(1, &viewport);
 	commandList->RSSetScissorRects(1, &scissor);
 }

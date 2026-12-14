@@ -36,7 +36,8 @@ bool FarmRuntimeController::UpdateExhibition(const FarmRuntimeContext& s, const 
         contestAudio_.Update(FarmContestPresentationSystem::Cue::None, true, false);
         return true;
     }
-    s.host.ConvertMouseToVirtualScreen(input.GetMousePosition(), pointer_);
+    if (!s.host.IsViewportHovered() || !s.host.ConvertMouseToVirtualScreen(input.GetMousePosition(), pointer_))
+        pointer_={-1.f,-1.f};
     Refresh(s);
     const bool complete = exhibition_.Complete();
     const auto phase = exhibition_.GetPhase();

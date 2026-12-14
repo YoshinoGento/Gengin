@@ -168,6 +168,13 @@
     <ClCompile Include="application\editor\EditorShell.cpp">
       <Filter>application\editor</Filter>
     </ClCompile>
+    <ClCompile Include="application\editor\FarmRuleCompiler.cpp"><Filter>application\editor</Filter></ClCompile>
+    <ClCompile Include="application\editor\FarmRuleWorkspace.cpp"><Filter>application\editor</Filter></ClCompile>
+    <ClCompile Include="application\editor\FarmRuleWindowLayout.cpp"><Filter>application\editor</Filter></ClCompile>
+    <ClCompile Include="application\editor\FarmRuleWindow.cpp"><Filter>application\editor</Filter></ClCompile>
+    <ClCompile Include="application\editor\FarmRuleCodeEditor.cpp"><Filter>application\editor</Filter></ClCompile>
+    <ClCompile Include="application\editor\WorkshopAssetsView.cpp"><Filter>application\editor</Filter></ClCompile>
+    <ClCompile Include="application\editor\WorkshopMesh.cpp"><Filter>application\editor</Filter></ClCompile>
     <ClCompile Include="application\editor\FarmControllerWindow.cpp">
       <Filter>application\editor</Filter>
     </ClCompile>
@@ -658,6 +665,19 @@
     <ClInclude Include="application\editor\EditorShell.h">
       <Filter>application\editor</Filter>
     </ClInclude>
+    <ClInclude Include="application\editor\FarmRuleCompiler.h"><Filter>application\editor</Filter></ClInclude>
+    <ClInclude Include="application\editor\FarmRuleWorkspace.h"><Filter>application\editor</Filter></ClInclude>
+    <ClInclude Include="application\editor\FarmRuleWindow.h"><Filter>application\editor</Filter></ClInclude>
+    <ClInclude Include="application\editor\FarmRuleCodeEditor.h"><Filter>application\editor</Filter></ClInclude>
+    <ClInclude Include="application\editor\WorkshopAssetsView.h"><Filter>application\editor</Filter></ClInclude>
+    <ClInclude Include="application\editor\WorkshopMesh.h"><Filter>application\editor</Filter></ClInclude>
+    <ClInclude Include="application\editor\WorkshopPanels.h"><Filter>application\editor</Filter></ClInclude>
+    <ClInclude Include="application\editor\WorkshopControls.h"><Filter>application\editor</Filter></ClInclude>
+    <ClInclude Include="application\editor\FarmRuleReference.h"><Filter>application\editor</Filter></ClInclude>
+    <ClInclude Include="application\farm\rules\PlayerGardenRule.inl"><Filter>application\farm</Filter></ClInclude>
+    <ClInclude Include="application\farm\rules\GardenRule.h"><Filter>application\farm</Filter></ClInclude>
+    <ClInclude Include="application\farm\rules\GardenRuleTypes.h"><Filter>application\farm</Filter></ClInclude>
+    <ClInclude Include="application\farm\system\FarmSceneryProjection.h"><Filter>application\farm\system</Filter></ClInclude>
     <ClInclude Include="application\editor\FarmControllerWindow.h">
       <Filter>application\editor</Filter>
     </ClInclude>
@@ -1315,6 +1335,9 @@
     <ClInclude Include="application\title\TitleAudioSettingsLayout.h">
       <Filter>application\title</Filter>
     </ClInclude>
+    <ClInclude Include="application\title\TitleGuide.h">
+      <Filter>application\title</Filter>
+    </ClInclude>
     <ClInclude Include="application\title\TitleAudioSettingsSystem.h">
       <Filter>application\title</Filter>
     </ClInclude>
@@ -1454,6 +1477,9 @@
       <Filter>engine\base</Filter>
     </ClInclude>
     <ClInclude Include="engine\base\FrameClock.h">
+      <Filter>engine\base</Filter>
+    </ClInclude>
+    <ClInclude Include="engine\base\GameCanvas.h">
       <Filter>engine\base</Filter>
     </ClInclude>
     <ClInclude Include="engine\base\Framework.h">
@@ -1838,6 +1864,9 @@
       <Filter>Resources\title\audio</Filter>
     </None>
     <None Include="Resources\title\audio_settings.png">
+      <Filter>Resources\title</Filter>
+    </None>
+    <None Include="Resources\title\before_play.png">
       <Filter>Resources\title</Filter>
     </None>
     <None Include="Resources\title\grass_far_patch.obj">

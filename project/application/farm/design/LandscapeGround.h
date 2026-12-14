@@ -11,9 +11,9 @@
 
 namespace farm::land {
 class GroundRenderer {
-    struct Instance {float center,base;int cover,wet;Vector4 corners,waterCorners;int deck,mask;float directionX,directionZ;
-        float bank,stream,pad0,pad1;};
-    static_assert(sizeof(Instance)==80);
+    struct Instance {float center,base;int cover,wet;Vector4 corners,receivers;int deck,mask;float directionX,directionZ;
+        float bank,stream,depth,waterY;Vector4 waterCorners;};
+    static_assert(sizeof(Instance)==96);
     struct Frame {Matrix4x4 vp;Vector4 area,brush,eye,horizon,zenith,solar;};
     static_assert(sizeof(Frame)==160);
 public:
@@ -71,13 +71,20 @@ public:
         if(!roots_ || FAILED(roots_->Map(0,&noRead,reinterpret_cast<void**>(&positions_))))return false;
         return buf_ && SUCCEEDED(buf_->Map(0,&noRead,reinterpret_cast<void**>(&mapped_)));
     }
-    void Draw(const World& w,const Camera& cam,int target,int radius,float time) {
+    void Draw(const World& w,const Camera& cam,int target,int radius,float time,bool squareBrush=false,
+        const LandscapeLight& light={}) {
         if(!mapped_)return;
         if(revision_!=w.Revision()){
             // PostDraw fences the graphics queue before the next frame can reuse this upload.
             for(int i=0;i<count;++i){const auto& c=w.Cells()[i];const int x=i%side,z=i/side;
                 int mask=c.grass==GrassCover::Planted?4096:0;float vx=0,vz=0,inX=0,inZ=0;
+                const float level=w.WaterY(i);
+                std::array<float,4> toe{level,level,level,level};
                 for(int d=0;d<4;++d){const int j=Neighbour(i,d);if(j<0)continue;
+                    if(w.HasFall(i,j))toe[d]=w.WaterY(j);
+                    if(w.HasFall(j,i))mask|=1<<(17+d);
+                    if(Water(w.Cells()[j].cover))mask|=1<<21;
+                    if(w.JoinedBed(i,j))mask|=1<<(22+d);
                     if(w.Cells()[j].cover==c.cover)mask|=16<<d;
                     if(HasGrass(w.Cells()[j]))mask|=256<<d;
                     if(w.Cells()[j].grass==GrassCover::Planted)mask|=8192<<d;
@@ -85,18 +92,12 @@ public:
                     mask|=1<<d;if(w.Distance(i)>=0 && w.Distance(j)>w.Distance(i)){vx+=X(j)-X(i);vz+=Z(j)-Z(i);}
                     if(w.Distance(i)>w.Distance(j)){inX+=X(i)-X(j);inZ+=Z(i)-Z(j);}}
                 if(vx==0 && vz==0){vx=inX;vz=inZ;}
-                const auto waterCorner=[&](int cx,int cz){
-                    float sum=0;int n=0;
-                    for(int dz=-1;dz<=0;++dz)for(int dx=-1;dx<=0;++dx){
-                        const int j=Id(cx+dx,cz+dz);if(w.Distance(j)>=0){sum+=w.Surface(j);++n;}
-                    }return (n?sum/n:w.Surface(i))-.09f;
-                };
-                Vector4 water{};if(w.Distance(i)>=0)
-                    water={waterCorner(x,z),waterCorner(x+1,z),waterCorner(x+1,z+1),waterCorner(x,z+1)};
                 const auto look=SampleWaterLook(w,i);
-                mapped_[i]={w.Land(i),w.Surface(i),int(c.cover),w.Distance(i),
-                    {w.Corner(x,z),w.Corner(x+1,z),w.Corner(x+1,z+1),w.Corner(x,z+1)},water,c.deck,mask,vx/pitch,vz/pitch,
-                    look.bank,look.stream,0,0};
+                mapped_[i]={w.Land(i),w.Surface(i),int(c.cover==Cover::Trench?Cover::River:c.cover),w.Distance(i),
+                    {w.Corner(x,z),w.Corner(x+1,z),w.Corner(x+1,z+1),w.Corner(x,z+1)},
+                    {toe[0],toe[1],toe[2],toe[3]},c.deck,mask,vx/pitch,vz/pitch,
+                    look.bank,look.stream,w.Distance(i)>=0?level-w.Land(i):0.f,level,
+                    w.Distance(i)<0?Vector4{}:Vector4{w.WaterCorner(x,z,i),w.WaterCorner(x+1,z,i),w.WaterCorner(x+1,z+1,i),w.WaterCorner(x,z+1,i)}};
                 if(c.cover==Cover::Spring)sourceYaw_[i]=std::atan2(-vx,vz);
                 bankSide_[i]=-1;
                 if(w.Distance(i)>=0 && !c.deck && c.cover==Cover::River && i%3!=0){
@@ -108,15 +109,16 @@ public:
         }
         const auto e=cam.GetTranslate();
         const Frame f{cam.GetViewProjectionMatrix(),{west,south,pitch,float(side)},
-            {Inside(target)?X(target):-1000.f,Inside(target)?Z(target):-1000.f,float(radius),time},{e.x,e.y,e.z,baseY},
-            skyHorizon,skyZenith,{sunlight.x,sunlight.y,sunlight.z,1}};
+            {Inside(target)?X(target):-1000.f,Inside(target)?Z(target):-1000.f,squareBrush?-float(radius+1):float(radius),time},{e.x,e.y,e.z,baseY},
+            {light.horizon.x,light.horizon.y,light.horizon.z,bedCore},
+            {light.zenith.x,light.zenith.y,light.zenith.z,light.markTarget?1.f:0.f},{light.sun.x,light.sun.y,light.sun.z,light.exposure}};
         auto* cmd=dx_->GetCommandList();dx_->SetSceneRenderTarget();
         cmd->SetPipelineState(pso_.Get());cmd->SetGraphicsRootSignature(root_.Get());
         cmd->SetGraphicsRoot32BitConstants(0,sizeof(f)/4,&f,0);
         cmd->SetGraphicsRootShaderResourceView(1,buf_->GetGPUVirtualAddress());
         cmd->SetGraphicsRootShaderResourceView(3,buf_->GetGPUVirtualAddress());
         cmd->SetGraphicsRootDescriptorTable(2,tex_->GetGpuHandle(land_));cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        cmd->DrawInstanced(60,count+4,0,0);
+        cmd->DrawInstanced(102,count+4,0,0);
         unsigned nearCount=0,farCount=0,springs=0,banks=0,grass=0;
         const auto& view=cam.GetViewMatrix();const auto& projection=cam.GetProjectionMatrix();
         for(int i=0;i<count;++i){const auto& c=w.Cells()[i];
@@ -128,7 +130,7 @@ public:
             if(depth < -pad || std::abs(axis(0))>depth/projection.m[0][0]+2*pad ||
                  std::abs(axis(1))>depth/projection.m[1][1]+2*pad)continue;
             if(c.cover==Cover::Spring && !c.deck)
-                positions_[count+springs++]={x,w.Surface(i)-.09f,z,-(8.f+sourceYaw_[i])};
+                positions_[count+springs++]={x,w.WaterY(i),z,-(8.f+sourceYaw_[i])};
             if(bankSide_[i]>=0 && dx*dx+dz*dz<32.f*32.f){
                 constexpr std::array<float,4> angle{-1.5707963f,0.f,1.5707963f,3.1415927f};
                 int d=bankSide_[i],neighbour=Neighbour(i,d);

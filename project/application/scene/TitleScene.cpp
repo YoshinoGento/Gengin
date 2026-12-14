@@ -19,6 +19,7 @@ InitializationTask TitleScene::InitializeIncrementally() {
     ready_ = view_.Initialize(framework->GetSpriteCommon());
     co_await std::suspend_always{};
     settings_.Initialize();
+    guide_={};
     pondReady_ = pondLayoutReady && worldReady &&
         pondRenderer_.Initialize(framework->GetDxCommon(),framework->GetSrvManager(),framework->GetTextureManager());
     if (!pondReady_)
@@ -41,7 +42,7 @@ void TitleScene::Finalize() {
 }
 
 void TitleScene::RequestStart() noexcept {
-    if (settings_.GetFrame().open || presentation_.IsLeaving()) return;
+    if (guide_.Open() || settings_.GetFrame().open || presentation_.IsLeaving()) return;
     if (!pondReady_ || pond_.RequestStart()) presentation_.RequestStart();
 }
 
@@ -53,15 +54,20 @@ void TitleScene::Update() {
     if (input && window && !presentation_.IsLeaving()) {
         auto command = settingsView_.ReadInput(*input,*window);
 #ifdef USE_IMGUI
-        if (!viewportFocused_) command = {};
         command.pointer = viewportInput_.pointer;
         command.pointerValid = viewportInput_.pointerValid;
         command.pressed = viewportInput_.pressed;
         command.held = viewportInput_.held;
+        if (!viewportFocused_) command = {};
         viewportInput_ = {};
 #endif
-        const bool start = settings_.Update(command);
-        if (start) {
+        const bool consumed=guide_.Consume(command,settingsView_.HasGuide() && !settings_.GetFrame().open);
+        if (!consumed && settings_.RequestsLandscape(command)) {
+            if (!pondReady_ || pond_.RequestStart()) {
+                startLandscape_ = true;
+                presentation_.RequestStart();
+            }
+        } else if (!consumed && settings_.Update(command)) {
             if (!pondReady_ || pond_.RequestStart(settings_.GetWaterClick())) presentation_.RequestStart();
         }
     }
@@ -73,7 +79,7 @@ void TitleScene::Update() {
     // A failed visual asset must not strand the player; start still reaches the game.
     if (presentation_.ConsumeStart() && GetSceneManager()) {
         const auto& path = pond_.GetStartPath();
-        GetSceneManager()->ChangeSceneWithRipple("GAMEPLAY",path.impact,path);
+        GetSceneManager()->ChangeSceneWithRipple(startLandscape_?"LANDSCAPE":"GAMEPLAY",path.impact,path);
     }
 }
 
@@ -83,5 +89,8 @@ void TitleScene::Draw() {
     if (ready_) view_.DrawLogo(frame);
     if (pondReady_) pondRenderer_.Draw(pond_.GetFrame(),renderer_.GetReflectionSrv(),frame.uiAlpha);
     if (ready_) view_.DrawPrompt(frame);
-    if (!presentation_.IsLeaving()) settingsView_.Draw(settings_.GetFrame());
+    if (!presentation_.IsLeaving()) {
+        if (!guide_.Open()) settingsView_.Draw(settings_.GetFrame());
+        if (!settings_.GetFrame().open) settingsView_.DrawGuide(guide_.Open());
+    }
 }

@@ -24,11 +24,11 @@ template<class T,size_t N> int Slot(const std::array<T,N>& slots,T value) {
 }
 }
 
-void FarmRuntimeController::UpdateTourSpeech(const Vector3& eye,const Matrix4x4& vp,float dt) {
+void FarmRuntimeController::UpdateTourSpeech(const Vector3& eye,const Matrix4x4& vp,float dt,bool hasNativeRoad) {
     talkVisible_=false;
     const auto* app=Framework::GetInstance();
     const auto* window=app ? app->GetWinApp() : nullptr;
-    if(!tour_.active || !talkReady_ || !window || GetForegroundWindow()!=window->GetHwnd()) {
+    if(!hasNativeRoad || !tour_.active || !talkReady_ || !window || GetForegroundWindow()!=window->GetHwnd()) {
         roadTalk_.Interrupt(); roadVoice_.Stop(); return;
     }
     const auto bubble=roadTalk_.Step(tour_.traffic,eye,vp,dt);
@@ -88,8 +88,11 @@ bool FarmRuntimeController::UpdateTour(const FarmRuntimeContext& s) {
     const auto held=[&](unsigned key){return int(focused && s.window->WindowKeyHeld(key));};
     const bool available=TourAvailable(s);
     const float dt=app->GetFrameClock()->GetRealDeltaSeconds();
-    if(available && (!paused_ || tour_.active)) tour_.traffic.Step(dt);
+    if(available && !s.host.FarmScenery() && (!paused_ || tour_.active)) tour_.traffic.Step(dt);
     if(!tour_.active) {
+        if(available && !paused_ && !fps_.active && pressed('G')){
+            s.host.ChooseFarmScenery();fieldInputConsumed_=wheelCaptured_=frameCaptured_=true;return true;
+        }
         if(!available || (!pressed(VK_F7) && !fpsAutoEnter_)) return false;
         EnterTour(s);
     } else if(!available || pressed(VK_F7) || pressed(VK_ESCAPE) || pressed('J')) {
@@ -113,13 +116,21 @@ bool FarmRuntimeController::UpdateTour(const FarmRuntimeContext& s) {
         Refresh(s);
     } else {
         app->SetFieldMouseLook(true);
-        if(pressed(VK_TAB)) tour_.ToggleFlight();
-        if(pressed('R')) tour_.traffic.ChangeRoad();
+        if(pressed('G')){
+            app->SetFieldMouseLook(false);
+            if(s.host.ChooseFarmScenery())tour_.Enter(tour_.saved,s.farmArrivalRenderer.River());
+            app->SetFieldMouseLook(true);
+            s.host.ApplyCameraPose(tour_.pose,false);
+            fieldInputConsumed_=wheelCaptured_=frameCaptured_=true;
+            return true;
+        }
+        if(pressed(VK_TAB)) tour_.ToggleFlight(s.host.FarmScenery());
+        if(pressed('R') && !s.host.FarmScenery()) tour_.traffic.ChangeRoad();
         if(pressed('T')) tour_.ChangeTime();
         if(pressed('H')) tour_.help=!tour_.help;
         const auto look=s.window->SampleFieldLookDelta();
         tour_.Move(float(held('D')-held('A')),float(held('W')-held('S')),float(held(VK_SPACE)-held(VK_CONTROL)),
-            float(look.x),float(look.y),held(VK_SHIFT)!=0,dt,pressed(VK_SPACE));
+            float(look.x),float(look.y),held(VK_SHIFT)!=0,dt,pressed(VK_SPACE),s.host.FarmScenery());
         auto& p=tour_.pose.position;
         float soil{};
         const bool onSoil=s.farmVisualSystem.TryGetSoilHeight(s.farmGrid,p,soil);

@@ -20,7 +20,7 @@ enum class Action {
     None, Menu, Close, Tab, Tool, Crop, Buy, Sell, SellAll,
     Raise, Lower, Canal, Source, Path, RemovePath, Confirm, Cancel, Undo, Redo, SetIrrigation,
     Save, SaveCopy, Load, Previous, Next, Restart, Accept, ReturnTitle,
-    PinA, PinB, Start, Stop, Clear, Pause, Speed, Follow, Overview, Exit, LayoutLibrary,
+    PinA, PinB, Start, Stop, Clear, Pause, Speed, Follow, Overview, Exit, LayoutLibrary, FarmScenery,
     ObserveField, ObserveExit, PickSlot, JumpSlot, FlowContinue, FlowRecords,
     ApplyTool, OpenSeedShop, BuyAndReturn, SoilCare, Compost, Quality, TerrainField, TerrainExit,
     HarvestInventory, HarvestPage, ProtectHarvest, UnprotectHarvest, ReserveContestHarvest, CancelContestReservation,

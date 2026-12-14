@@ -1,4 +1,5 @@
 #include "title/TitleAudioSettingsSystem.h"
+#include "title/TitleGuide.h"
 #include "io/JsonFile.h"
 #include <filesystem>
 #include <fstream>
@@ -23,8 +24,26 @@ int main() {
     std::filesystem::remove(path);
     title::TitleAudioSettingsSystem system;
     system.Initialize(path);
+    title::TitleGuide guide;
+    const auto openGuide=Click(1072,188), closeGuide=Click(1034,226);
+    Check(!guide.Consume(openGuide,false) && !guide.Open());
+    Check(guide.Consume(openGuide,true) && guide.Open());
+    for(const auto& blocked:{Click(640,640), Click(22,22), Click(1100,60), Click(1132,128),
+        title::AudioSettingsInput{.confirm=true},title::AudioSettingsInput{.landscape=true}}){
+        Check(guide.Consume(blocked,true) && guide.Open());
+    }
+    auto invalidClose=closeGuide;invalidClose.pointerValid=false;
+    Check(guide.Consume(invalidClose,true) && guide.Open());
+    Check(guide.Consume(closeGuide,true) && !guide.Open());
+    auto release=closeGuide;release.pressed=false;
+    Check(!guide.Consume(release,true) && !system.Update(release));
+    Check(guide.Consume(openGuide,true) && guide.Consume({.toggle=true},true) && !guide.Open());
     Check(system.GetFrame().volume == std::array<int,3>{40,40,40});
     Check(system.GetContestVolume()==40);
+    const auto design=Click(1132,128);
+    const title::AudioSettingsInput shortcut{.landscape=true};
+    Check(system.RequestsLandscape(design) && system.RequestsLandscape(shortcut));
+    Check(!system.RequestsLandscape(Click(640,650)) && !system.RequestsLandscape(Click(1100,60)));
     for (std::size_t i=0;i<title::kAudioChannelCount;++i) {
         const auto& hit=title::kAudioSliderHits[i];
         Check(title::kAudioSettingsPanel.Contains(hit.position));
@@ -52,6 +71,7 @@ int main() {
     Check(!system.Update(Click(1281,720)) && !system.GetWaterClick());
     Check(!system.Update(Click(std::numeric_limits<float>::quiet_NaN(),500)) && !system.GetWaterClick());
     Check(!system.Update(Click(1100,60)) && system.GetFrame().open);
+    Check(!system.RequestsLandscape(design) && !system.RequestsLandscape(shortcut));
     Check(!system.GetWaterClick());
     Check(!system.Update(Click(640,650))); // Start rectangle is modal-blocked.
     Check(!system.GetWaterClick());

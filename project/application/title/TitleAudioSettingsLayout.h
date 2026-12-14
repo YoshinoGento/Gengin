@@ -12,6 +12,7 @@ struct AudioSettingsRect {
     }
 };
 inline constexpr AudioSettingsRect kAudioSettingsButton{{1068,44},{176,48}};
+inline constexpr AudioSettingsRect kLandscapeButton{{1020,104},{224,48}};
 inline constexpr std::size_t kAudioChannelCount = 3;
 inline constexpr std::size_t kContestAudioChannel = 2;
 inline constexpr AudioSettingsRect kAudioSettingsPanel{{320,208},{640,440}};

@@ -1,6 +1,8 @@
 #include "title/TitleAudioSettingsView.h"
 #include "ui/FieldSurfaceTexture.h"
 #include "title/TitlePresentationLayout.h"
+#include "title/TitleGuide.h"
+#include "2d/TextureManager.h"
 #include "io/Input.h"
 #include "base/WinApp.h"
 namespace title {
@@ -12,6 +14,11 @@ bool TitleAudioSettingsView::Initialize(SpriteCommon* common) {
     for (auto& sprite : shapes_) if (!sprite.Initialize(common,skin.Index())) return false;
     for (auto& sprite : labels_) if (!sprite.Initialize(common,"Resources/title/audio_settings.png")) return false;
     for (auto& sprite : digits_) if (!sprite.Initialize(common,"Resources/title/audio_settings.png")) return false;
+    auto* textures=TextureManager::GetInstance();
+    if (textures) {
+        const auto guide=textures->LoadTexture2D("Resources/title/before_play.png");
+        guideReady_=guide.IsValid() && guide!=textures->GetFallback2D() && guideSprite_.Initialize(common,guide.Index());
+    }
     common_ = common;
     return true;
 }
@@ -19,6 +26,7 @@ AudioSettingsInput TitleAudioSettingsView::ReadInput(const Input& input, const W
     AudioSettingsInput result;
     result.toggle = input.TriggerKey(InputKey::Escape) || input.TriggerGamepadButton(InputGamepadButton::Start);
     result.back = input.TriggerGamepadButton(InputGamepadButton::B);
+    result.landscape = input.TriggerKey(InputKey::G);
     result.confirm = input.TriggerKey(InputKey::Enter) || input.TriggerKey(InputKey::Space) || input.TriggerGamepadButton(InputGamepadButton::A);
     result.up = input.TriggerKey(InputKey::ArrowUp) || input.TriggerGamepadButton(InputGamepadButton::DPadUp);
     result.down = input.TriggerKey(InputKey::ArrowDown) || input.TriggerKey(InputKey::Tab) || input.TriggerGamepadButton(InputGamepadButton::DPadDown);
@@ -66,7 +74,11 @@ void TitleAudioSettingsView::Draw(const AudioSettingsFrame& frame) {
     };
     Box(0,kAudioSettingsButton.position,kAudioSettingsButton.size,fieldsign::kWhite,fieldsign::kSignNormal);
     buttonLabel(0,4,kAudioSettingsButton,140);
-    if (!frame.open) return;
+    if (!frame.open) {
+        Box(1,kLandscapeButton.position,kLandscapeButton.size,fieldsign::kWhite,fieldsign::kSignNormal);
+        buttonLabel(1,9,kLandscapeButton,200);
+        return;
+    }
     Box(1,{0,0},{kWidth,kHeight},{0,0,0,.55f});
     Box(2,kAudioSettingsPanel.position,kAudioSettingsPanel.size,fieldsign::kWhite,fieldsign::kBoard); Label(1,0,{356,230},280);
     constexpr std::array<int,kAudioChannelCount> labelRows{1,2,8};
@@ -86,5 +98,14 @@ void TitleAudioSettingsView::Draw(const AudioSettingsFrame& frame) {
         fieldsign::Button(kAudioSettingsBack.size.x,kAudioSettingsBack.size.y,false,frame.selected==static_cast<int>(kAudioChannelCount)+1));
     buttonLabel(labels+1,3,kAudioSettingsBack,92);
     if (frame.saveFailed) Label(labels+2,5,{660,230},280);
+}
+void TitleAudioSettingsView::DrawGuide(bool open) {
+    if (!HasGuide()) return;
+    common_->PreDraw();
+    if (open) Box(0,{0,0},{kWidth,kHeight},{0,0,0,.60f});
+    const auto& rect=open?kGuidePanel:kGuideButton;
+    guideSprite_.SetTextureRect({0,open?0.f:kGuidePanel.size.y},rect.size);
+    guideSprite_.SetSize(rect.size); guideSprite_.SetPosition(rect.position);
+    guideSprite_.Update(); guideSprite_.Draw();
 }
 }

@@ -258,6 +258,21 @@ int main() {
         assert(std::abs(at.x-roads[r][i])<.0001f && std::isfinite(at.yaw));
     }
     Visit visit; visit.Enter({{1,2,3},{.2f,.3f,0}});
+    {
+        farm::land::World garden;
+        farm::land::Board tiles{};
+        const int deck=farm::land::Under(-9,10);
+        tiles[deck]={4,farm::land::Cover::Spring,0,1};
+        assert(garden.Replace(tiles,30));
+        Visit walker;walker.Enter({});
+        walker.pose.position={farm::land::X(deck),0,farm::land::Z(deck)};
+        walker.Move(0,0,0,0,0,false,.016f,true,&garden);
+        for(int i=0;i<45;++i)walker.Move(0,0,0,0,0,false,.016f,false,&garden);
+        assert(!walker.Airborne() && std::abs(walker.pose.position.y-garden.DeckY(deck)-eyeHeight)<.001f);
+        walker.pose.position={-13,0,22};walker.pose.rotation={};
+        walker.Move(1,0,0,0,0,false,.08f,false,&garden);
+        assert(walker.pose.position.x>-13); // no invisible trunk from the original landscape
+    }
     visit.ToggleFlight();
     for(int i=0;i<3000;++i) visit.Move(1,1,1,0,0,true,1.f/60);
     assert(visit.altitude==30 && visit.pose.position.x<=48 && visit.pose.position.z<=north-2);

@@ -1,5 +1,6 @@
 #pragma once
 #include "farm/data/FarmTourRoads.h"
+#include "farm/design/LandscapeWorld.h"
 #include "farm/system/FarmOverviewCamera.h"
 #include "farm/system/FarmRiverFootprint.h"
 #include "environment/GrassPressureTrail.h"
@@ -129,7 +130,8 @@ public:
         target_=stops[stop_];
         while(target_<angle) target_+=2*std::numbers::pi_v<float>;
     }
-    void Move(float side,float forward,float vertical,float lookX,float lookY,bool fast,float dt,bool jumpPressed=false) noexcept {
+    void Move(float side,float forward,float vertical,float lookX,float lookY,bool fast,float dt,bool jumpPressed=false,
+        const land::World* garden=nullptr) noexcept {
         step_=StepSound::None; landed_=false;
         if(!active || !std::isfinite(dt) || dt<=0 || !std::isfinite(lookX) || !std::isfinite(lookY)) return;
         dt=(std::min)(dt,.08f);
@@ -155,14 +157,14 @@ public:
             if(dist<=stepXZ) { p.x=landingSpot_.x; p.z=landingSpot_.y; }
             else { p.x+=dx*stepXZ/dist; p.z+=dz*stepXZ/dist; }
             altitude=(std::max)(0.f,altitude-landingSpeedY*dt);
-            p.y=FootingHeight(p.x,p.z)+eyeHeight+altitude;
+            p.y=Floor(p.x,p.z,garden)+eyeHeight+altitude;
             if(dist<=stepXZ && altitude==0.f) { landing_=false; flying=false; }
             return;
         }
         const float x=std::clamp(p.x+ds*(side*std::cos(r.y)+forward*std::sin(r.y)),-48.f,48.f);
         const float z=std::clamp(p.z+ds*(forward*std::cos(r.y)-side*std::sin(r.y)),float(south+2),float(north-2));
         const float startX=p.x,startZ=p.z;
-        const auto allowed=[&](float nx,float nz) { return flying || Walkable(nx,nz); };
+        const auto allowed=[&](float nx,float nz) { return flying || CanWalk(nx,nz,garden); };
         if(x!=p.x && allowed(x,p.z)) p.x=x;
         if(z!=p.z && allowed(p.x,z)) p.z=z;
         if(Airborne()) {
@@ -171,44 +173,57 @@ public:
             altitude=4*jumpPeak*t*(1-t);
             if(t>=1.f) { landed_=true; jumpTime_=-1; }
         } else altitude=flying?std::clamp(altitude+vertical*(fast?12.f:5.f)*dt,0.f,30.f):0;
-        p.y=FootingHeight(p.x,p.z)+eyeHeight+altitude;
+        p.y=Floor(p.x,p.z,garden)+eyeHeight+altitude;
         const bool grounded=!flying && !Airborne();
-        const auto surface=grounded ? Surface(p.x,p.z) : StepSound::None;
+        const auto surface=grounded ? Surface(p.x,p.z,garden) : StepSound::None;
         grassTrail_.Step({p.x,p.z},surface==StepSound::Earth,dt);
         if(grounded) {
             const float travelled=std::hypot(p.x-startX,p.z-startZ);
             if(travelled>0.f || landed_) {
                 const float stride=fast?1.65f:1.12f;
                 stride_+=travelled;
-                if(landed_ || surface!=Surface(startX,startZ) || stride_>=stride) {
+                if(landed_ || surface!=Surface(startX,startZ,garden) || stride_>=stride) {
                     step_=surface;
                     stride_=0;
                     if(surface==StepSound::Water) {
                         leftFoot_=!leftFoot_;
                         const float sideOffset=landed_?0.f:(leftFoot_?.12f:-.12f);
                         float fx=p.x+sideOffset*std::cos(r.y),fz=p.z-sideOffset*std::sin(r.y);
-                        if(Surface(fx,fz)!=surface) { fx=p.x; fz=p.z; }
+                        if(Surface(fx,fz,garden)!=surface) { fx=p.x; fz=p.z; }
                         waterWaves_[2]=waterWaves_[1]; waterWaves_[1]=waterWaves_[0];
                         waterWaves_[0]={fx,fz,0,landed_?1.f:(fast?.62f:.38f)};
                     }
                 }
             }
         }
-        if(flying && vertical<0 && altitude==0.f) BeginLanding();
+        if(flying && vertical<0 && altitude==0.f) BeginLanding(garden);
     }
-    void ToggleFlight() noexcept {
+    void ToggleFlight(const land::World* garden=nullptr) noexcept {
         stride_=0; step_=StepSound::None; jumpTime_=-1; landed_=false;
         if(landing_) { landing_=false; return; }
-        if(flying) { BeginLanding(); return; }
+        if(flying) { BeginLanding(garden); return; }
         flying=true; altitude=2.4f;
     }
 private:
     RiverFootprint river_{};
-    StepSound Surface(float x,float z) const noexcept {
+    static float Floor(float x,float z,const land::World* garden) noexcept {
+        return garden?(land::Under(x,z)<0?land::baseY:garden->Floor(x,z)):FootingHeight(x,z);
+    }
+    static bool CanWalk(float x,float z,const land::World* garden) noexcept {
+        if(!garden)return Walkable(x,z);
+        const int i=land::Under(x,z);
+        return i<0 || !garden->Cells()[i].tree || std::hypot(x-land::X(i),z-land::Z(i))>.47f;
+    }
+    StepSound Surface(float x,float z,const land::World* garden) const noexcept {
+        if(garden){
+            const int i=land::Under(x,z);
+            if(i>=0 && garden->Cells()[i].deck)return StepSound::Timber;
+            return garden->Distance(i)>=0?StepSound::Water:StepSound::Earth;
+        }
         if(OnPier(x,z)) return StepSound::Timber;
         return PondRadius(x,z)<1.f || river_.Contains(x,z) ? StepSound::Water : StepSound::Earth;
     }
-    bool DryLanding(float x,float z) const noexcept { return Walkable(x,z) && Surface(x,z)!=StepSound::Water; }
+    bool DryLanding(float x,float z,const land::World* garden) const noexcept { return CanWalk(x,z,garden) && Surface(x,z,garden)!=StepSound::Water; }
     StepSound step_{StepSound::None};
     float stride_{};
     float jumpTime_=-1;
@@ -219,16 +234,16 @@ private:
     static constexpr float landingSpeedXZ=4.f, landingSpeedY=9.f;
     bool landing_{};
     Vector2 landingSpot_{};
-    void BeginLanding() noexcept {
+    void BeginLanding(const land::World* garden) noexcept {
         const auto& p=pose.position;
-        if(DryLanding(p.x,p.z)) { landingSpot_={p.x,p.z}; landing_=true; return; }
+        if(DryLanding(p.x,p.z,garden)) { landingSpot_={p.x,p.z}; landing_=true; return; }
         // The pond and trunks are isolated obstacles. Search only on a landing request, nearest ring first.
         constexpr float stride=.25f;
         constexpr int rings=24, rays=24;
         for(int i=1;i<=rings;++i) for(int j=0;j<rays;++j) {
             const float a=j*(2.f*std::numbers::pi_v<float>/rays);
             const float x=p.x+i*stride*std::cos(a), z=p.z+i*stride*std::sin(a);
-            if(x>=-48.f && x<=48.f && z>=south+2 && z<=north-2 && DryLanding(x,z)) {
+            if(x>=-48.f && x<=48.f && z>=south+2 && z<=north-2 && DryLanding(x,z,garden)) {
                 landingSpot_={x,z}; landing_=true; return;
             }
         }

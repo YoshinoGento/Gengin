@@ -1,5 +1,6 @@
 #pragma once
 #include "base/InitializationTask.h"
+#include "farm/design/LandscapeDaylight.h"
 #include "environment/VegetationWind.h"
 #include "farm/render/FarmFireflyRenderer.h"
 #include "farm/system/FarmStartPresentationSystem.h"
@@ -21,7 +22,9 @@ public:
     InitializationTask InitializeIncrementally(Object3dCommon* common, ModelManager* models, TextureManager* textures);
     void Prepare(Camera* camera, const FarmStartPresentationSystem::Frame& frame,
         bool supported, float deltaSeconds, const farm::FarmRainFrame& weather, const vegetation::WindFrame& wind,
-        const farm::tour::Visit& visit);
+        const farm::tour::Visit& visit,bool customSurroundings=false);
+    const farm::land::LandscapeLight& SceneryLight() const noexcept {return sceneryLight_;}
+    float AmbientTime() const noexcept {return ambientTime_;}
     void DrawSky();
     void Draw();
     void DrawShadow();
@@ -43,5 +46,7 @@ private:
     FarmFireflyRenderer fireflies_;
     title::TitleSkyRenderer sky_;
     float ambientTime_ = 0;
+    farm::land::LandscapeLight sceneryLight_{};
+    bool customSurroundings_{};
     bool ready_ = false, visibleScene_ = false;
 };

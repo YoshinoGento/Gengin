@@ -1,5 +1,6 @@
 ﻿#include "DirectXCommon.h"
 #include "Logger.h"
+#include "GameCanvas.h"
 #include "LoadTiming.h"
 #include "D3D12DeviceSelection.h"
 #include <cstdio>
@@ -23,7 +24,7 @@ const SIZE& RenderSize() {
         wchar_t trial[2]{}, hi[2]{};
         if(GetEnvironmentVariableW(L"SUIRO_WATER_TRIAL",trial,2)==1 && trial[0]==L'1' &&
            GetEnvironmentVariableW(L"SUIRO_WATER_TRIAL_1080",hi,2)==1 && hi[0]==L'1') return SIZE{1920,1080};
-        return SIZE{WinApp::kClientWidth,WinApp::kClientHeight};
+        return SIZE{graphics::canvas::width,graphics::canvas::height};
     }();
     return extent;
 }

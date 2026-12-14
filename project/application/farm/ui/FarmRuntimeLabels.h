@@ -3,9 +3,9 @@
 #include <cstdint>
 #include <string_view>
 namespace farmui {
-inline constexpr char kAtlasContract[] = "FarmRuntimeAtlas:sha256:b8a21659192f9365f63469186e3eeae9eac0e8ebf7eea9caffd0d3a546104ddb";
-inline constexpr std::uint64_t kAtlasFingerprint = 13720499146434119072ULL;
-inline constexpr std::uint64_t kAtlasByteCount = 3104072ULL;
+inline constexpr char kAtlasContract[] = "FarmRuntimeAtlas:sha256:b321cc9c7c90e74698398b85886783a33db9707d5cd2007c2bf9773a91a95090";
+inline constexpr std::uint64_t kAtlasFingerprint = 2555095239513441656ULL;
+inline constexpr std::uint64_t kAtlasByteCount = 3107774ULL;
 enum class Label {
     Menu,
     Farm,
@@ -1174,6 +1174,7 @@ enum class Label {
     PracticeSpeedWatch,
     PracticeSpeedRestore,
     PracticeSpeedDone,
+    FarmScenery,
 };
 struct AtlasRect { float x, y, width, height; };
 inline constexpr AtlasRect MoistureDialUV(int percent,bool hot) noexcept { return {float(1320 + (percent % 51) * 44), float(3830 + ((hot ? 2 : 0) + percent / 51) * 44),40,40}; }
@@ -1183,7 +1184,7 @@ inline constexpr AtlasRect GrowthRingUV(int step, bool harvestable) noexcept {
     return {float(1320 + frame * 52), 4006, 48, 48};
 }
 inline constexpr std::array<AtlasRect, 2> kCheerBubbleUV = {{{0, 3958, 352, 132}, {360, 3958, 352, 132}}};
-inline constexpr std::array<AtlasRect, 1167> kLabels = {{
+inline constexpr std::array<AtlasRect, 1168> kLabels = {{
     {0.0f, 0.0f, 160.0f, 38.0f},
     {164.0f, 0.0f, 160.0f, 38.0f},
     {328.0f, 0.0f, 160.0f, 38.0f},
@@ -2351,6 +2352,7 @@ inline constexpr std::array<AtlasRect, 1167> kLabels = {{
     {3383.0f, 3746.0f, 368.0f, 38.0f},
     {0.0f, 3788.0f, 316.0f, 38.0f},
     {320.0f, 3788.0f, 368.0f, 38.0f},
+    {692.0f, 3788.0f, 264.0f, 38.0f},
 }};
 inline constexpr float kAtlasWidth = 3840.0f;
 inline constexpr float kAsciiY = 3830.0f;
@@ -2453,7 +2455,7 @@ inline constexpr std::array<GlyphInk, 95> kAsciiInk = {{
     {1, 7, 13, 12},
 }};
 #ifdef _DEBUG
-inline constexpr std::array<std::u8string_view, 645> kGoalDebugText = {{
+inline constexpr std::array<std::u8string_view, 646> kGoalDebugText = {{
     u8"害虫の予兆：畑を確認",
     u8"害虫発生：畑を確認",
     u8"虫取り網で駆除",
@@ -3099,6 +3101,7 @@ inline constexpr std::array<std::u8string_view, 645> kGoalDebugText = {{
     u8"トマトの生育メーターを見よう",
     u8"芽が育った。１倍に戻そう",
     u8"１倍に戻った。練習はここまで",
+    u8"畑の周囲の景色を選ぶ",
 }};
 #endif
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "editor/EditorLocalization.h"
+#include "editor/WorkshopPanels.h"
 
 #include <string>
 
@@ -31,6 +32,8 @@ public:
 	bool SetTheme(EditorTheme theme);
 	bool SetLanguage(EditorLanguage language) noexcept;
 	bool SetWorkspaceLayoutVersion(int version) noexcept;
+	unsigned WorkshopPanels() const noexcept { return workshopPanels_; }
+	bool SetWorkshopPanels(unsigned panels) noexcept;
 
 	[[nodiscard]] static const char* GetThemeName(EditorTheme theme) noexcept;
 	[[nodiscard]] static const char* GetSettingsPath() noexcept;
@@ -41,4 +44,5 @@ private:
 	EditorTheme theme_ = EditorTheme::Dark;
 	EditorLanguage language_ = EditorLanguage::Japanese;
 	int workspaceLayoutVersion_ = 0;
+	unsigned workshopPanels_ = editor::workshop::initialPanels;
 };
